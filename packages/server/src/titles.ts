@@ -97,16 +97,29 @@ export async function externalIdsOf(db: Db, id: number): Promise<Array<{ site: s
 export async function getTitleDetail(db: Db, id: number): Promise<TitleDetail | null> {
   const row = await getTitleRow(db, id);
   if (!row || row.removedAt) return null;
-  const [names, tags, credits, externalIds, sources, ratings] = await Promise.all([
-    db.select({ text: titleName.text, lang: titleName.lang, kind: titleName.kind }).from(titleName).where(eq(titleName.titleId, id)).orderBy(asc(titleName.position)),
-    db.select({ tag: titleTag.tag }).from(titleTag).where(and(eq(titleTag.titleId, id), eq(titleTag.isGenre, true))).orderBy(asc(titleTag.tag)),
-    db.select({ role: titleCredit.role, name: titleCredit.name }).from(titleCredit).where(eq(titleCredit.titleId, id)).orderBy(asc(titleCredit.role), asc(titleCredit.position)),
-    externalIdsOf(db, id),
-    db.select().from(dataSource).where(eq(dataSource.id, row.primarySource)),
-    db.select({ site: titleRating.site, score: titleRating.score, votes: titleRating.votes }).from(titleRating).where(eq(titleRating.titleId, id)).orderBy(asc(titleRating.site)),
-  ]);
-  const source = sources[0];
-  if (!source) return null;
+  // One query for everything around the title row. The database is an ocean away from the
+  // server, so each extra question costs a round trip the reader waits for.
+  const [parts] = (await db.execute(sql`
+    select
+      (select coalesce(json_agg(json_build_object('text', n.text, 'lang', n.lang, 'kind', n.kind) order by n.position), '[]'::json) from title_name n where n.title_id = ${id}) as names,
+      (select coalesce(json_agg(distinct g.tag), '[]'::json) from title_tag g where g.title_id = ${id} and g.is_genre) as genres,
+      (select coalesce(json_agg(json_build_object('role', c.role, 'name', c.name) order by c.role, c.position), '[]'::json) from title_credit c where c.title_id = ${id}) as credits,
+      (select coalesce(json_agg(json_build_object('site', x.site, 'id', x.external_id) order by x.site), '[]'::json) from title_external_id x where x.title_id = ${id}) as external_ids,
+      (select coalesce(json_agg(json_build_object('site', r.site, 'score', r.score, 'votes', r.votes) order by r.site), '[]'::json) from title_rating r where r.title_id = ${id}) as ratings,
+      (select json_build_object('name', d.name, 'url', d.url, 'licence', d.licence, 'attribution', d.attribution) from data_source d where d.id = ${row.primarySource}) as source
+  `)) as unknown as Array<{
+    names: Array<{ text: string; lang: string | null; kind: (typeof titleName.$inferSelect)['kind'] }>;
+    genres: string[];
+    credits: Array<{ role: string; name: string }>;
+    external_ids: Array<{ site: string; id: string }>;
+    ratings: Array<{ site: string; score: number; votes: number | null }>;
+    source: { name: string; url: string; licence: string; attribution: string } | null;
+  }>;
+  const source = parts?.source;
+  if (!parts || !source) return null;
+  const { names, credits, ratings } = parts;
+  const externalIds = parts.external_ids;
+  const tags = parts.genres.map((tag) => ({ tag }));
   const summary = summarize(row, names);
   const seen = new Set([summary.title.toLowerCase(), summary.nativeTitle?.text.toLowerCase() ?? '']);
   const otherTitles: string[] = [];
@@ -127,7 +140,7 @@ export async function getTitleDetail(db: Db, id: number): Promise<TitleDetail | 
     adult: row.nsfw,
     coverLarge: coverSrcLarge(row.coverUrl),
     ratings,
-    source: { name: source.name, url: source.url, licence: source.licence, attribution: source.attribution },
+    source,
   };
 }
 

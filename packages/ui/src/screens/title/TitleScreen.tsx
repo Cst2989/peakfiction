@@ -23,7 +23,7 @@ import { ApiError } from '../../data/client';
 import { ago, listHref, profileHref, reviewHref, titleHref, titleMeta } from '../../data/format';
 import { shareTextOf } from '../review/ReviewScreen';
 import type { Community, Entry, ListSummary, TitleDetail } from '../../data/types';
-import { Skeleton } from '../../components/Skeleton/Skeleton';
+import { CommunitySkeleton, TitleSkeleton } from '../../components/Skeleton/TitleSkeleton';
 import { useBreakpoint } from '../../engine/useBreakpoint';
 import { useStyles } from '../../engine/useStyles';
 import { Box } from '../../primitives/Box';
@@ -351,7 +351,7 @@ export function TitleScreen({ id, topInset, onBack }: { id: number; topInset?: n
   return (
     <Page testID="screen-title" topInset={topInset}>
       {onBack ? <Box style={s.back}><Button variant="ghost" size="sm" onPress={onBack} testID="back">Back</Button></Box> : null}
-      {loaded.state === 'loading' ? <Skeleton kind="title" label="Loading this title" testID="title-loading" /> : null}
+      {loaded.state === 'loading' ? <TitleSkeleton /> : null}
       {loaded.state === 'error' ? (
         <Box style={s.main}>
           <Text as="h1" style={s.title}>Title not found</Text>
@@ -401,7 +401,7 @@ export function TitleScreen({ id, topInset, onBack }: { id: number; topInset?: n
                 <ShareBar text={`${loaded.data.title.title} on Peak Fiction`} path={titleHref(id)} testID="title-share" />
                 </Box> : null}
               <Facts title={loaded.data.title} />
-              {community.state === 'loading' ? <Skeleton kind="rows" count={3} cover="sm" label="Loading ratings and reviews" /> : null}
+              {community.state === 'loading' ? <CommunitySkeleton /> : null}
               {community.state === 'done' ? <CommunitySection title={loaded.data.title} community={community.data} /> : null}
             </Box>
           </Box>
