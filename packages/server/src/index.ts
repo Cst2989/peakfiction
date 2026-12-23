@@ -10,3 +10,5 @@ export * from './indexer';
 export * from './profile';
 export * from './anilist';
 export * from './kitsu';
+export * from './lists';
+export * from './goals';

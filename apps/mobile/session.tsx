@@ -63,6 +63,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         <AppDataProvider
           client={client}
           signIn={signIn}
+          siteUrl={API}
           onSignedOut={async () => {
             token.current = null;
             await SecureStore.deleteItemAsync(TOKEN_KEY);

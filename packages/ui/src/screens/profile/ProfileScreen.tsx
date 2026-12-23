@@ -2,14 +2,16 @@
 import { useState } from 'react';
 import { Avatar } from '../../components/Avatar/Avatar';
 import { Button } from '../../components/Button/Button';
+import { ListCard, ListGrid } from '../../components/ListCard/ListCard';
 import { Page } from '../../components/Page/Page';
+import { Section } from '../../components/Section/Section';
 import { Skeleton } from '../../components/Skeleton/Skeleton';
 import { STATUSES, statusWord } from '../../components/Status/status';
 import type { Status } from '../../components/Status/status';
 import { Tabs } from '../../components/Tabs/Tabs';
 import { TitleRow } from '../../components/TitleRow/TitleRow';
 import { useAppData, useLoad } from '../../data/AppData';
-import { entryDate, progressMeta, titleHref } from '../../data/format';
+import { entryDate, listHref, progressMeta, titleHref } from '../../data/format';
 import { useStyles } from '../../engine/useStyles';
 import { Box } from '../../primitives/Box';
 import { Text } from '../../primitives/Text';
@@ -56,6 +58,13 @@ export function ProfileScreen({ handle, topInset, onBack }: { handle: string; to
               <Text style={s.summary} testID="profile-summary">{facts}</Text>
             </Box>
           </Box>
+          {loaded.state === 'done' && loaded.data.lists.length > 0 ? (
+            <Section title="Lists">
+              <ListGrid testID="profile-lists">
+                {loaded.data.lists.map((l) => <ListCard key={l.rkey} name={l.name} count={l.count} description={l.description} covers={l.covers} href={listHref(person, l.rkey)} testID={`list-${l.rkey}`} />)}
+              </ListGrid>
+            </Section>
+          ) : null}
           {items.length === 0 ? (
             <Text as="p" style={s.note}>Nothing in this library yet.</Text>
           ) : (

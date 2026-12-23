@@ -13,6 +13,8 @@ let attempt = 0;
 function open(): void {
   const url = new URL(ENDPOINT);
   url.searchParams.set('wantedCollections', 'app.peakfiction.entry');
+  url.searchParams.append('wantedCollections', 'app.peakfiction.list');
+  url.searchParams.append('wantedCollections', 'app.peakfiction.goal');
   // Start a little before where we stopped: applying an event twice is harmless, missing one is not.
   if (lastSeen) url.searchParams.set('cursor', String(lastSeen - 5_000_000));
   const socket = new WebSocket(url);

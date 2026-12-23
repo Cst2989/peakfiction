@@ -1,6 +1,10 @@
 // Reads records of the anime-offline-database (JSON Lines). Pure functions: no I/O.
 import type { ExternalIdRow, Incoming } from './write';
 
+// The source mixes a few broad genres into hundreds of fine-grained tags. These are the ones shown as genres.
+// Kept in step with drizzle/0008_anime_genres.sql, which marked the rows that were already loaded.
+export const ANIME_GENRES: ReadonlySet<string> = new Set(['action', 'adventure', 'comedy', 'drama', 'ecchi', 'fantasy', 'historical', 'horror', 'martial arts', 'mecha', 'music', 'mystery', 'psychological', 'romance', 'sci-fi', 'slice of life', 'sports', 'supernatural', 'thriller', 'tragedy']);
+
 export const AOD = 'aod';
 
 const SITES: Record<string, string> = {
@@ -142,7 +146,7 @@ export function aodToIncoming(r: AodRecord, known: ReadonlyMap<string, string>):
     },
     names: [{ position: 0, text: r.title, lang: null, kind: 'main' as const }, ...synonyms.map((text, i) => ({ position: i + 1, text, lang: null, kind: 'synonym' as const }))],
     externalIds,
-    tags: [...new Set(r.tags)].map((tag) => ({ tag, isGenre: false })),
+    tags: [...new Set(r.tags)].map((tag) => ({ tag, isGenre: ANIME_GENRES.has(tag) })),
     credits: [
       ...[...new Set(r.studios)].map((name, position) => ({ role: 'studio' as const, position, name })),
       ...[...new Set(r.producers)].map((name, position) => ({ role: 'producer' as const, position, name })),

@@ -1,0 +1,69 @@
+{
+  "lexicon": 1,
+  "id": "app.peakfiction.list",
+  "description": "A named list of anime and manga that a person put together, in their order.",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "A list. The titles are kept in the record, in the order the person chose.",
+      "key": "tid",
+      "record": {
+        "type": "object",
+        "required": [
+          "name",
+          "items",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxGraphemes": 100,
+            "maxLength": 1000
+          },
+          "description": {
+            "type": "string",
+            "maxGraphemes": 1000,
+            "maxLength": 10000
+          },
+          "items": {
+            "type": "array",
+            "maxLength": 500,
+            "items": {
+              "type": "ref",
+              "ref": "#item"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "datetime"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "datetime"
+          }
+        }
+      }
+    },
+    "item": {
+      "type": "object",
+      "description": "One title in the list.",
+      "required": [
+        "subject"
+      ],
+      "properties": {
+        "subject": {
+          "type": "ref",
+          "ref": "app.peakfiction.entry#subject"
+        },
+        "note": {
+          "type": "string",
+          "maxGraphemes": 300,
+          "maxLength": 3000,
+          "description": "Why it is on the list."
+        }
+      }
+    }
+  }
+}

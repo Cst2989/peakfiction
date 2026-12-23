@@ -1,0 +1,47 @@
+{
+  "lexicon": 1,
+  "id": "app.peakfiction.goal",
+  "description": "How many anime and manga a person aims to finish in one calendar year.",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "One year's goal. The record key is the year, such as 2026, so there is one per year.",
+      "key": "any",
+      "record": {
+        "type": "object",
+        "required": [
+          "year",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "year": {
+            "type": "integer",
+            "minimum": 2000,
+            "maximum": 2100
+          },
+          "anime": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5000,
+            "description": "Anime to finish this year. Left out when there is no anime goal."
+          },
+          "manga": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5000,
+            "description": "Manga to finish this year. Left out when there is no manga goal."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "datetime"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "datetime"
+          }
+        }
+      }
+    }
+  }
+}

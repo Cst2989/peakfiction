@@ -6,6 +6,13 @@ import { CoverArt } from '../../components/CoverArt/CoverArt';
 import { Field } from '../../components/Field/Field';
 import { Page } from '../../components/Page/Page';
 import { Panel } from '../../components/Panel/Panel';
+import { Poster, PosterGrid } from '../../components/Poster/Poster';
+import { RatingBars } from '../../components/RatingBars/RatingBars';
+import { ReviewItem } from '../../components/ReviewItem/ReviewItem';
+import { Section } from '../../components/Section/Section';
+import { ShareBar } from '../../components/ShareBar/ShareBar';
+import { Tag, TagGroup } from '../../components/Tag/Tag';
+import { Avatar } from '../../components/Avatar/Avatar';
 import { scoreWord } from '../../components/Score/Score';
 import { StatusDot } from '../../components/Status/StatusChip';
 import { STATUSES, statusWord } from '../../components/Status/status';
@@ -13,9 +20,11 @@ import type { Status } from '../../components/Status/status';
 import { Stepper } from '../../components/Stepper/Stepper';
 import { useAppData, useLoad } from '../../data/AppData';
 import { ApiError } from '../../data/client';
-import { titleMeta } from '../../data/format';
-import type { Entry, TitleDetail } from '../../data/types';
+import { ago, listHref, profileHref, reviewHref, titleHref, titleMeta } from '../../data/format';
+import { shareTextOf } from '../review/ReviewScreen';
+import type { Community, Entry, ListSummary, TitleDetail } from '../../data/types';
 import { Skeleton } from '../../components/Skeleton/Skeleton';
+import { useBreakpoint } from '../../engine/useBreakpoint';
 import { useStyles } from '../../engine/useStyles';
 import { Box } from '../../primitives/Box';
 import { useNavigate } from '../../primitives/LinkProvider';
@@ -23,7 +32,7 @@ import { Text } from '../../primitives/Text';
 import { styles } from './TitleScreen.styles';
 
 const SCORES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
-const SITES: Record<string, string> = { myanimelist: 'MyAnimeList', anilist: 'AniList', kitsu: 'Kitsu', anidb: 'AniDB', mangabaka: 'MangaBaka', mangaupdates: 'MangaUpdates', 'anime-planet': 'Anime-Planet', ann: 'Anime News Network' };
+const SITES: Record<string, string> = { shikimori: 'Shikimori', myanimelist: 'MyAnimeList', anilist: 'AniList', kitsu: 'Kitsu', anidb: 'AniDB', mangabaka: 'MangaBaka', mangaupdates: 'MangaUpdates', 'anime-planet': 'Anime-Planet', ann: 'Anime News Network' };
 const STATE: Record<string, string> = { finished: 'Finished', completed: 'Finished', ongoing: 'Still running', releasing: 'Still running', upcoming: 'Not out yet', hiatus: 'On a break', cancelled: 'Cancelled' };
 const ROLES: Record<string, string> = { author: 'Story', artist: 'Art', studio: 'Studio', producer: 'Produced by' };
 
@@ -33,7 +42,7 @@ const same = (a: Draft, b: Draft) => a.status === b.status && a.progress === b.p
 
 function Editor({ title, initial }: { title: TitleDetail; initial: Entry | null }) {
   const s = useStyles(styles);
-  const { client, libraryChanged } = useAppData();
+  const { client, viewer, libraryChanged } = useAppData();
   const [saved, setSaved] = useState<Entry | null>(initial);
   const [draft, setDraft] = useState<Draft>(draftOf(initial));
   const [busy, setBusy] = useState(false);
@@ -125,31 +134,204 @@ function Editor({ title, initial }: { title: TitleDetail; initial: Entry | null 
         {message ? <Text style={message.kind === 'ok' ? s.saved : s.error} live={message.kind === 'ok' ? 'polite' : 'assertive'} testID="entry-message">{message.text}</Text> : null}
         {!message && !draft.status ? <Text style={s.saved}>Pick a status to add it.</Text> : null}
       </Box>
+      {saved && viewer && !dirty && (saved.score !== null || saved.review) ? (
+        <Box style={s.group} testID="share-entry">
+          <Text as="h2" style={s.groupLabel}>Tell people</Text>
+          <ShareBar text={shareTextOf({ person: viewer, title, entry: saved }, true)} path={reviewHref(viewer, title.id)} testID="entry-share" />
+          <Text style={s.hint}>Opens Bluesky with a post ready to send. The link shows a card with your score and review.</Text>
+        </Box>
+      ) : null}
     </Box>
   );
+}
+
+/** Your lists, each a switch: on means this title is on it. */
+function ListsPicker({ title }: { title: TitleDetail }) {
+  const s = useStyles(styles);
+  const { client, viewer, libraryVersion, libraryChanged } = useAppData();
+  const loaded = useLoad(() => client.lists(title.id), [title.id, viewer?.did ?? null, libraryVersion], `lists:${viewer?.did ?? ''}:${title.id}`);
+  const [local, setLocal] = useState<{ lists: ListSummary[]; holding: Set<string> } | null>(null);
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const lists = local?.lists ?? (loaded.state === 'done' ? loaded.data.lists : []);
+  const holding = local?.holding ?? new Set(loaded.state === 'done' ? loaded.data.holding : []);
+  const fail = (error: unknown) => setProblem(error instanceof ApiError ? error.message : 'That did not save. Try again.');
+  const toggle = (rkey: string) => {
+    const on = !holding.has(rkey);
+    setBusy(rkey);
+    setProblem(null);
+    client.setOnList(rkey, title.id, on).then(() => {
+      const next = new Set(holding);
+      if (on) next.add(rkey); else next.delete(rkey);
+      setLocal({ lists, holding: next });
+      libraryChanged();
+    }, fail).finally(() => setBusy(null));
+  };
+  const create = () => {
+    if (name.trim() === '' || busy) return;
+    setBusy('new');
+    setProblem(null);
+    client.createList({ name, titleIds: [title.id] }).then((made) => {
+      setLocal({ lists: [{ rkey: made.rkey, name: made.name, description: made.description, count: made.items.length, covers: made.items.map((i) => i.cover).slice(0, 4), updatedAt: made.updatedAt }, ...lists], holding: new Set(holding).add(made.rkey) });
+      setName('');
+      libraryChanged();
+    }, fail).finally(() => setBusy(null));
+  };
+  return (
+    <Box style={s.group} testID="lists-picker">
+      <Text as="h2" style={s.groupLabel}>Your lists</Text>
+      {lists.length > 0 ? (
+        <ChoiceGroup testID="lists-choices">
+          {lists.map((l) => (
+            <Choice key={l.rkey} selected={holding.has(l.rkey)} onPress={() => (busy ? undefined : toggle(l.rkey))} label={`${l.name}, ${holding.has(l.rkey) ? 'on this list, press to take off' : 'press to add'}`} testID={`on-list-${l.rkey}`}>
+              {l.name}
+            </Choice>
+          ))}
+        </ChoiceGroup>
+      ) : <Text style={s.hint}>{loaded.state === 'loading' ? 'Loading your lists.' : 'You have no lists yet. Name one to start it with this title.'}</Text>}
+      <Box style={s.newList}>
+        <Box style={s.newListField}><Field value={name} onChangeText={setName} onSubmit={create} label="Name of a new list" placeholder="New list with this title" maxLength={100} testID="title-new-list" /></Box>
+        <Button size="sm" variant="secondary" onPress={create} disabled={busy !== null || name.trim() === ''} testID="title-new-list-create">Create</Button>
+      </Box>
+      {viewer && lists.some((l) => holding.has(l.rkey)) ? (
+        <Box style={s.actions}>{lists.filter((l) => holding.has(l.rkey)).slice(0, 3).map((l) => <Button key={l.rkey} size="sm" variant="ghost" href={listHref(viewer, l.rkey)}>{`Open ${l.name}`}</Button>)}</Box>
+      ) : null}
+      {problem ? <Text style={s.error} live="assertive" testID="lists-problem">{problem}</Text> : null}
+    </Box>
+  );
+}
+
+/** The short line under the title: the score everyone gave it, and how many people. */
+function RatingLine({ community }: { community: Community }) {
+  const s = useStyles(styles);
+  if (community.people === 0) return <Text style={s.meta} testID="rating-line">Nobody has added this yet. Be the first.</Text>;
+  const parts = [
+    community.ratings > 0 ? `${community.ratings} ${community.ratings === 1 ? 'rating' : 'ratings'}` : 'No ratings yet',
+    `${community.reviewCount} ${community.reviewCount === 1 ? 'review' : 'reviews'}`,
+    `${community.people} ${community.people === 1 ? 'person has' : 'people have'} it`,
+  ];
+  return (
+    <Box style={s.rating} testID="rating-line">
+      {community.average !== null ? <Text style={s.average} label={`Average score ${community.average.toFixed(1)} out of 10`}>{community.average.toFixed(1)}</Text> : null}
+      <Text style={s.ratingMeta}>{parts.join(' · ')}</Text>
+    </Box>
+  );
+}
+
+/** What other sites' users scored this title, from the open data we load. Not live: as fresh as the last data load. */
+function ElsewhereSection({ title }: { title: TitleDetail }) {
+  const s = useStyles(styles);
+  const sites = title.ratings.filter((r) => SITES[r.site]).sort((a, b) => (SITES[a.site] ?? '').localeCompare(SITES[b.site] ?? ''));
+  const combined = title.ratings.find((r) => r.site === 'combined');
+  if (sites.length === 0 && !combined) return null;
+  return (
+    <Section title="Ratings on other sites">
+      <Box as="ul" style={s.elsewhere} testID="ratings-elsewhere">
+        {combined ? (
+          <Box as="li" style={s.elsewhereRow}>
+            <Text style={s.elsewhereSite}>{sites.length > 0 ? 'All sites combined' : 'Average across other sites'}</Text>
+            <Text style={s.elsewhereScore} label={`${combined.score.toFixed(1)} out of 10`}>{combined.score.toFixed(1)}</Text>
+          </Box>
+        ) : null}
+        {sites.map((r) => (
+          <Box as="li" key={r.site} style={s.elsewhereRow}>
+            <Text style={s.elsewhereSite}>{SITES[r.site]}</Text>
+            <Text style={s.elsewhereScore} label={`${r.score.toFixed(1)} out of 10`}>{r.score.toFixed(1)}</Text>
+          </Box>
+        ))}
+      </Box>
+      <Text style={s.hint}>{`Out of 10, converted from each site's own scale. From ${title.source.name}, updated when we reload its data.`}</Text>
+    </Section>
+  );
+}
+
+/** What everyone on Peak Fiction made of this title. */
+function CommunitySection({ title, community }: { title: TitleDetail; community: Community }) {
+  const s = useStyles(styles);
+  const watching = title.media === 'anime' ? 'watching' : 'reading';
+  const [only, setOnly] = useState<number | null>(null);
+  const scores = [...new Set(community.reviews.flatMap((r) => (r.score ? [r.score] : [])))].sort((a, b) => b - a);
+  const shown = only === null ? community.reviews : community.reviews.filter((r) => r.score === only);
+  return (
+    <Box style={s.community} testID="community">
+      <Section title="Peak Fiction ratings">
+        {community.ratings === 0 ? (
+          <Text as="p" style={s.note}>No ratings yet. Score it above and yours is the first.</Text>
+        ) : (
+          <Box style={s.ratings}>
+            <Box style={s.ratingHead}>
+              <Text style={s.averageBig}>{(community.average ?? 0).toFixed(1)}</Text>
+              <Text style={s.ratingMeta}>{`out of 10 · ${community.ratings} ${community.ratings === 1 ? 'rating' : 'ratings'} · ${community.reviewCount} ${community.reviewCount === 1 ? 'review' : 'reviews'}`}</Text>
+            </Box>
+            <RatingBars distribution={community.distribution} testID="rating-bars" />
+          </Box>
+        )}
+        {community.people > 0 ? (
+          <Box style={s.faces} testID="community-people">
+            {community.faces.map((p) => <Avatar key={p.did} name={p.displayName ?? p.handle ?? '?'} src={p.avatarUrl} />)}
+            <Text style={s.ratingMeta}>{`${community.people} ${community.people === 1 ? 'person has' : 'people have'} this in their library${community.inProgress > 0 ? ` · ${community.inProgress} ${watching} now` : ''}`}</Text>
+          </Box>
+        ) : null}
+      </Section>
+      <ElsewhereSection title={title} />
+      <Section title="Reviews">
+        {community.reviews.length === 0 ? (
+          <Text as="p" style={s.note}>No reviews yet.</Text>
+        ) : (
+          <>
+            {scores.length > 1 ? (
+              <ChoiceGroup testID="review-filter">
+                <Choice selected={only === null} onPress={() => setOnly(null)} testID="review-filter-all">All</Choice>
+                {scores.map((n) => <Choice key={n} shape="square" selected={only === n} onPress={() => setOnly(only === n ? null : n)} label={`Only reviews that scored it ${n}`} testID={`review-filter-${n}`}>{String(n)}</Choice>)}
+              </ChoiceGroup>
+            ) : null}
+            <Box as="ul" style={s.reviews} testID="reviews">
+              {shown.map((r, i) => (
+                <ReviewItem key={r.actor.did} id={r.actor.did} who={r.actor.displayName ?? r.actor.handle ?? 'Someone'} avatar={r.actor.avatarUrl} whoHref={profileHref(r.actor)} about={`${r.titles} ${r.titles === 1 ? 'title' : 'titles'} · ${r.reviews} ${r.reviews === 1 ? 'review' : 'reviews'}`} when={ago(r.updatedAt)} score={r.score} text={r.review} last={i === shown.length - 1} />
+              ))}
+            </Box>
+          </>
+        )}
+        {community.reviewCount > community.reviews.length ? <Text style={s.hint}>{`Showing the newest ${community.reviews.length} of ${community.reviewCount}.`}</Text> : null}
+      </Section>
+      {community.similar.length > 0 ? (
+        <Section title="People who have this also have">
+          <PosterGrid testID="similar">
+            {community.similar.map((t) => <Poster key={t.id} title={t.title} meta={titleMeta(t)} cover={t.cover} href={titleHref(t.id)} />)}
+          </PosterGrid>
+        </Section>
+      ) : null}
+    </Box>
+  );
+}
+
+// Some sources give names in lower case.
+const proper = (name: string) => (name === name.toLowerCase() ? name.replace(/(^|[\s(-])\p{L}/gu, (m) => m.toUpperCase()) : name);
+
+function Genres({ title }: { title: TitleDetail }) {
+  if (title.genres.length === 0) return null;
+  return <TagGroup label="Genres" testID="title-genres">{title.genres.map((g) => <Tag key={g} tone="accent">{proper(g)}</Tag>)}</TagGroup>;
 }
 
 function Facts({ title }: { title: TitleDetail }) {
   const s = useStyles(styles);
   const credits = new Map<string, string[]>();
-  // Some sources give names in lower case.
-  const proper = (name: string) => (name === name.toLowerCase() ? name.replace(/(^|[\s(-])\p{L}/gu, (m) => m.toUpperCase()) : name);
   for (const c of title.credits) credits.set(c.role, [...(credits.get(c.role) ?? []), proper(c.name)]);
-  const links = title.externalIds.filter((x) => SITES[x.site]).map((x) => SITES[x.site]);
-  const facts: Array<[string, string]> = [];
-  if (STATE[title.status]) facts.push(['Release', STATE[title.status] ?? '']);
-  if (title.volumes) facts.push(['Volumes', String(title.volumes)]);
-  for (const [role, names] of credits) facts.push([ROLES[role] ?? role, names.slice(0, 4).join(', ')]);
-  if (title.genres.length) facts.push(['Genres', title.genres.join(', ')]);
-  if (title.otherTitles.length) facts.push(['Also known as', title.otherTitles.join(' · ')]);
-  if (links.length) facts.push(['Also listed on', links.join(', ')]);
+  const links = title.externalIds.flatMap((x) => (SITES[x.site] ? [SITES[x.site] ?? ''] : []));
+  const facts: Array<[string, string[]]> = [];
+  if (STATE[title.status]) facts.push(['Release', [STATE[title.status] ?? '']]);
+  if (title.volumes) facts.push(['Volumes', [String(title.volumes)]]);
+  for (const [role, names] of credits) facts.push([ROLES[role] ?? role, [...new Set(names)].slice(0, 4)]);
+  if (title.otherTitles.length) facts.push(['Also known as', title.otherTitles]);
+  if (links.length) facts.push(['Also listed on', [...new Set(links)]]);
   return (
     <Box style={s.side}>
       <Box style={s.facts} testID="title-facts">
-        {facts.map(([label, value]) => (
+        {facts.map(([label, values]) => (
           <Box key={label} style={s.fact}>
             <Text style={s.factLabel}>{label}</Text>
-            <Text style={s.factValue}>{value}</Text>
+            <TagGroup label={label}>{values.map((v) => <Tag key={v}>{v}</Tag>)}</TagGroup>
           </Box>
         ))}
       </Box>
@@ -160,8 +342,10 @@ function Facts({ title }: { title: TitleDetail }) {
 
 export function TitleScreen({ id, topInset, onBack }: { id: number; topInset?: number; /** Phone app: shows a Back button, since there is no browser one. */ onBack?: () => void }) {
   const s = useStyles(styles);
-  const { client, viewer } = useAppData();
+  const { client, viewer, libraryVersion } = useAppData();
   const navigate = useNavigate();
+  const wide = useBreakpoint() === 'lg';
+  const community = useLoad(() => client.community(id, libraryVersion || undefined), [id, libraryVersion], `community:${id}`);
   const loaded = useLoad(() => client.title(id), [id, viewer?.did ?? null], `title:${id}:${viewer?.did ?? ''}`);
 
   return (
@@ -177,27 +361,49 @@ export function TitleScreen({ id, topInset, onBack }: { id: number; topInset?: n
       ) : null}
       {loaded.state === 'done' ? (
         <>
-          <Box style={s.head}>
-            <CoverArt title={loaded.data.title.title} src={loaded.data.title.cover} size="feed" />
-            <Box style={s.names}>
+          {/* Phones: a small cover beside the names. Desktop: the cover heads the left column, over your entry. */}
+          {wide ? null : (
+            <Box style={s.head}>
+              <CoverArt title={loaded.data.title.title} src={loaded.data.title.cover} size="feed" />
+              <Box style={s.names}>
               <Text as="h1" style={s.title} testID="title-name">{loaded.data.title.title}</Text>
               {loaded.data.title.nativeTitle ? <Text style={s.native} lang={loaded.data.title.nativeTitle.lang}>{loaded.data.title.nativeTitle.text}</Text> : null}
               <Text style={s.meta}>{titleMeta(loaded.data.title)}</Text>
+              {community.state === 'done' ? <RatingLine community={community.data} /> : null}
+              <Genres title={loaded.data.title} />
+              <ShareBar text={`${loaded.data.title.title} on Peak Fiction`} path={titleHref(id)} testID="title-share" />
             </Box>
-          </Box>
+            </Box>
+          )}
           <Box style={s.columns}>
-            {viewer ? (
-              <Editor key={`${id}-${viewer.did}`} title={loaded.data.title} initial={loaded.data.entry} />
-            ) : (
-              <Box style={s.main}>
+            <Box style={s.main}>
+              {wide ? <CoverArt title={loaded.data.title.title} src={loaded.data.title.coverLarge ?? loaded.data.title.cover} fallback={loaded.data.title.cover} size="fill" /> : null}
+              {viewer ? (
+                <>
+                  <Editor key={`${id}-${viewer.did}`} title={loaded.data.title} initial={loaded.data.entry} />
+                  <ListsPicker key={`lists-${id}-${viewer.did}`} title={loaded.data.title} />
+                </>
+              ) : (
                 <Panel
                   title="Track this title"
                   body="Sign in to set a status, count episodes or chapters, score it and write a review. Your entries are saved to your own account."
                   action={<Button size="sm" href="/more" testID="sign-in-prompt">Sign in</Button>}
                 />
-              </Box>
-            )}
-            <Facts title={loaded.data.title} />
+              )}
+            </Box>
+            <Box style={s.info}>
+              {wide ? <Box style={s.names}>
+                <Text as="h1" style={s.title} testID="title-name">{loaded.data.title.title}</Text>
+              {loaded.data.title.nativeTitle ? <Text style={s.native} lang={loaded.data.title.nativeTitle.lang}>{loaded.data.title.nativeTitle.text}</Text> : null}
+                <Text style={s.meta}>{titleMeta(loaded.data.title)}</Text>
+              {community.state === 'done' ? <RatingLine community={community.data} /> : null}
+                <Genres title={loaded.data.title} />
+                <ShareBar text={`${loaded.data.title.title} on Peak Fiction`} path={titleHref(id)} testID="title-share" />
+                </Box> : null}
+              <Facts title={loaded.data.title} />
+              {community.state === 'loading' ? <Skeleton kind="rows" count={3} cover="sm" label="Loading ratings and reviews" /> : null}
+              {community.state === 'done' ? <CommunitySection title={loaded.data.title} community={community.data} /> : null}
+            </Box>
           </Box>
         </>
       ) : null}

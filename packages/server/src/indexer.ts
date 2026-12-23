@@ -1,18 +1,24 @@
 // Keeps the index in step with the network. Entries can be written by any app
 // (or by ours on another server), so we listen to the public event stream
-// (Jetstream) for app.peakfiction.entry records and index what passes the checks.
+// (Jetstream) for app.peakfiction.entry and app.peakfiction.list records and index what passes the checks.
 import { Agent } from '@atproto/api';
 import type { OAuthSession } from '@atproto/oauth-client-node';
 import { eq, schema } from '@peakfiction/catalog';
 import type { Db } from '@peakfiction/catalog';
 import { indexEntry, unindexEntry, upsertActor } from './entries';
 import { refreshProfile } from './profile';
-import { ENTRY_COLLECTION, InvalidRecordError, isEntryKey, parseEntryRecord } from './lexicon';
-import type { EntryRecord } from './lexicon';
+import { ENTRY_COLLECTION, GOAL_COLLECTION, InvalidRecordError, LIST_COLLECTION, isEntryKey, isGoalKey, isListKey, parseEntryRecord, parseGoalRecord, parseListRecord } from './lexicon';
+import type { EntryRecord, GoalRecord, ListRecord } from './lexicon';
+import { indexGoal, unindexGoal } from './goals';
+import { indexList, unindexList } from './lists';
 
 export type IndexEvent =
   | { kind: 'put'; did: string; rkey: string; record: EntryRecord; cid: string | null; timeUs: number }
-  | { kind: 'delete'; did: string; rkey: string; timeUs: number };
+  | { kind: 'delete'; did: string; rkey: string; timeUs: number }
+  | { kind: 'putList'; did: string; rkey: string; record: ListRecord; cid: string | null; timeUs: number }
+  | { kind: 'deleteList'; did: string; rkey: string; timeUs: number }
+  | { kind: 'putGoal'; did: string; rkey: string; record: GoalRecord; cid: string | null; timeUs: number }
+  | { kind: 'deleteGoal'; did: string; rkey: string; timeUs: number };
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -30,6 +36,28 @@ export function parseJetstreamEvent(raw: string): IndexEvent | null {
   if (!isObject(msg) || msg.kind !== 'commit' || !isObject(msg.commit)) return null;
   const { did, time_us: timeUs, commit } = msg;
   if (typeof did !== 'string' || !/^did:[a-z]+:[a-zA-Z0-9._:%-]{1,2000}$/.test(did) || typeof timeUs !== 'number') return null;
+  if (commit.collection === LIST_COLLECTION) {
+    if (typeof commit.rkey !== 'string' || !isListKey(commit.rkey)) return null;
+    if (commit.operation === 'delete') return { kind: 'deleteList', did, rkey: commit.rkey, timeUs };
+    if (commit.operation !== 'create' && commit.operation !== 'update') return null;
+    try {
+      return { kind: 'putList', did, rkey: commit.rkey, record: parseListRecord(commit.record), cid: typeof commit.cid === 'string' ? commit.cid : null, timeUs };
+    } catch (error) {
+      if (error instanceof InvalidRecordError) return null;
+      throw error;
+    }
+  }
+  if (commit.collection === GOAL_COLLECTION) {
+    if (typeof commit.rkey !== 'string' || !isGoalKey(commit.rkey)) return null;
+    if (commit.operation === 'delete') return { kind: 'deleteGoal', did, rkey: commit.rkey, timeUs };
+    if (commit.operation !== 'create' && commit.operation !== 'update') return null;
+    try {
+      return { kind: 'putGoal', did, rkey: commit.rkey, record: parseGoalRecord(commit.record), cid: typeof commit.cid === 'string' ? commit.cid : null, timeUs };
+    } catch (error) {
+      if (error instanceof InvalidRecordError) return null;
+      throw error;
+    }
+  }
   if (commit.collection !== ENTRY_COLLECTION || typeof commit.rkey !== 'string' || !isEntryKey(commit.rkey)) return null;
   if (commit.operation === 'delete') return { kind: 'delete', did, rkey: commit.rkey, timeUs };
   if (commit.operation !== 'create' && commit.operation !== 'update') return null;
@@ -43,6 +71,24 @@ export function parseJetstreamEvent(raw: string): IndexEvent | null {
 }
 
 export async function applyIndexEvent(db: Db, event: IndexEvent): Promise<boolean> {
+  if (event.kind === 'deleteGoal') {
+    await unindexGoal(db, event.did, event.rkey);
+    return true;
+  }
+  if (event.kind === 'putGoal') {
+    await indexGoal(db, event.did, event.rkey, event.record, event.cid);
+    await upsertActor(db, event.did);
+    return true;
+  }
+  if (event.kind === 'deleteList') {
+    await unindexList(db, event.did, event.rkey);
+    return true;
+  }
+  if (event.kind === 'putList') {
+    await indexList(db, event.did, event.rkey, event.record, event.cid);
+    await upsertActor(db, event.did);
+    return true;
+  }
   if (event.kind === 'delete') {
     await unindexEntry(db, event.did, event.rkey);
     return true;
@@ -93,6 +139,35 @@ export async function syncRepo(db: Db, session: OAuthSession): Promise<{ indexed
     cursor = res.data.cursor;
     if (!cursor || res.data.records.length === 0) break;
   }
+  // Their lists too. A repository that has none answers with an empty page.
+  let listCursor: string | undefined;
+  for (let page = 0; page < 10; page++) {
+    const res = await agent.com.atproto.repo.listRecords({ repo: session.did, collection: LIST_COLLECTION, limit: 100, cursor: listCursor });
+    for (const item of res.data.records) {
+      const rkey = item.uri.split('/').pop() ?? '';
+      try {
+        if (!isListKey(rkey)) throw new InvalidRecordError('Bad key');
+        await indexList(db, session.did, rkey, parseListRecord(item.value), item.cid);
+      } catch (error) {
+        if (!(error instanceof InvalidRecordError)) throw error;
+        skipped++;
+      }
+    }
+    listCursor = res.data.cursor;
+    if (!listCursor || res.data.records.length === 0) break;
+  }
+  // And their yearly goals: a handful of records at most.
+  const goals = await agent.com.atproto.repo.listRecords({ repo: session.did, collection: GOAL_COLLECTION, limit: 100 });
+  for (const item of goals.data.records) {
+    const rkey = item.uri.split('/').pop() ?? '';
+    try {
+      if (!isGoalKey(rkey)) throw new InvalidRecordError('Bad key');
+      await indexGoal(db, session.did, rkey, parseGoalRecord(item.value), item.cid);
+    } catch (error) {
+      if (!(error instanceof InvalidRecordError)) throw error;
+      skipped++;
+    }
+  }
   return { indexed, skipped };
 }
 
@@ -104,6 +179,8 @@ export async function syncRepo(db: Db, session: OAuthSession): Promise<{ indexed
 export async function drainJetstream(db: Db, opts: { endpoint?: string; forMs: number }): Promise<{ applied: number; cursor: number | null }> {
   const url = new URL(opts.endpoint || 'wss://jetstream2.us-east.bsky.network/subscribe');
   url.searchParams.set('wantedCollections', ENTRY_COLLECTION);
+  url.searchParams.append('wantedCollections', LIST_COLLECTION);
+  url.searchParams.append('wantedCollections', GOAL_COLLECTION);
   const start = await readCursor(db);
   if (start) url.searchParams.set('cursor', String(start - 5_000_000));
   let last = start;

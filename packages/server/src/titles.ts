@@ -1,8 +1,8 @@
-import { and, asc, eq, schema, sql, coverSrc } from '@peakfiction/catalog';
+import { and, asc, eq, schema, sql, coverSrc, coverSrcLarge } from '@peakfiction/catalog';
 import type { Db } from '@peakfiction/catalog';
 import type { Media } from './lexicon';
 
-const { title, titleName, titleTag, titleCredit, titleExternalId, dataSource } = schema;
+const { title, titleName, titleTag, titleCredit, titleExternalId, dataSource, titleRating } = schema;
 
 export type TitleSummary = {
   id: number;
@@ -29,6 +29,10 @@ export type TitleDetail = TitleSummary & {
   credits: Array<{ role: string; name: string }>;
   externalIds: Array<{ site: string; id: string }>;
   adult: boolean;
+  /** A sharper cover for the title page. May not exist: fall back to `cover`. */
+  coverLarge: string | null;
+  /** What other sites' users scored it, out of 10. `combined` is the source's own average across sites. */
+  ratings: Array<{ site: string; score: number; votes: number | null }>;
   source: { name: string; url: string; licence: string; attribution: string };
 };
 
@@ -93,12 +97,13 @@ export async function externalIdsOf(db: Db, id: number): Promise<Array<{ site: s
 export async function getTitleDetail(db: Db, id: number): Promise<TitleDetail | null> {
   const row = await getTitleRow(db, id);
   if (!row || row.removedAt) return null;
-  const [names, tags, credits, externalIds, sources] = await Promise.all([
+  const [names, tags, credits, externalIds, sources, ratings] = await Promise.all([
     db.select({ text: titleName.text, lang: titleName.lang, kind: titleName.kind }).from(titleName).where(eq(titleName.titleId, id)).orderBy(asc(titleName.position)),
     db.select({ tag: titleTag.tag }).from(titleTag).where(and(eq(titleTag.titleId, id), eq(titleTag.isGenre, true))).orderBy(asc(titleTag.tag)),
     db.select({ role: titleCredit.role, name: titleCredit.name }).from(titleCredit).where(eq(titleCredit.titleId, id)).orderBy(asc(titleCredit.role), asc(titleCredit.position)),
     externalIdsOf(db, id),
     db.select().from(dataSource).where(eq(dataSource.id, row.primarySource)),
+    db.select({ site: titleRating.site, score: titleRating.score, votes: titleRating.votes }).from(titleRating).where(eq(titleRating.titleId, id)).orderBy(asc(titleRating.site)),
   ]);
   const source = sources[0];
   if (!source) return null;
@@ -120,6 +125,8 @@ export async function getTitleDetail(db: Db, id: number): Promise<TitleDetail | 
     credits: credits.slice(0, 12),
     externalIds,
     adult: row.nsfw,
+    coverLarge: coverSrcLarge(row.coverUrl),
+    ratings,
     source: { name: source.name, url: source.url, licence: source.licence, attribution: source.attribution },
   };
 }

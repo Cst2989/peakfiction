@@ -1,5 +1,5 @@
 export * as schema from './schema';
-export { coverSrc } from './cover';
+export { coverSrc, coverSrcLarge } from './cover';
 export { connect } from './db';
 export type { Db } from './db';
 export { searchTitles, MIN_QUERY, MAX_QUERY } from './search';

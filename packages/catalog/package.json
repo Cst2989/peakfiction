@@ -10,6 +10,7 @@
     "db:migrate": "tsx --env-file=../../.env src/migrate.ts",
     "import:aod": "tsx --env-file=../../.env src/import/aod.ts",
     "import:mangabaka": "tsx --env-file=../../.env src/import/mangabaka.ts",
+    "import:ratings": "tsx --env-file=../../.env src/import/ratings.ts",
     "stats": "tsx --env-file=../../.env src/stats.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "tsx --test src/**/*.test.ts"

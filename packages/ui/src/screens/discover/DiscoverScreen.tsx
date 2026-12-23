@@ -1,4 +1,5 @@
 'use client';
+import { Challenge } from '../../components/Challenge/Challenge';
 import { Page } from '../../components/Page/Page';
 import { RankRow } from '../../components/RankRow/RankRow';
 import { Section } from '../../components/Section/Section';
@@ -17,6 +18,7 @@ export function DiscoverScreen({ topInset }: { topInset?: number }) {
   return (
     <Page testID="screen-discover" topInset={topInset}>
       <Text as="h1" style={s.title}>Discover</Text>
+      <Challenge />
       {loaded.state === 'loading' ? (
         <Box style={s.columns} testID="discover-loading">
           <Box style={s.column}><Skeleton kind="rows" count={8} label="Loading what people are adding" /></Box>

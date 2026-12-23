@@ -1,13 +1,18 @@
 'use client';
 import { useState } from 'react';
 import { Button } from '../../components/Button/Button';
+import { Field } from '../../components/Field/Field';
+import { ListCard, ListGrid } from '../../components/ListCard/ListCard';
 import { Page } from '../../components/Page/Page';
 import { STATUSES, statusWord } from '../../components/Status/status';
 import type { Status } from '../../components/Status/status';
 import { Tabs } from '../../components/Tabs/Tabs';
 import { TitleRow } from '../../components/TitleRow/TitleRow';
-import { useAppData, useMyLibrary } from '../../data/AppData';
+import { useAppData, useLoad, useMyLibrary } from '../../data/AppData';
+import { ApiError } from '../../data/client';
+import { listHref } from '../../data/format';
 import { entryDate, progressMeta, titleHref } from '../../data/format';
+import { useNavigate } from '../../primitives/LinkProvider';
 import { Skeleton } from '../../components/Skeleton/Skeleton';
 import { useStyles } from '../../engine/useStyles';
 import { Box } from '../../primitives/Box';
@@ -27,10 +32,54 @@ function Empty({ title, text, action }: { title: string; text: string; action?: 
   );
 }
 
+/** Your lists, and a way to start a new one. */
+function MyLists() {
+  const s = useStyles(styles);
+  const { client, viewer, libraryVersion, libraryChanged } = useAppData();
+  const navigate = useNavigate();
+  const loaded = useLoad(() => client.lists(), [viewer?.did ?? null, libraryVersion], `lists:${viewer?.did ?? ''}`);
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const create = () => {
+    if (name.trim() === '' || busy || !viewer) return;
+    setBusy(true);
+    setProblem(null);
+    client.createList({ name }).then(
+      (list) => {
+        setName('');
+        libraryChanged();
+        navigate(listHref(viewer, list.rkey));
+      },
+      (error: unknown) => setProblem(error instanceof ApiError ? error.message : 'The list was not created. Try again.'),
+    ).finally(() => setBusy(false));
+  };
+  return (
+    <Box style={s.lists} testID="my-lists">
+      <Box style={s.newList}>
+        <Box style={s.newListField}><Field value={name} onChangeText={setName} onSubmit={create} label="Name of a new list" placeholder="New list, such as Comfort rewatches" maxLength={100} testID="new-list-name" /></Box>
+        <Button onPress={create} disabled={busy || name.trim() === ''} icon="plus" testID="new-list-create">Create list</Button>
+      </Box>
+      {problem ? <Text style={s.problem} live="assertive" testID="new-list-problem">{problem}</Text> : null}
+      {loaded.state === 'loading' ? <Skeleton kind="rows" count={3} cover="sm" label="Loading your lists" /> : null}
+      {loaded.state === 'error' ? <Text as="p" style={s.emptyText}>{loaded.message}</Text> : null}
+      {loaded.state === 'done' && loaded.data.lists.length === 0 ? (
+        <Empty title="No lists yet" text="A list groups titles your way: favourites, what to watch with a friend, the best of a year. Lists are public and saved to your own account, and you can share them." />
+      ) : null}
+      {loaded.state === 'done' && loaded.data.lists.length > 0 && viewer ? (
+        <ListGrid testID="my-lists-grid">
+          {loaded.data.lists.map((l) => <ListCard key={l.rkey} name={l.name} count={l.count} description={l.description} covers={l.covers} href={listHref(viewer, l.rkey)} testID={`list-${l.rkey}`} />)}
+        </ListGrid>
+      ) : null}
+    </Box>
+  );
+}
+
 export function LibraryScreen({ topInset }: { topInset?: number }) {
   const s = useStyles(styles);
   const { viewer } = useAppData();
   const [filter, setFilter] = useState<Filter>('all');
+  const [view, setView] = useState<'titles' | 'lists'>('titles');
   const loaded = useMyLibrary();
   const items = loaded.state === 'done' ? loaded.data : [];
   const tabs = [
@@ -45,7 +94,10 @@ export function LibraryScreen({ topInset }: { topInset?: number }) {
         <Text as="h1" style={s.title}>My Fiction</Text>
         {viewer !== null && loaded.state === 'done' && (viewer || items.length > 0) ? <Text style={s.summary} testID="library-count">{`${shown.length} of ${items.length} ${items.length === 1 ? 'title' : 'titles'}`}</Text> : null}
       </Box>
-      {signedOut ? (
+      {signedOut ? null : <Tabs items={[{ key: 'titles', label: 'Titles' }, { key: 'lists', label: 'Lists' }]} selected={view} onSelect={setView} label="Titles or lists" />}
+      {!signedOut && view === 'lists' ? (
+        <MyLists />
+      ) : signedOut ? (
         <Empty title="Your library lives in your own account" text="Sign in to keep track of what you watch and read. Entries are saved to your account, so they stay yours." action={{ label: 'Sign in', href: '/more', testID: 'library-sign-in' }} />
       ) : (viewer === undefined && items.length === 0) || loaded.state === 'loading' ? (
         <Skeleton kind="rows" count={8} cover="sm" label="Loading your library" testID="library-loading" />

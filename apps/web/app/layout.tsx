@@ -6,7 +6,7 @@ import '@peakfiction/ui/ui.css';
 import { themeBootScript } from '@peakfiction/ui';
 import { Shell } from './Shell';
 
-export const metadata: Metadata = { title: 'Peak Fiction', description: 'Track anime and manga. You own your library.' };
+export const metadata: Metadata = { metadataBase: new URL(process.env.PUBLIC_URL ?? 'http://127.0.0.1:3100'), title: 'Peak Fiction', description: 'Track anime and manga. You own your library.' };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover' };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

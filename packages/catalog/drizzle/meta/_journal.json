@@ -43,6 +43,34 @@
       "when": 1798024781742,
       "tag": "0005_covers_avatars",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798050226343,
+      "tag": "0006_lists",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798051497514,
+      "tag": "0007_goals",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798051922392,
+      "tag": "0008_anime_genres",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798053159922,
+      "tag": "0009_title_rating",
+      "breakpoints": true
     }
   ]
 }

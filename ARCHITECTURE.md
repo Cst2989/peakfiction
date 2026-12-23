@@ -225,3 +225,38 @@ part, so the work is in making fewer of them.
   skips both copies for them.
 - **In the app** (`useLoad` with a key): the last answer is shown at once and refreshed underneath.
 - **Skeletons** (`Skeleton`, `Pulse`) stand in while a first load is under way.
+
+## Lists
+
+A list is a record of type `app.peakfiction.list` in its owner's repository (`lexicons/app/peakfiction/list.json`).
+Its key is assigned by the server holding the repository, its titles are stored inside the record in order, at most 500.
+Writes go to the repository first and then to the `list` and `list_item` index tables, the same as entries.
+The indexer follows list records too, so a list made in another app shows up here.
+
+Signing in asks for permission to write both record types (`OAUTH_SCOPE`). Someone who signed in before lists existed
+is told to sign out and in again the first time they try to save one.
+
+Lists are public. `/list/<handle>/<key>` works signed out; adult titles are left out for everyone but the owner.
+
+## Ratings and reviews from everyone
+
+`GET /api/titles/<id>/community` reads the index for one title: how many people have it, the average score, how many
+gave each score, the newest 20 reviews, and the titles those same people most often also have. It is the same for
+everyone and cached for a minute. Saving your own entry clears it.
+
+## Sharing
+
+Nothing is posted on anyone's behalf. "Share on Bluesky" opens Bluesky's own composer with the text and a link filled
+in, so the app needs no permission to post. The link is what carries the picture: `/list/...` and `/review/...` each
+serve an Open Graph image drawn by `apps/web/lib/card.tsx` from words only. Cover art is never pasted into it, because
+the covers belong to their publishers.
+
+## Yearly challenge
+
+A goal is a record of type `app.peakfiction.goal` in the person's repository, keyed by the year (`2026`), holding how
+many anime and how many manga they aim to finish. Either side can be left out. Progress is never stored: it is counted
+from their entries that are marked completed with a finish date inside that year, so it cannot drift from the library.
+Entries with no finish date, which is most imported ones, count for no year.
+
+`GET /api/challenge` returns the signed-in person's goal and progress and everyone else's, furthest along first.
+Goals are public, like everything else in a repository.

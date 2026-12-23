@@ -1,0 +1,37 @@
+import { getGoalOf, isChallengeYear, listChallengers, parseGoalInput, setGoal } from '@peakfiction/server';
+import { HttpError, bodyOf, cached, db, forget, handle, json, repoSession, requireViewer, viewerDid } from '../../../lib/server';
+
+export const dynamic = 'force-dynamic';
+
+const yearOf = (request: Request): number => {
+  const raw = new URL(request.url).searchParams.get('year');
+  const year = raw ? Number(raw) : new Date().getUTCFullYear();
+  if (!isChallengeYear(year)) throw new HttpError(400, 'No such year');
+  return year;
+};
+
+/** GET [?year=] → { year, mine, people, joined }: the yearly challenge. `mine` is null signed out or with no goal set. */
+export function GET(request: Request): Promise<Response> {
+  return handle(async () => {
+    const year = yearOf(request);
+    const did = await viewerDid(request);
+    const fresh = new URL(request.url).searchParams.has('fresh');
+    const [everyone, mine] = await Promise.all([
+      cached(`challenge:${year}`, 60, () => listChallengers(db(), year), { skipRead: fresh }),
+      did ? getGoalOf(db(), did, year) : null,
+    ]);
+    return json({ year, mine, ...everyone });
+  });
+}
+
+/** PUT [?year=] { anime, manga } → the same as GET. A number of 0 or null means no goal for that side; both empty removes the goal. */
+export function PUT(request: Request): Promise<Response> {
+  return handle(async () => {
+    const did = await requireViewer(request);
+    const year = yearOf(request);
+    await setGoal(db(), await repoSession(did), year, parseGoalInput(await bodyOf(request)));
+    forget(`challenge:${year}`, 'person:');
+    const everyone = await cached(`challenge:${year}`, 60, () => listChallengers(db(), year), { skipRead: true });
+    return json({ year, mine: await getGoalOf(db(), did, year), ...everyone });
+  });
+}

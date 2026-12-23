@@ -1,4 +1,4 @@
-import { bigint, bigserial, boolean, index, integer, jsonb, pgEnum, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+import { bigint, bigserial, boolean, index, integer, jsonb, pgEnum, pgTable, primaryKey, real, smallint, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
 
 export const media = pgEnum('media', ['anime', 'manga']);
 
@@ -195,3 +195,65 @@ export const workerState = pgTable('worker_state', {
   value: text('value').notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * What other sites' users scored a title, on a 0 to 10 scale, as published in the open dumps we load.
+ * `site` is one of the sites in title_external_id, or `combined` for the dump's own average across sites.
+ */
+export const titleRating = pgTable(
+  'title_rating',
+  {
+    titleId: bigint('title_id', { mode: 'number' }).notNull().references(() => title.id, { onDelete: 'cascade' }),
+    site: text('site').notNull(),
+    score: real('score').notNull(),
+    /** How many ratings went into it, when the dump says. */
+    votes: integer('votes'),
+  },
+  (t) => [primaryKey({ columns: [t.titleId, t.site] })],
+);
+
+/** A person's goal for one year: the index of an app.peakfiction.goal record in their repository. */
+export const goal = pgTable(
+  'goal',
+  {
+    did: text('did').notNull(),
+    year: integer('year').notNull(),
+    /** Anime to finish that year, or null for no anime goal. */
+    anime: integer('anime'),
+    manga: integer('manga'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+    cid: text('cid'),
+    indexedAt: timestamp('indexed_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.did, t.year] }), index('goal_year').on(t.year)],
+);
+
+/** A person's list of titles: the index of an app.peakfiction.list record in their repository. */
+export const list = pgTable(
+  'list',
+  {
+    did: text('did').notNull(),
+    rkey: text('rkey').notNull(),
+    name: text('name').notNull(),
+    description: text('description'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+    cid: text('cid'),
+    indexedAt: timestamp('indexed_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.did, t.rkey] }), index('list_did_updated').on(t.did, t.updatedAt)],
+);
+
+/** The titles of a list, in order. Titles that are not in the catalog are left out of the index. */
+export const listItem = pgTable(
+  'list_item',
+  {
+    did: text('did').notNull(),
+    rkey: text('rkey').notNull(),
+    position: integer('position').notNull(),
+    titleId: bigint('title_id', { mode: 'number' }).notNull().references(() => title.id),
+    note: text('note'),
+  },
+  (t) => [primaryKey({ columns: [t.did, t.rkey, t.position] }), index('list_item_title').on(t.titleId)],
+);

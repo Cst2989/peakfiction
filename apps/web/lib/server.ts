@@ -2,7 +2,7 @@
 // and who is asking. One of each per server process.
 import { connect } from '@peakfiction/catalog';
 import type { Db } from '@peakfiction/catalog';
-import { InputError, InvalidRecordError, NotFoundError, createOAuthClient, loadConfig, sessionDid } from '@peakfiction/server';
+import { InputError, InvalidRecordError, NeedsNewSignInError, NotFoundError, createOAuthClient, loadConfig, sessionDid } from '@peakfiction/server';
 import type { Config } from '@peakfiction/server';
 
 type OAuthClient = ReturnType<typeof createOAuthClient>;
@@ -115,6 +115,7 @@ export async function handle(run: () => Promise<Response>): Promise<Response> {
     if (error instanceof HttpError) return json({ error: error.message }, error.status);
     if (error instanceof InputError || error instanceof InvalidRecordError) return json({ error: error.message }, 400);
     if (error instanceof NotFoundError) return json({ error: error.message }, 404);
+    if (error instanceof NeedsNewSignInError) return json({ error: error.message }, 403);
     console.error('request failed', error);
     return json({ error: 'Something went wrong on our side' }, 500);
   }

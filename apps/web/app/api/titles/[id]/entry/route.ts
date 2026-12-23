@@ -10,7 +10,7 @@ export function PUT(request: Request, { params }: Ctx): Promise<Response> {
     const id = idParam((await params).id);
     const input = parseEntryInput(await bodyOf(request));
     const entry = await saveEntry(db(), await repoSession(did), id, input);
-    forget('feed:', 'discover:popular', 'discover:peak');
+    forget('feed:', 'discover:popular', 'discover:peak', `community:${id}`, 'review:', 'person:', 'challenge:');
     return json({ entry });
   });
 }

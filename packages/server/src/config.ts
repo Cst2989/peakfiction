@@ -15,7 +15,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const publicUrl = (env.PUBLIC_URL ?? 'http://127.0.0.1:3100').replace(/\/+$/, '');
   return {
     publicUrl,
-    scope: env.OAUTH_SCOPE || 'atproto repo:app.peakfiction.entry',
+    scope: env.OAUTH_SCOPE || 'atproto repo:app.peakfiction.entry repo:app.peakfiction.list repo:app.peakfiction.goal',
     plcUrl: env.ATPROTO_PLC_URL || undefined,
     handleResolver: env.ATPROTO_HANDLE_RESOLVER || undefined,
     allowHttp: env.ATPROTO_ALLOW_HTTP === '1',

@@ -232,3 +232,79 @@ export async function listPeak(db: Db, limit = 10): Promise<RankedTitle[]> {
     return row ? [{ title: summarize(row, names.get(row.id) ?? []), readers: t.readers, average: t.average }] : [];
   });
 }
+
+export type Review = { actor: Person; score: number | null; review: string; status: Status; updatedAt: string; /** How many titles the reviewer has, and how many reviews they wrote. */ titles: number; reviews: number };
+export type Community = {
+  /** How many people have it in their library. */
+  people: number;
+  inProgress: number;
+  ratings: number;
+  average: number | null;
+  /** How many gave each score: index 0 is a 1, index 9 is a 10. */
+  distribution: number[];
+  reviewCount: number;
+  /** The newest reviews. */
+  reviews: Review[];
+  /** A few people who have it, for showing faces. */
+  faces: Person[];
+  /** What the people who have this title most often also have. */
+  similar: TitleSummary[];
+};
+
+/** What everyone on Peak Fiction made of a title: scores, reviews, who has it, and what else they have. */
+export async function getCommunity(db: Db, titleId: number): Promise<Community> {
+  const scoreCounts = Array.from({ length: 10 }, (_, i) => sql<number>`count(*) filter (where ${entry.score} = ${i + 1})::int`.as(`s${i + 1}`));
+  const [totals] = await db
+    .select({
+      people: sql<number>`count(*)::int`,
+      inProgress: sql<number>`count(*) filter (where ${entry.status} = 'inProgress')::int`,
+      ratings: sql<number>`count(${entry.score})::int`,
+      average: sql<number | null>`round(avg(${entry.score})::numeric, 2)::float8`,
+      reviewCount: sql<number>`count(${entry.review})::int`,
+      s1: scoreCounts[0]!, s2: scoreCounts[1]!, s3: scoreCounts[2]!, s4: scoreCounts[3]!, s5: scoreCounts[4]!,
+      s6: scoreCounts[5]!, s7: scoreCounts[6]!, s8: scoreCounts[7]!, s9: scoreCounts[8]!, s10: scoreCounts[9]!,
+    })
+    .from(entry)
+    .where(eq(entry.titleId, titleId));
+  const t = totals ?? { people: 0, inProgress: 0, ratings: 0, average: null, reviewCount: 0, s1: 0, s2: 0, s3: 0, s4: 0, s5: 0, s6: 0, s7: 0, s8: 0, s9: 0, s10: 0 };
+  if (t.people === 0) return { people: 0, inProgress: 0, ratings: 0, average: null, distribution: Array.from({ length: 10 }, () => 0), reviewCount: 0, reviews: [], faces: [], similar: [] };
+  const withPeople = await db.select({ entry, actor }).from(entry).leftJoin(actor, eq(actor.did, entry.did)).where(eq(entry.titleId, titleId)).orderBy(sql`${entry.review} is null`, desc(entry.updatedAt)).limit(60);
+  const person = (r: (typeof withPeople)[number]): Person => ({ did: r.entry.did, handle: r.actor?.handle ?? null, displayName: r.actor?.displayName ?? null, avatarUrl: r.actor?.avatarUrl ?? null });
+  const also = await db
+    .select({ titleId: sql<number>`e2.title_id::float8`.as('also_id'), together: sql<number>`count(*)::int`.as('together') })
+    .from(sql`entry e1 join entry e2 on e2.did = e1.did and e2.title_id <> e1.title_id join title t2 on t2.id = e2.title_id`)
+    .where(sql`e1.title_id = ${titleId} and not t2.nsfw and t2.removed_at is null`)
+    .groupBy(sql`e2.title_id`)
+    .orderBy(sql`count(*) desc`, sql`avg(e2.score) desc nulls last`, sql`e2.title_id`)
+    .limit(8);
+  const reviewers = withPeople.filter((r) => r.entry.review).slice(0, 50).map((r) => r.entry.did);
+  const stats = reviewers.length
+    ? await db.select({ did: entry.did, titles: sql<number>`count(*)::int`, reviews: sql<number>`count(${entry.review})::int` }).from(entry).where(inArray(entry.did, reviewers)).groupBy(entry.did)
+    : [];
+  const statOf = new Map(stats.map((r) => [r.did, r]));
+  const similarRows = also.length ? await db.select().from(title).where(inArray(title.id, also.map((a) => a.titleId))) : [];
+  const byId = new Map(similarRows.map((r) => [r.id, r]));
+  return {
+    people: t.people,
+    inProgress: t.inProgress,
+    ratings: t.ratings,
+    average: t.average,
+    distribution: [t.s1, t.s2, t.s3, t.s4, t.s5, t.s6, t.s7, t.s8, t.s9, t.s10],
+    reviewCount: t.reviewCount,
+    reviews: withPeople.filter((r) => r.entry.review).slice(0, 50).map((r) => ({ actor: person(r), score: r.entry.score, review: r.entry.review ?? '', status: r.entry.status, updatedAt: r.entry.updatedAt.toISOString(), titles: statOf.get(r.entry.did)?.titles ?? 1, reviews: statOf.get(r.entry.did)?.reviews ?? 1 })),
+    faces: withPeople.map(person).filter((p) => p.avatarUrl).slice(0, 5),
+    similar: also.flatMap((a) => { const row = byId.get(a.titleId); return row ? [summarize(row, [])] : []; }),
+  };
+}
+
+/** One person's entry for one title, for its own shareable page. Null when there is none, or the title is adult. */
+export async function getSharedEntry(db: Db, did: string, titleId: number): Promise<{ person: Person; title: TitleSummary; entry: EntryView } | null> {
+  const [row] = await db.select({ entry, title, actor }).from(entry).innerJoin(title, eq(title.id, entry.titleId)).leftJoin(actor, eq(actor.did, entry.did))
+    .where(and(eq(entry.did, did), eq(entry.titleId, titleId), eq(title.nsfw, false)));
+  if (!row) return null;
+  return {
+    person: { did, handle: row.actor?.handle ?? null, displayName: row.actor?.displayName ?? null, avatarUrl: row.actor?.avatarUrl ?? null },
+    title: summarize(row.title, []),
+    entry: viewOf(row.entry),
+  };
+}
