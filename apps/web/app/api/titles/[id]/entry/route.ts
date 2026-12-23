@@ -1,0 +1,26 @@
+import { parseEntryInput, removeEntry, saveEntry } from '@peakfiction/server';
+import { bodyOf, db, forget, handle, idParam, json, repoSession, requireViewer } from '../../../../../lib/server';
+
+type Ctx = { params: Promise<{ id: string }> };
+
+/** PUT { status, progress, score, review } → { entry }. Writes to the person's repository, then the index. */
+export function PUT(request: Request, { params }: Ctx): Promise<Response> {
+  return handle(async () => {
+    const did = await requireViewer(request);
+    const id = idParam((await params).id);
+    const input = parseEntryInput(await bodyOf(request));
+    const entry = await saveEntry(db(), await repoSession(did), id, input);
+    forget('feed:', 'discover:popular', 'discover:peak');
+    return json({ entry });
+  });
+}
+
+/** DELETE → removes the entry from the person's repository and the index. */
+export function DELETE(request: Request, { params }: Ctx): Promise<Response> {
+  return handle(async () => {
+    const did = await requireViewer(request);
+    await removeEntry(db(), await repoSession(did), idParam((await params).id));
+    forget('feed:', 'discover:popular');
+    return json({ ok: true });
+  });
+}

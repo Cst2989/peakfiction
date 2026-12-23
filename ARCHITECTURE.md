@@ -1,0 +1,227 @@
+# Peak Fiction architecture
+
+Anime and manga tracker on AT Protocol. One component library, two apps.
+
+## Layout
+
+```
+apps/web          Next.js (App Router). Web, mobile web and desktop.
+apps/mobile       Expo Router. iOS and Android.
+packages/tokens   tokens.json -> tokens.ts + tokens.css (generated)
+packages/ui       style engine, primitives, components, shared screens
+tools             screenshot and comparison scripts used to check the apps
+prompts           the build brief for the UI library
+```
+
+Route files are per app and stay thin: each one renders a shared screen from `packages/ui`.
+
+## Tokens
+
+`packages/tokens/tokens.json` is copied from the design system (see `SOURCE.txt`). Never edit it by hand.
+`pnpm --filter @peakfiction/tokens gen` writes `src/tokens.ts` (typed values plus the `t` references used in
+style files) and `src/tokens.css` (custom properties, dark by default, light under `[data-theme="light"]`
+or the system setting).
+
+## Style engine (`packages/ui/src/engine`)
+
+No styling library. One `*.styles.ts` file per component:
+
+```ts
+export const styles = defineStyles('Button', { slots, variants, compoundVariants, states, media });
+const s = useStyles(styles, { variant, size }); // s.root, s.label are opaque refs
+```
+
+- `defineStyles` flattens a definition into an ordered rule list. That order is the merge order on every
+  platform: base, variants, compound variants, media (md then lg), states last.
+- Web (`useStyles.ts`, `css.ts`): `pnpm --filter @peakfiction/ui css` evaluates every styles file and writes
+  one static `ui.css`. Tokens become `var(--token)`, breakpoints become media queries, states become
+  pseudo-classes on the `root` slot. At runtime `useStyles` only returns class names. No hooks, no
+  runtime styling.
+- Native (`useStyles.native.ts`, `native.ts`): resolves tokens for the active theme and breakpoint into
+  style objects, cached per theme, breakpoint and variant selection. `Pressable` tracks pressed, focused
+  and disabled and shares them with child slots through context.
+- Only the properties in `StyleDecl` (`types.ts`) are allowed. They behave the same on both platforms.
+  Web elements get a reset (`base.css`) so they lay out like React Native views.
+- Components never pass interaction states and never read a style ref.
+
+Platform files: the plain file is web (`Box.tsx`), the `.native.tsx` file is native. Metro picks `.native`
+automatically and Next.js needs no resolver config. Only `engine` and `primitives` have platform files.
+
+## Primitives and components
+
+Primitives: `Box`, `Text`, `Pressable`, `Icon`, `ScrollView`, `LinkProvider`. One accessibility prop API
+(`primitives/types.ts`) maps to ARIA on web and to React Native accessibility props on native. `testID`
+works on both, so the same selectors drive every platform.
+
+Components so far: `Button`, `AppNav` (bottom bar below 1024px, sidebar from 1024px), `AppShell`.
+Shared screens: `TabScreen` placeholder for the five tabs.
+
+Links: the library does not import a router. Each app injects one through `LinkProvider`.
+
+Fonts: both apps load the same Manrope, Unbounded and JetBrains Mono files from `@expo-google-fonts/*`.
+Web copies them into `public/fonts` (`apps/web/scripts/copy-fonts.mjs`).
+
+## Commands
+
+```
+pnpm gen                       regenerate tokens and ui.css
+pnpm web                       Next.js on http://localhost:3100
+pnpm mobile                    Expo dev server (Expo Go on a simulator or emulator)
+pnpm --filter @peakfiction/ui test
+pnpm typecheck
+```
+
+## Open decisions
+
+- Tokens missing from the design system: control border width (1.5), small control height (36),
+  button text sizes (14, 13), button icon size (18). They are raw numbers in `Button.styles.ts` for now.
+- CJK fonts: system fonts for now on every platform. Bundling Noto Sans JP, KR, SC and TC is undecided.
+- Hover styles are not wired yet: states are global per component, and hover differs per Button variant.
+- Catalog source: no licensed source covers the full catalog. Not started.
+
+## Layout and density (added 2026-12-20)
+
+- Below 1024px: bottom tab bar, one column, touch-sized controls (44px, small 36px).
+- From 1024px: a top bar (wordmark, text links, Search drawn as a field), content centred at
+  `content-max`, pointer-sized controls (36px, small 32px). Home is three columns: your progress,
+  the feed, and discovery. This replaces the 240px sidebar in the design system README.
+- Colour budget per screen region: one summit element. Section names are small and muted so titles lead.
+- `packages/tokens/tokens.additions.json` holds tokens the app needs that the design system lacks.
+  The generator merges it over `tokens.json`. Move each into the design system, then delete it here.
+- `screens/home/sample.ts` is sample data, not a catalog. Covers are drawn placeholders (`CoverArt`).
+- Component gallery: `/dev/gallery` on web, `/gallery` in the mobile app.
+
+## Catalog (added 2026-12-20)
+
+`packages/catalog` holds the Postgres schema (Drizzle) and the importers. Local database:
+`docker compose up -d db`, settings in `.env` (see `.env.example`).
+
+- Sources chosen: open data, MangaBaka, user-contributed titles, and AniList if they grant permission.
+- Every row names its source (`data_source`), because the licences do not all mix. Nothing is merged
+  across sources yet: an anime comes from one source row, a manga from another.
+- Imports are repeatable. Titles match on (source, key); a title the source drops gets `removed_at`
+  and is never deleted, since people's entries will point at it.
+- Not imported on purpose: cover images (no source licenses them) and scores from other sites.
+- MangaBaka descriptions are stored with `synopsis_rights = 'third-party'`. Do not show them until
+  their terms are cleared. `nsfw` marks adult titles (about a third of the manga set); hide by default.
+
+| Source | What | Licence | Command |
+|---|---|---|---|
+| anime-offline-database (cedya77) | ~38.7k anime | ODbL, share-alike, credit | `pnpm --filter @peakfiction/catalog import:aod` |
+| MangaBaka dump | ~310k manga | CC BY-NC-SA, paid licence once there is revenue | `pnpm --filter @peakfiction/catalog import:mangabaka` |
+
+Dumps are downloaded by hand into `data/dumps/` (git-ignored) for now. Next: a fetch step with
+checksum checks, Wikidata and the Media Arts Database for unrestricted records, title search.
+
+### Search (added 2026-12-20)
+
+`searchTitles` in `packages/catalog` matches any name of a title in any language (trigram index, so
+typos are forgiven), leaves adult titles out, and returns results grouped by work: an anime and a
+manga that share a name come back as one group with one entry per version, each addable on its own.
+The grouping is a guess from names, because no source we may use links an anime to its manga. Sequels
+with their own names ("2nd Season") stay separate groups. Web serves it at `GET /api/search?q=`; the
+mobile app calls the same endpoint (`EXPO_PUBLIC_API_URL`). The "Add" buttons only change the screen
+for now: nothing is saved until sign-in and the entry record exist.
+
+## Accounts, entries and the API (added 2026-12-21)
+
+**Where things live.** An entry (status, progress, score, review) is a record in its owner's own
+repository, collection `app.peakfiction.entry` (`lexicons/app/peakfiction/entry.json`). Our Postgres
+holds an index of those records so pages load fast. Losing the index loses nothing: sign-in re-reads
+the person's records, and the indexer re-reads the network.
+
+**One entry per title.** The record key is the title's catalog key, such as `aod:myanimelist:52991`.
+Saving twice updates the same record. The record also carries the title's name and its ids on other
+sites, so another app can understand it without our catalog.
+
+**Nothing from the network is trusted.** `parseEntryRecord` (packages/server/src/lexicon.ts) checks
+every record against the lexicon on write, on sign-in backfill and in the indexer. Client input goes
+through `parseEntryInput`. API responses are checked again in the apps (`packages/ui/src/data`).
+
+**Sign-in.** The server is the OAuth client (`@atproto/oauth-client-node`). It asks only for
+`repo:app.peakfiction.entry`, keeps the atproto tokens in Postgres, and gives the client an opaque
+session token (only its hash is stored): an HttpOnly cookie in browsers, a bearer token in the phone app.
+- Web: `/api/oauth/login?handle=` → the person's server → `/api/oauth/callback` → cookie.
+- Phone: the same flow in the system browser with `app_redirect`; the callback returns a one-time code
+  through a deep link, and the app swaps it at `/api/oauth/exchange`. Works in Expo Go.
+- Requests that change something with a cookie must come from our own origin.
+
+**Packages.**
+| Package | What |
+|---|---|
+| `packages/catalog` | Database schema, migrations, catalog importers, search |
+| `packages/server` | Lexicon checks, sign-in, saving entries, MyAnimeList import, indexer |
+| `packages/ui` | Every screen and component, plus the API client the screens use |
+| `apps/web` | Next.js: pages and the `/api` routes |
+| `apps/mobile` | Expo: routes, sign-in bridge, secure token storage |
+
+**API.** `GET /api/me`, `GET /api/search?q=`, `GET /api/titles/:id`, `PUT|DELETE /api/titles/:id/entry`,
+`GET /api/library`, `GET /api/feed`, `GET /api/discover`, `GET /api/sources`, `POST /api/import/mal`,
+`/api/oauth/{login,callback,exchange,logout}`, `GET /oauth-client-metadata.json`.
+
+**Write order.** A save goes to the person's repository first and is indexed only after the
+repository accepts it. Imports send 100 records per call.
+
+**Local development** uses a private test network (`pnpm network`, `@atproto/dev-env`), so no real
+account is touched. `scripts/polyfill-disposable.ts` exists only because that package wants Node 24.
+
+**Not built yet.** Following people and profiles (the feed shows everyone); user-contributed titles
+(`app.peakfiction.title`); importing a file in the phone app; rate limiting; a production OAuth
+client with its own signing key (today it is a public client, which gives shorter sessions);
+adult-content opt-in; hosting. Tests use Node's built-in runner through tsx, not Vitest.
+
+## Hosting (decided 2026-12-21)
+
+**Web app on Netlify, Postgres on Supabase.** Supabase is used as a plain Postgres server only. We do
+not use Supabase Auth, Storage or its web API: accounts are atproto accounts, and people's entries
+live in their own repositories. The database holds the catalog (public data) and an index that can
+be rebuilt from the network.
+
+- Supabase serves every table in `public` over its own web API. Migration `0004_lock_down.sql` turns
+  on row level security with no policies, which closes that. **Any migration that adds a table must
+  do the same.**
+- Netlify runs short-lived copies of the server, so it connects through Supabase's transaction pooler
+  with `DATABASE_POOLED=1` (one connection each, no prepared statements).
+- Netlify cannot keep a process running. `netlify/functions/index-network.mts` calls
+  `/api/cron/index` every five minutes instead of the long-running indexer.
+
+## Covers, profile pictures and progress (2026-12-23)
+
+- **Covers are linked, never copied.** `title.cover_url` holds the link the source dump gives: a
+  MangaBaka image-server template for manga, and for anime the picture link in anime-offline-database
+  (mostly MyAnimeList's image server). `coverSrc` turns it into a loadable address and the person's
+  browser fetches it, with no referrer. A title without a cover, or whose image fails, gets the drawn
+  stand-in. **Risk:** these are other sites' servers and other people's artwork. A source can block
+  us or ask us to stop; removing the links is one UPDATE. An own image cache is the long-term answer.
+- **Profile pictures and names** come from Bluesky's public profile API, looked up at sign-in, when
+  the indexer first sees a person, and at most once a day after that (`profile.ts`). People without
+  a Bluesky profile show their initial.
+- **Progress on titles that are still coming out is not capped.** The catalog's count can be behind
+  (`totalFinal` is false), so a person can type any number and the page says "of 137+".
+- **Theme:** Match device, Light or Dark, chosen in More. Web keeps it in localStorage and sets
+  `data-theme` before first paint; the phone app keeps it in its local storage.
+
+## Importing lists (2026-12-23)
+
+Every import ends in `importList` (packages/server/src/import.ts): a list of `ListItem`s, each with
+the ids other sites use for the title, is matched to the catalog and saved 200 titles per request.
+- **MyAnimeList:** the export file (`mal.ts`).
+- **AniList:** by username, through AniList's public API (`anilist.ts`). Only public lists; private
+  entries are never returned. Personal notes are not imported, because a review here is public.
+- **Kitsu:** by profile name or link, through Kitsu's public API (`kitsu.ts`). Private entries are
+  left out; notes are not imported.
+A new source is a reader that returns `ListItem`s plus a route. The feed shows at most three recent
+entries per person, so an import does not flood it.
+
+## Speed (2026-12-23)
+
+Every database query is a trip from the server function to the database, and trips are the slow
+part, so the work is in making fewer of them.
+- **Server memory** (`cached` in apps/web/lib/server.ts): title pages and searches for 10 minutes,
+  the season for an hour, the feed for 20 seconds, lists for a minute, who a session belongs to for
+  30 seconds (reads only; writes always check). Each server copy has its own memory.
+- **Netlify's network** (`publicJson`): the feed and Discover are the same for everyone, so a copy
+  is kept at the edge. After someone changes their library the app asks with `fresh=…`, which
+  skips both copies for them.
+- **In the app** (`useLoad` with a key): the last answer is shown at once and refreshed underneath.
+- **Skeletons** (`Skeleton`, `Pulse`) stand in while a first load is under way.

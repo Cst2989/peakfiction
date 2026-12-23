@@ -1,0 +1,11 @@
+# Netlify builds the web app from this monorepo. The phone app is not built here.
+[build]
+  base = "/"
+  command = "pnpm gen && pnpm --filter @peakfiction/web build"
+  publish = "apps/web/.next"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[functions]
+  directory = "apps/web/netlify/functions"

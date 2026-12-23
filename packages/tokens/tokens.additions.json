@@ -1,0 +1,175 @@
+{
+  "note": "Tokens the app needs that the design system does not have yet. Merged over tokens.json by scripts/generate.mjs. Move each one into the design system, then delete it here.",
+  "layout": {
+    "tokens": [
+      {
+        "name": "control-compact",
+        "value": "36px",
+        "usage": "Height of small controls on touch screens, and of default controls on desktop (pointer)."
+      },
+      {
+        "name": "control-dense",
+        "value": "32px",
+        "usage": "Height of small controls on desktop."
+      },
+      {
+        "name": "border-control",
+        "value": "1.5px",
+        "usage": "Border of buttons, inputs and chips."
+      },
+      {
+        "name": "icon-sm",
+        "value": "18px",
+        "usage": "Icons inside buttons and fields."
+      },
+      {
+        "name": "topbar-height",
+        "value": "56px",
+        "usage": "Desktop top navigation bar, from 1024px wide."
+      },
+      {
+        "name": "rail-width",
+        "value": "280px",
+        "usage": "Side columns of the desktop home page."
+      },
+      {
+        "name": "avatar-md",
+        "value": "36px",
+        "usage": "Avatar in feed items and reviews."
+      },
+      {
+        "name": "cover-w-xs",
+        "value": "40px",
+        "usage": "Cover width in dense ranked lists (60px tall)."
+      },
+      {
+        "name": "cover-w-feed",
+        "value": "80px",
+        "usage": "Cover width in feed items (120px tall)."
+      },
+      {
+        "name": "bar-height",
+        "value": "4px",
+        "usage": "Thickness of progress bars and the current-page marker."
+      },
+      {
+        "name": "measure",
+        "value": "560px",
+        "usage": "Longest comfortable line of running text (about 70 characters of body)."
+      },
+      {
+        "name": "field-max",
+        "value": "480px",
+        "usage": "Widest a search field grows in the desktop top bar."
+      },
+      {
+        "name": "dot",
+        "value": "10px",
+        "usage": "Status dot."
+      },
+      {
+        "name": "border-ring",
+        "value": "2.5px",
+        "usage": "Stroke of ring-shaped status dots."
+      },
+      {
+        "name": "chip-height",
+        "value": "28px",
+        "usage": "Status chip height."
+      },
+      {
+        "name": "tab-height",
+        "value": "40px",
+        "usage": "Filter tab height on touch screens."
+      },
+      {
+        "name": "col-status",
+        "value": "160px",
+        "usage": "Status column in library rows, from 768px."
+      },
+      {
+        "name": "col-date",
+        "value": "120px",
+        "usage": "Date column in library rows, from 768px."
+      },
+      {
+        "name": "search-max",
+        "value": "720px",
+        "usage": "Width of the search results column on desktop."
+      }
+    ]
+  },
+  "type": {
+    "groups": [
+      {
+        "name": "Text",
+        "family": "sans",
+        "styles": [
+          {
+            "name": "button",
+            "fontSize": "14px",
+            "lineHeight": "20px",
+            "fontWeight": 800,
+            "usage": "Button labels."
+          },
+          {
+            "name": "button-sm",
+            "fontSize": "13px",
+            "lineHeight": "18px",
+            "fontWeight": 800,
+            "usage": "Small button labels."
+          },
+          {
+            "name": "nav",
+            "fontSize": "14px",
+            "lineHeight": "20px",
+            "fontWeight": 700,
+            "usage": "Desktop top bar links."
+          },
+          {
+            "name": "tab",
+            "fontSize": "11px",
+            "lineHeight": "14px",
+            "fontWeight": 700,
+            "letterSpacing": "0.02em",
+            "usage": "Mobile tab bar labels."
+          },
+          {
+            "name": "heading-sm",
+            "fontSize": "14px",
+            "lineHeight": "20px",
+            "fontWeight": 800,
+            "usage": "Titles in compact rows and side columns."
+          }
+        ]
+      },
+      {
+        "name": "Display",
+        "family": "display",
+        "styles": [
+          {
+            "name": "wordmark",
+            "fontSize": "17px",
+            "lineHeight": "22px",
+            "fontWeight": 800,
+            "letterSpacing": "-0.01em",
+            "usage": "The Peak Fiction wordmark in navigation."
+          }
+        ]
+      },
+      {
+        "name": "Numbers",
+        "family": "mono",
+        "styles": [
+          {
+            "name": "score-sm",
+            "fontSize": "15px",
+            "lineHeight": "18px",
+            "fontWeight": 800,
+            "usage": "The score inside rows and feed items."
+          }
+        ]
+      }
+    ]
+  }
+}

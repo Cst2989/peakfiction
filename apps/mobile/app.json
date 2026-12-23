@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "Peak Fiction",
+    "slug": "peakfiction",
+    "scheme": "peakfiction",
+    "version": "0.0.1",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "bundleIdentifier": "app.peakfiction",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "app.peakfiction"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-status-bar",
+      "expo-secure-store",
+      "expo-web-browser"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

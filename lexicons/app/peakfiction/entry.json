@@ -1,0 +1,52 @@
+{
+  "lexicon": 1,
+  "id": "app.peakfiction.entry",
+  "description": "One anime or manga in a person's library: where they are with it and what they think of it.",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "A library entry. One per title: the record key is the title's catalog key.",
+      "key": "any",
+      "record": {
+        "type": "object",
+        "required": ["subject", "status", "progress", "createdAt", "updatedAt"],
+        "properties": {
+          "subject": { "type": "ref", "ref": "#subject" },
+          "status": {
+            "type": "string",
+            "description": "Where the person is with the title.",
+            "knownValues": ["inProgress", "planned", "completed", "onHold", "dropped"],
+            "maxLength": 32
+          },
+          "progress": { "type": "integer", "minimum": 0, "description": "Episodes watched or chapters read." },
+          "score": { "type": "integer", "minimum": 1, "maximum": 10 },
+          "review": { "type": "string", "maxGraphemes": 5000, "maxLength": 50000 },
+          "startedAt": { "type": "string", "format": "datetime" },
+          "finishedAt": { "type": "string", "format": "datetime" },
+          "createdAt": { "type": "string", "format": "datetime" },
+          "updatedAt": { "type": "string", "format": "datetime" }
+        }
+      }
+    },
+    "subject": {
+      "type": "object",
+      "description": "The title the entry is about. Carries enough for another app to recognise it without the Peak Fiction catalog.",
+      "required": ["key", "media", "title"],
+      "properties": {
+        "key": { "type": "string", "maxLength": 256, "description": "Peak Fiction catalog key, such as aod:myanimelist:52991." },
+        "media": { "type": "string", "knownValues": ["anime", "manga"], "maxLength": 32 },
+        "title": { "type": "string", "maxGraphemes": 500, "maxLength": 3000 },
+        "externalIds": { "type": "array", "maxLength": 16, "items": { "type": "ref", "ref": "#externalId" } }
+      }
+    },
+    "externalId": {
+      "type": "object",
+      "description": "The same title on another site.",
+      "required": ["site", "id"],
+      "properties": {
+        "site": { "type": "string", "maxLength": 64, "description": "Such as myanimelist, anilist, kitsu, mangabaka." },
+        "id": { "type": "string", "maxLength": 128 }
+      }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "name": "@peakfiction/web",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "fonts": "node scripts/copy-fonts.mjs",
+    "dev": "node scripts/copy-fonts.mjs && next dev --port 3100",
+    "build": "node scripts/copy-fonts.mjs && next build",
+    "start": "next start --port 3100",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@expo-google-fonts/jetbrains-mono": "^0.4.1",
+    "@expo-google-fonts/manrope": "^0.4.3",
+    "@expo-google-fonts/unbounded": "^0.4.1",
+    "@peakfiction/catalog": "workspace:*",
+    "@peakfiction/server": "workspace:*",
+    "@peakfiction/tokens": "workspace:*",
+    "@peakfiction/ui": "workspace:*",
+    "next": "16.5.3",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "@types/react": "~19.3.0",
+    "@types/react-dom": "~19.3.0"
+  }
+}

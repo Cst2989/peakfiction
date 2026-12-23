@@ -1,0 +1,154 @@
+import { and, asc, eq, schema, sql, coverSrc } from '@peakfiction/catalog';
+import type { Db } from '@peakfiction/catalog';
+import type { Media } from './lexicon';
+
+const { title, titleName, titleTag, titleCredit, titleExternalId, dataSource } = schema;
+
+export type TitleSummary = {
+  id: number;
+  /** Stable across database rebuilds. Used as the record key of entries. */
+  key: string;
+  media: Media;
+  format: string;
+  title: string;
+  nativeTitle: { text: string; lang: string } | null;
+  year: number | null;
+  /** Episodes for anime, chapters for manga. Null when unknown or still running. */
+  total: number | null;
+  volumes: number | null;
+  /** False while a title is still coming out: `total` is then only how many exist so far, and may be out of date. */
+  totalFinal: boolean;
+  /** A loadable link to the cover, or null when we have none. */
+  cover: string | null;
+};
+
+export type TitleDetail = TitleSummary & {
+  status: string;
+  otherTitles: string[];
+  genres: string[];
+  credits: Array<{ role: string; name: string }>;
+  externalIds: Array<{ site: string; id: string }>;
+  adult: boolean;
+  source: { name: string; url: string; licence: string; attribution: string };
+};
+
+export const titleKey = (row: { primarySource: string; sourceKey: string }): string => `${row.primarySource}:${row.sourceKey}`;
+
+export function splitTitleKey(key: string): { source: string; sourceKey: string } | null {
+  const at = key.indexOf(':');
+  return at > 0 && at < key.length - 1 ? { source: key.slice(0, at), sourceKey: key.slice(at + 1) } : null;
+}
+
+type TitleRow = typeof title.$inferSelect;
+type NameRow = { text: string; lang: string | null; kind: string };
+
+const nativeOf = (names: readonly NameRow[]) => {
+  const n = names.find((x) => x.kind === 'native' && x.lang);
+  return n?.lang ? { text: n.text, lang: n.lang } : null;
+};
+
+// A native title that only repeats the main one adds nothing.
+const distinctNative = (row: TitleRow, names: readonly NameRow[]) => {
+  const n = nativeOf(names);
+  return n && n.text.trim().toLowerCase() !== row.titleMain.trim().toLowerCase() ? n : null;
+};
+
+/** Statuses after which no more episodes or chapters appear. */
+const ENDED = ['finished', 'completed', 'cancelled'];
+export const isEnded = (status: string): boolean => ENDED.includes(status);
+
+export const summarize = (row: TitleRow, names: readonly NameRow[]): TitleSummary => ({
+  id: row.id,
+  key: titleKey(row),
+  media: row.media,
+  format: row.format,
+  title: row.titleMain,
+  nativeTitle: distinctNative(row, names),
+  year: row.year,
+  total: row.media === 'anime' ? row.episodes : row.chapters,
+  totalFinal: isEnded(row.status),
+  cover: coverSrc(row.coverUrl),
+  volumes: row.volumes,
+});
+
+export async function findTitleByKey(db: Db, key: string): Promise<TitleRow | null> {
+  const parts = splitTitleKey(key);
+  if (!parts) return null;
+  const [row] = await db.select().from(title).where(and(eq(title.primarySource, parts.source), eq(title.sourceKey, parts.sourceKey)));
+  return row ?? null;
+}
+
+export async function getTitleRow(db: Db, id: number): Promise<TitleRow | null> {
+  if (!Number.isSafeInteger(id) || id < 1) return null;
+  const [row] = await db.select().from(title).where(eq(title.id, id));
+  return row ?? null;
+}
+
+export async function externalIdsOf(db: Db, id: number): Promise<Array<{ site: string; id: string }>> {
+  const rows = await db.select({ site: titleExternalId.site, id: titleExternalId.externalId }).from(titleExternalId).where(eq(titleExternalId.titleId, id)).orderBy(asc(titleExternalId.site));
+  return rows;
+}
+
+/** Everything the title page shows. The synopsis is left out on purpose: its rights are not cleared. */
+export async function getTitleDetail(db: Db, id: number): Promise<TitleDetail | null> {
+  const row = await getTitleRow(db, id);
+  if (!row || row.removedAt) return null;
+  const [names, tags, credits, externalIds, sources] = await Promise.all([
+    db.select({ text: titleName.text, lang: titleName.lang, kind: titleName.kind }).from(titleName).where(eq(titleName.titleId, id)).orderBy(asc(titleName.position)),
+    db.select({ tag: titleTag.tag }).from(titleTag).where(and(eq(titleTag.titleId, id), eq(titleTag.isGenre, true))).orderBy(asc(titleTag.tag)),
+    db.select({ role: titleCredit.role, name: titleCredit.name }).from(titleCredit).where(eq(titleCredit.titleId, id)).orderBy(asc(titleCredit.role), asc(titleCredit.position)),
+    externalIdsOf(db, id),
+    db.select().from(dataSource).where(eq(dataSource.id, row.primarySource)),
+  ]);
+  const source = sources[0];
+  if (!source) return null;
+  const summary = summarize(row, names);
+  const seen = new Set([summary.title.toLowerCase(), summary.nativeTitle?.text.toLowerCase() ?? '']);
+  const otherTitles: string[] = [];
+  for (const n of names) {
+    const k = n.text.toLowerCase();
+    if (seen.has(k)) continue;
+    seen.add(k);
+    // Names in Latin script first: they are the ones an English reader may know the title by.
+    if (/^[\p{Script=Latin}\p{N}\p{P}\p{Zs}]+$/u.test(n.text) && otherTitles.length < 6) otherTitles.push(n.text);
+  }
+  return {
+    ...summary,
+    status: row.status,
+    otherTitles,
+    genres: tags.map((t) => t.tag).slice(0, 12),
+    credits: credits.slice(0, 12),
+    externalIds,
+    adult: row.nsfw,
+    source: { name: source.name, url: source.url, licence: source.licence, attribution: source.attribution },
+  };
+}
+
+const SEASONS = ['winter', 'spring', 'summer', 'fall'] as const;
+
+/** The anime season a date falls in: winter is January to March, and so on. */
+export function seasonOf(date: Date): { season: (typeof SEASONS)[number]; year: number; label: string } {
+  const season = SEASONS[Math.floor(date.getUTCMonth() / 3)] ?? 'winter';
+  const year = date.getUTCFullYear();
+  return { season, year, label: `${season.charAt(0).toUpperCase()}${season.slice(1)} ${year}` };
+}
+
+/**
+ * Anime airing this season. There is no popularity number we may use, so the
+ * order is by how many other sites list the title: a rough sign of how well known it is.
+ */
+export async function listSeason(db: Db, now = new Date(), limit = 24): Promise<{ label: string; titles: TitleSummary[] }> {
+  const { season, year, label } = seasonOf(now);
+  const rows = await db
+    .select({ row: title })
+    .from(title)
+    .where(and(eq(title.media, 'anime'), eq(title.year, year), eq(title.season, season), eq(title.nsfw, false), eq(title.format, 'tv'), sql`${title.removedAt} is null`))
+    .orderBy(sql`(select count(*) from title_external_id e where e.title_id = ${title.id}) desc`, asc(title.id))
+    .limit(limit);
+  return { label, titles: rows.map((r) => summarize(r.row, [])) };
+}
+
+export async function listSources(db: Db) {
+  const rows = await db.select().from(dataSource).orderBy(asc(dataSource.name));
+  return rows.map((r) => ({ name: r.name, url: r.url, licence: r.licence, licenceUrl: r.licenceUrl, attribution: r.attribution }));
+}

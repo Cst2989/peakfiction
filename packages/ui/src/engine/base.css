@@ -1,0 +1,41 @@
+/* Peak Fiction UI base. Makes web elements behave like React Native views. */
+html, body { height: 100%; margin: 0; background: var(--bg); color: var(--ink); -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; }
+.pf-box {
+  display: flex; flex-direction: column; align-items: stretch; flex-shrink: 0;
+  box-sizing: border-box; position: relative; min-width: 0; min-height: 0;
+  margin: 0; padding: 0; border: 0 solid transparent;
+  background: none; color: inherit; font: inherit; text-align: start; text-decoration: none;
+  list-style: none; appearance: none; -webkit-tap-highlight-color: transparent;
+}
+.pf-pressable { cursor: pointer; user-select: none; transition: transform 120ms ease, background-color 120ms ease; }
+.pf-pressable:is(:disabled, [aria-disabled="true"]) { cursor: not-allowed; }
+.pf-box:focus { outline: none; }
+.pf-box:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.pf-text {
+  display: block; box-sizing: border-box; margin: 0; padding: 0; min-width: 0;
+  font-family: var(--font-sans); font-size: 0.9375rem; line-height: 1.4666666667; font-weight: 500; letter-spacing: normal;
+  color: var(--ink); overflow-wrap: anywhere; white-space: pre-wrap;
+}
+/* Text inside text is inline and inherits, like React Native. :where keeps it overridable by any component class. */
+:where(.pf-text) .pf-text { display: inline; font: inherit; letter-spacing: inherit; color: inherit; }
+.pf-cover-art { display: block; width: 100%; height: 100%; }
+.pf-picture { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pf-input { cursor: text; }
+textarea.pf-input { resize: vertical; }
+/* A bare input hands its focus ring to the field box around it. */
+.pf-input:focus-visible { outline: none; }
+.pf-box:has(> .pf-input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.pf-input::placeholder { color: var(--ink-muted); opacity: 1; }
+.pf-input::-webkit-search-cancel-button { display: none; }
+.pf-icon { display: block; flex: none; width: 24px; height: 24px; color: var(--ink); }
+@keyframes pf-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+.pf-pulse { animation: pf-pulse 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .pf-pulse { animation: none; }
+  .pf-pressable { transition: none; transform: none !important; }
+}
+body { display: flex; flex-direction: column; }
+.pf-scroll-x { flex-direction: row; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; flex-shrink: 1; }
+.pf-scroll-x::-webkit-scrollbar { display: none; }
+.pf-scroll-x > .pf-box { flex-direction: row; }
+.pf-scroll { flex: 1 1 0%; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }

@@ -1,0 +1,123 @@
+/* Peak Fiction — generated from tokens.json. Do not edit. */
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+  --touch-min: 44px;
+  --tabbar-height: 64px;
+  --sidebar-width: 240px;
+  --content-max: 1200px;
+  --cover-w-sm: 56px;
+  --cover-w-md: 120px;
+  --control-compact: 36px;
+  --control-dense: 32px;
+  --border-control: 1.5px;
+  --icon-sm: 18px;
+  --topbar-height: 56px;
+  --rail-width: 280px;
+  --avatar-md: 36px;
+  --cover-w-xs: 40px;
+  --cover-w-feed: 80px;
+  --bar-height: 4px;
+  --measure: 560px;
+  --field-max: 480px;
+  --dot: 10px;
+  --border-ring: 2.5px;
+  --chip-height: 28px;
+  --tab-height: 40px;
+  --col-status: 160px;
+  --col-date: 120px;
+  --search-max: 720px;
+  --font-display: "Unbounded", "Noto Sans JP", "Noto Sans KR", "Noto Sans SC", "Noto Sans TC", "Arial Black", system-ui, sans-serif;
+  --font-sans: "Manrope", "Noto Sans JP", "Noto Sans KR", "Noto Sans SC", "Noto Sans TC", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --font-cjk-ja: "Manrope", "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
+  --font-cjk-ko: "Manrope", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font-cjk-zh-hans: "Manrope", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-cjk-zh-hant: "Manrope", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+}
+:root, [data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0e0d12;
+  --surface: #17161d;
+  --surface-raised: #211f29;
+  --line: #2e2b38;
+  --line-strong: #6c677c;
+  --ink: #f4f1ea;
+  --ink-muted: #a7a2b3;
+  --ink-faint: #7a748a;
+  --summit: #a67cff;
+  --on-summit: #0e0a1a;
+  --screentone: #ffd23f;
+  --on-screentone: #15131a;
+  --focus: #ffd23f;
+  --status-progress: #5aa9ff;
+  --status-planned: #ff7eb6;
+  --status-completed: #4fd18b;
+  --status-onhold: #f5a524;
+  --status-dropped: #9a96a6;
+  --danger: #ff6b6b;
+  --scrim: rgba(8, 7, 11, 0.72);
+  --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --shadow-sheet: 0 -12px 40px rgba(0, 0, 0, 0.6);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+    --bg: #faf7f2;
+    --surface: #ffffff;
+    --surface-raised: #f2ede5;
+    --line: #e3dcd0;
+    --line-strong: #8c8696;
+    --ink: #15131a;
+    --ink-muted: #5e5868;
+    --ink-faint: #7d7788;
+    --summit: #6d3ae0;
+    --on-summit: #ffffff;
+    --screentone: #ffd23f;
+    --on-screentone: #15131a;
+    --focus: #15131a;
+    --status-progress: #1f63c4;
+    --status-planned: #b4235f;
+    --status-completed: #1b7a49;
+    --status-onhold: #955a00;
+    --status-dropped: #686274;
+    --danger: #c62828;
+    --scrim: rgba(21, 19, 26, 0.48);
+    --shadow-card: 0 6px 18px rgba(21, 19, 26, 0.10);
+    --shadow-sheet: 0 -10px 32px rgba(21, 19, 26, 0.16);
+  }
+}
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #faf7f2;
+  --surface: #ffffff;
+  --surface-raised: #f2ede5;
+  --line: #e3dcd0;
+  --line-strong: #8c8696;
+  --ink: #15131a;
+  --ink-muted: #5e5868;
+  --ink-faint: #7d7788;
+  --summit: #6d3ae0;
+  --on-summit: #ffffff;
+  --screentone: #ffd23f;
+  --on-screentone: #15131a;
+  --focus: #15131a;
+  --status-progress: #1f63c4;
+  --status-planned: #b4235f;
+  --status-completed: #1b7a49;
+  --status-onhold: #955a00;
+  --status-dropped: #686274;
+  --danger: #c62828;
+  --scrim: rgba(21, 19, 26, 0.48);
+  --shadow-card: 0 6px 18px rgba(21, 19, 26, 0.10);
+  --shadow-sheet: 0 -10px 32px rgba(21, 19, 26, 0.16);
+}

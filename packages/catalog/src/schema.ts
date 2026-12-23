@@ -1,0 +1,197 @@
+import { bigint, bigserial, boolean, index, integer, jsonb, pgEnum, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+
+export const media = pgEnum('media', ['anime', 'manga']);
+
+/**
+ * Where catalog data comes from. Every row in every other table names its
+ * source, so one source can be re-imported, relicensed or removed on its own.
+ * The licences do not all mix, which is why nothing is merged across sources yet.
+ */
+export const dataSource = pgTable('data_source', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  url: text('url').notNull(),
+  licence: text('licence').notNull(),
+  licenceUrl: text('licence_url').notNull(),
+  /** The credit line the licence asks for, shown in the app. */
+  attribution: text('attribution').notNull(),
+  /** Plain-language limits: commercial use, share-alike, third-party content. */
+  notes: text('notes').notNull(),
+});
+
+export const title = pgTable(
+  'title',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    media: media('media').notNull(),
+    primarySource: text('primary_source').notNull().references(() => dataSource.id),
+    /** The record's key inside its source. Stable across imports. */
+    sourceKey: text('source_key').notNull(),
+    sourceUrl: text('source_url'),
+    /** TV, MOVIE, OVA… for anime; manga, manhwa, manhua, novel… for manga. Lower case. */
+    format: text('format').notNull(),
+    titleMain: text('title_main').notNull(),
+    originalLanguage: text('original_language'),
+    status: text('status').notNull(),
+    year: smallint('year'),
+    season: text('season'),
+    startDate: text('start_date'),
+    endDate: text('end_date'),
+    episodes: integer('episodes'),
+    chapters: integer('chapters'),
+    volumes: integer('volumes'),
+    contentRating: text('content_rating'),
+    /** Adult content. Hidden unless the reader opts in. */
+    nsfw: boolean('nsfw').notNull().default(false),
+    /** Where the cover image is. Loaded by the person's browser straight from that site; we keep no copy. MangaBaka links contain {width} and {format}. */
+    coverUrl: text('cover_url'),
+    synopsis: text('synopsis'),
+    /** Who the synopsis text belongs to. "third-party" text must not be shown until its terms are cleared. */
+    synopsisRights: text('synopsis_rights'),
+    firstSeenAt: timestamp('first_seen_at', { withTimezone: true }).notNull().defaultNow(),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
+    /** Set when the source no longer lists the record. Never deleted: people's entries point here. */
+    removedAt: timestamp('removed_at', { withTimezone: true }),
+  },
+  (t) => [uniqueIndex('title_source_key').on(t.primarySource, t.sourceKey), index('title_media_year').on(t.media, t.year)],
+);
+
+export const titleName = pgTable(
+  'title_name',
+  {
+    titleId: bigint('title_id', { mode: 'number' }).notNull().references(() => title.id, { onDelete: 'cascade' }),
+    source: text('source').notNull().references(() => dataSource.id),
+    position: integer('position').notNull(),
+    text: text('text').notNull(),
+    /** BCP 47 tag when the source knows it, such as "ja" or "ja-Latn". */
+    lang: text('lang'),
+    kind: text('kind', { enum: ['main', 'native', 'official', 'synonym'] }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.titleId, t.source, t.position] })],
+);
+
+export const titleExternalId = pgTable(
+  'title_external_id',
+  {
+    titleId: bigint('title_id', { mode: 'number' }).notNull().references(() => title.id, { onDelete: 'cascade' }),
+    source: text('source').notNull().references(() => dataSource.id),
+    /** The other site, such as "myanimelist" or "anilist". */
+    site: text('site').notNull(),
+    externalId: text('external_id').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.titleId, t.site, t.externalId] }), index('title_external_lookup').on(t.site, t.externalId)],
+);
+
+export const titleTag = pgTable(
+  'title_tag',
+  {
+    titleId: bigint('title_id', { mode: 'number' }).notNull().references(() => title.id, { onDelete: 'cascade' }),
+    source: text('source').notNull().references(() => dataSource.id),
+    tag: text('tag').notNull(),
+    isGenre: boolean('is_genre').notNull().default(false),
+  },
+  (t) => [primaryKey({ columns: [t.titleId, t.source, t.tag] }), index('title_tag_tag').on(t.tag)],
+);
+
+export const titleCredit = pgTable(
+  'title_credit',
+  {
+    titleId: bigint('title_id', { mode: 'number' }).notNull().references(() => title.id, { onDelete: 'cascade' }),
+    source: text('source').notNull().references(() => dataSource.id),
+    role: text('role', { enum: ['author', 'artist', 'studio', 'producer'] }).notNull(),
+    position: integer('position').notNull(),
+    name: text('name').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.titleId, t.source, t.role, t.position] })],
+);
+
+export const importRun = pgTable('import_run', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(),
+  source: text('source').notNull().references(() => dataSource.id),
+  /** The dump's own version or date. */
+  version: text('version').notNull(),
+  startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+  finishedAt: timestamp('finished_at', { withTimezone: true }),
+  seen: integer('seen').notNull().default(0),
+  skipped: integer('skipped').notNull().default(0),
+  removed: integer('removed').notNull().default(0),
+  error: text('error'),
+});
+
+// ---------------------------------------------------------------------------
+// People and their libraries. The source of truth for an entry is the record
+// in its owner's repository (PDS). These tables are an index of those records,
+// rebuilt from the network if lost.
+// ---------------------------------------------------------------------------
+
+/** An account we have seen: someone who signed in, or whose entries we indexed. */
+export const actor = pgTable('actor', {
+  did: text('did').primaryKey(),
+  handle: text('handle'),
+  displayName: text('display_name'),
+  /** Their profile picture, as their own network serves it. */
+  avatarUrl: text('avatar_url'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const entry = pgTable(
+  'entry',
+  {
+    did: text('did').notNull(),
+    /** Record key in the owner's repository. Equal to the title's catalog key. */
+    rkey: text('rkey').notNull(),
+    titleId: bigint('title_id', { mode: 'number' }).notNull().references(() => title.id),
+    status: text('status', { enum: ['inProgress', 'planned', 'completed', 'onHold', 'dropped'] }).notNull(),
+    /** Episodes watched or chapters read. */
+    progress: integer('progress').notNull().default(0),
+    score: smallint('score'),
+    review: text('review'),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+    cid: text('cid'),
+    indexedAt: timestamp('indexed_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.did, t.rkey] }), index('entry_title').on(t.titleId), index('entry_updated').on(t.updatedAt), index('entry_did_updated').on(t.did, t.updatedAt)],
+);
+
+/** OAuth: a sign-in that has started and not finished. Short lived. */
+export const oauthState = pgTable('oauth_state', {
+  key: text('key').primaryKey(),
+  value: jsonb('value').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** OAuth: the tokens that let the server write to one person's repository. Secret. */
+export const oauthSession = pgTable('oauth_session', {
+  did: text('did').primaryKey(),
+  value: jsonb('value').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** A signed-in browser or phone. Only a hash of the token is stored. */
+export const appSession = pgTable(
+  'app_session',
+  {
+    tokenHash: text('token_hash').primaryKey(),
+    did: text('did').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('app_session_did').on(t.did)],
+);
+
+/** One-time code that hands a finished sign-in from the browser to the phone app. */
+export const loginCode = pgTable('login_code', {
+  codeHash: text('code_hash').primaryKey(),
+  did: text('did').notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+});
+
+/** Small named values the workers keep between runs, such as how far the network indexer has read. */
+export const workerState = pgTable('worker_state', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
