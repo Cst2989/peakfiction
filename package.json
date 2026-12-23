@@ -1,6 +1,7 @@
 {
   "name": "peakfiction",
   "private": true,
+  "license": "AGPL-3.0-only",
   "scripts": {
     "gen": "pnpm --filter @peakfiction/tokens gen && pnpm --filter @peakfiction/ui css",
     "typecheck": "pnpm -r typecheck",
