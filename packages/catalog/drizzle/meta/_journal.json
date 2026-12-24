@@ -92,6 +92,13 @@
       "when": 1798130000000,
       "tag": "0012_browse",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798140000000,
+      "tag": "0013_browse_counts",
+      "breakpoints": true
     }
   ]
 }

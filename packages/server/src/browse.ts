@@ -21,6 +21,8 @@ export type BrowsePage = {
 const PAGE = 24;
 /** Deep pages cost more than they are worth: the list stops here. */
 const MAX_OFFSET = 1200;
+/** Up to this many matches, the titles are fetched and sorted; above it, titles are walked in order instead. */
+const SMALL = 3000;
 
 /** Cleans what came from a link. Null when it cannot be a tag or a name. */
 export function browseTerm(raw: string | null | undefined): string | null {
@@ -35,25 +37,45 @@ export function browseTerm(raw: string | null | undefined): string | null {
 export async function browseTitles(db: Db, by: BrowseBy, opts: { media: Media; offset?: number }): Promise<BrowsePage> {
   const offset = Math.min(Math.max(Math.trunc(opts.offset ?? 0), 0), MAX_OFFSET);
   const term = ('tag' in by ? by.tag : by.creator).toLowerCase();
-  const matching = 'tag' in by
-    ? sql`select g.title_id from title_tag g where lower(g.tag) = ${term}`
-    : sql`select c.title_id from title_credit c where lower(c.name) = ${term}`;
-  const written = 'tag' in by
-    ? sql`select g.tag from title_tag g where lower(g.tag) = ${term} order by g.tag limit 1`
-    : sql`select c.name from title_credit c where lower(c.name) = ${term} order by c.name limit 1`;
-  const visible = sql`not t.nsfw and t.removed_at is null and t.id in (${matching})`;
+  const table = 'tag' in by ? sql`title_tag` : sql`title_credit`;
+  const column = 'tag' in by ? sql`tag` : sql`name`;
+  // Counted from the index alone, by which catalog source the row came from: one source is all anime, the other all manga.
+  // It includes the few adult titles the list itself leaves out, so it can be slightly high.
   const [head] = (await db.execute(sql`
-    select (${written}) as name,
-      (select count(*)::int from title t where t.media = 'anime' and ${visible}) as anime,
-      (select count(*)::int from title t where t.media = 'manga' and ${visible}) as manga`)) as unknown as Array<{ name: string | null; anime: number; manga: number }>;
-  const rows = await db.select().from(title)
-    .where(sql`${title.media} = ${opts.media} and not ${title.nsfw} and ${title.removedAt} is null and ${title.id} in (${matching})`)
-    .orderBy(sql`${title.popularity} desc`, title.id)
-    .limit(PAGE + 1).offset(offset);
+    select (select m.${column} from ${table} m where lower(m.${column}) = ${term} order by m.${column} limit 1) as name,
+      (select count(distinct m.title_id)::int from ${table} m where lower(m.${column}) = ${term} and m.source = 'aod') as anime,
+      (select count(distinct m.title_id)::int from ${table} m where lower(m.${column}) = ${term} and m.source <> 'aod') as manga`)) as unknown as Array<{ name: string | null; anime: number; manga: number }>;
+  const size = (head?.anime ?? 0) + (head?.manga ?? 0);
+  // Two ways to the same page, because one query shape cannot be fast at both ends:
+  // - a rare tag or name: fetch its few titles by index, then sort them;
+  // - a common tag: walk titles from the best known down and keep those that have it. Sorting
+  //   seventy thousand comedies to show twenty-four takes many seconds on a cold database.
+  const page = size <= SMALL
+    ? sql`with ids as materialized (select distinct m.title_id from ${table} m where lower(m.${column}) = ${term})
+        select t.id from ids join title t on t.id = ids.title_id
+        where t.media = ${opts.media} and not t.nsfw and t.removed_at is null
+        order by t.popularity desc, t.id limit ${PAGE + 1} offset ${offset}`
+    // A scalar subquery, not EXISTS: it is checked row by row and cannot be turned into a join over every match.
+    : sql`select t.id from title t
+        where t.media = ${opts.media} and not t.nsfw and t.removed_at is null
+          and (select true from ${table} m where m.title_id = t.id and lower(m.${column}) = ${term} limit 1)
+        order by t.popularity desc, t.id limit ${PAGE + 1} offset ${offset}`;
+  // For a short list the reader can see a wrong total, so it is counted exactly: cheap at this size.
+  const exact = size > 0 && size <= SMALL
+    ? ((await db.execute(sql`
+        with ids as materialized (select distinct m.title_id from ${table} m where lower(m.${column}) = ${term})
+        select count(*) filter (where t.media = 'anime')::int as anime, count(*) filter (where t.media = 'manga')::int as manga
+        from ids join title t on t.id = ids.title_id where not t.nsfw and t.removed_at is null`)) as unknown as Array<{ anime: number; manga: number }>)[0]
+    : undefined;
+  const found = (await db.execute(page)) as unknown as Array<{ id: number | string }>;
+  const order = found.map((f) => Number(f.id));
+  const loaded = order.length ? await db.select().from(title).where(sql`${title.id} in (${sql.join(order.map((i) => sql`${i}`), sql`, `)})`) : [];
+  const byId = new Map(loaded.map((r) => [r.id, r]));
+  const rows = order.flatMap((id) => { const r = byId.get(id); return r ? [r] : []; });
   const more = rows.length > PAGE && offset + PAGE <= MAX_OFFSET;
   return {
     name: head?.name ?? ('tag' in by ? by.tag : by.creator),
-    counts: { anime: head?.anime ?? 0, manga: head?.manga ?? 0 },
+    counts: exact ?? { anime: head?.anime ?? 0, manga: head?.manga ?? 0 },
     items: rows.slice(0, PAGE).map((r) => summarize(r, [])),
     next: more ? offset + PAGE : null,
   };

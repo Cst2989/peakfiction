@@ -97,7 +97,7 @@ export const titleTag = pgTable(
     tag: text('tag').notNull(),
     isGenre: boolean('is_genre').notNull().default(false),
   },
-  (t) => [primaryKey({ columns: [t.titleId, t.source, t.tag] }), index('title_tag_tag').on(t.tag), index('title_tag_lower').on(sql`lower(tag)`)],
+  (t) => [primaryKey({ columns: [t.titleId, t.source, t.tag] }), index('title_tag_tag').on(t.tag), index('title_tag_lower').on(sql`lower(tag)`, t.source)],
 );
 
 export const titleCredit = pgTable(
@@ -109,7 +109,7 @@ export const titleCredit = pgTable(
     position: integer('position').notNull(),
     name: text('name').notNull(),
   },
-  (t) => [primaryKey({ columns: [t.titleId, t.source, t.role, t.position] }), index('title_credit_name').on(sql`lower(name)`)],
+  (t) => [primaryKey({ columns: [t.titleId, t.source, t.role, t.position] }), index('title_credit_name').on(sql`lower(name)`, t.source)],
 );
 
 export const importRun = pgTable('import_run', {
