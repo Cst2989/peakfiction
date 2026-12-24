@@ -137,7 +137,7 @@ export function HomeScreen({ topInset }: { topInset?: number }) {
         <Text as="h1" style={s.brandText}>Peak Fiction</Text>
       </Box>
       <Box style={s.columns}>
-        <Box style={s.rail}>{yours}<GridTeaser testID="home-grid-teaser" /><ChallengeSummary /></Box>
+        <Box style={s.rail}>{yours}<GridTeaser stacked testID="home-grid-teaser" /><ChallengeSummary /></Box>
 
         <Box style={s.main}>
           <Section title={viewer && scope === 'following' ? 'From people you follow' : 'Latest from everyone'}>

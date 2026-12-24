@@ -236,8 +236,8 @@ body { display: flex; flex-direction: column; }
 .Field_root--multiline-false { align-items: center; }
 
 /* GridTeaser */
-.GridTeaser_root { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--space-4); padding: var(--space-4); border-radius: var(--radius-md); background-color: var(--surface); border-width: 1px; border-color: var(--line); }
-.GridTeaser_lead { flex-direction: row; align-items: center; gap: var(--space-4); flex-grow: 1; }
+.GridTeaser_root { flex-direction: row; align-items: center; gap: var(--space-4); padding: var(--space-4); border-radius: var(--radius-md); background-color: var(--surface); border-width: 1px; border-color: var(--line); }
+.GridTeaser_lead { flex: 1 1 0%; flex-direction: row; align-items: center; gap: var(--space-4); }
 .GridTeaser_grid { gap: var(--space-1); }
 .GridTeaser_row { flex-direction: row; gap: var(--space-1); }
 .GridTeaser_cell { width: var(--space-4); height: var(--space-5); border-radius: var(--radius-sm); background-color: var(--surface-raised); }
@@ -245,6 +245,10 @@ body { display: flex; flex-direction: column; }
 .GridTeaser_text { flex: 1 1 0%; gap: var(--space-1); }
 .GridTeaser_title { font-family: var(--font-sans); font-size: 1rem; line-height: 1.375; font-weight: 800; letter-spacing: normal; color: var(--ink); }
 .GridTeaser_body { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink-muted); }
+.GridTeaser_action { flex-direction: row; }
+.GridTeaser_root--stacked-true { flex-direction: column; align-items: stretch; gap: var(--space-3); }
+.GridTeaser_lead--stacked-true { flex: 0 1 0%; flex-basis: auto; }
+.GridTeaser_action--stacked-true { flex-direction: column; }
 
 /* LibraryRow */
 .LibraryRow_root { flex-direction: row; gap: var(--space-3); padding-block: var(--space-3); border-bottom-width: 1px; border-color: var(--line); }
