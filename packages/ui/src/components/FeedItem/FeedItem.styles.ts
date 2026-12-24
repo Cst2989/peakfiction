@@ -14,6 +14,8 @@ export const styles = defineStyles('FeedItem', {
     // Why this person is near the top: you follow them on Bluesky.
     following: { textStyle: 'label', color: t.color.summit },
     main: { flexDirection: 'row', gap: t.space[3] },
+    // A list in the feed lines up with the covers above and below it.
+    listed: {},
     body: { flex: 1, gap: t.space[2] },
     titles: { gap: t.space[1] },
     title: { textStyle: 'heading', color: t.color.ink },
@@ -25,6 +27,6 @@ export const styles = defineStyles('FeedItem', {
   variants: { last: { true: { root: { borderBottomWidth: 0 } } } },
   media: {
     // From tablets up the title block lines up under the name, clear of the avatar.
-    md: { slots: { main: { paddingInlineStart: t.space[7] } } },
+    md: { slots: { main: { paddingInlineStart: t.space[7] }, listed: { paddingInlineStart: t.space[7] } } },
   },
 });

@@ -173,7 +173,7 @@ function ListsPicker({ title }: { title: TitleDetail }) {
     setBusy('new');
     setProblem(null);
     client.createList({ name, titleIds: [title.id] }).then((made) => {
-      setLocal({ lists: [{ rkey: made.rkey, name: made.name, description: made.description, count: made.items.length, covers: made.items.map((i) => i.cover).slice(0, 4), updatedAt: made.updatedAt }, ...lists], holding: new Set(holding).add(made.rkey) });
+      setLocal({ lists: [{ rkey: made.rkey, name: made.name, description: made.description, hidden: made.hidden, count: made.items.length, covers: made.items.map((i) => i.cover).slice(0, 4), updatedAt: made.updatedAt }, ...lists], holding: new Set(holding).add(made.rkey) });
       setName('');
       libraryChanged();
     }, fail).finally(() => setBusy(null));

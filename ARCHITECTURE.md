@@ -308,3 +308,26 @@ Who makes the final choice:
 
 - **Our own model** (always available, free): the top of the shortlist.
 - **An outside model** (optional, `ANTHROPIC_API_KEY`): `rerank.ts` sends the names and tags of the nine and of the shortlist, nothing about the person, and gets back one id and a one-sentence reason. An id that is not on the shortlist is ignored, so the model cannot invent a title. Any failure or timeout falls back to our own pick. `ai_use` counts paid picks per person per day (`GRID_AI_DAILY_LIMIT`); past it the 3x3 keeps working with our own model.
+
+## Lists: public or hidden, and in the feed
+
+A list record may carry `visibility: "hidden"`. The index keeps it as `list.hidden`. A hidden list is left out of
+its owner's profile, the feed and its own link for everyone but the owner. It is not private: the record stays in
+the owner's repository, where any atproto app can read it, and the edit form says so.
+
+Public lists changed in the last 30 days with at least three non-adult titles appear in the Home feed
+(`recentLists`, `/api/feed/lists`), at most two per person. The page mixes them among the loaded activity by date
+(`mixIn`), only under the "All" filter, since a list can hold both anime and manga.
+
+The owner fills a list from its own page: a search box, and suggestions that are asked for again each time the
+list changes (`suggestForList`). An empty list is offered the owner's titles scored 8 or more. Otherwise the
+titles on the list are treated as a taste, the same way Discover treats scores, and both anime and manga are
+offered when the list holds both.
+
+## Descriptions for anime
+
+The open anime catalog has no descriptions. The first time an anime is shown (title page, Discover picks, list
+suggestions) `fillSynopses` asks Kitsu's public API for the titles on screen, at most 40 a request, and stores the
+text with `synopsis_rights = 'kitsu'`, shown as "Description from Kitsu". An anime Kitsu has nothing for borrows the
+description of the manga it was made from. This is on-demand lookup of what a reader opens, never a crawl.
+

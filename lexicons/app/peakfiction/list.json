@@ -27,6 +27,15 @@
             "maxGraphemes": 1000,
             "maxLength": 10000
           },
+          "visibility": {
+            "type": "string",
+            "knownValues": [
+              "public",
+              "hidden"
+            ],
+            "maxLength": 32,
+            "description": "Whether apps should show this list to other people. Absent means public. A hidden list is still readable by anyone who reads the repository: this asks apps not to surface it, it does not keep it secret."
+          },
           "items": {
             "type": "array",
             "maxLength": 500,

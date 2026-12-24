@@ -280,12 +280,14 @@ export const list = pgTable(
     rkey: text('rkey').notNull(),
     name: text('name').notNull(),
     description: text('description'),
+    /** The owner asked that it not be shown to others. The record itself is still public on the network. */
+    hidden: boolean('hidden').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
     cid: text('cid'),
     indexedAt: timestamp('indexed_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [primaryKey({ columns: [t.did, t.rkey] }), index('list_did_updated').on(t.did, t.updatedAt)],
+  (t) => [primaryKey({ columns: [t.did, t.rkey] }), index('list_did_updated').on(t.did, t.updatedAt), index('list_public_updated').on(t.updatedAt).where(sql`not hidden`)],
 );
 
 /** The titles of a list, in order. Titles that are not in the catalog are left out of the index. */

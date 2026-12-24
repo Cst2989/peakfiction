@@ -21,7 +21,7 @@ export function POST(request: Request): Promise<Response> {
     const did = await requireViewer(request);
     const input = parseListInput(await bodyOf(request));
     const list = await createList(db(), await repoSession(did), input);
-    forget(`person:`);
+    forget(`person:`, 'feed:lists');
     return json({ list });
   });
 }

@@ -20,5 +20,12 @@ export const styles = defineStyles('ListScreen', {
     rowText: { flex: 1, gap: 0 },
     rowTitle: { textStyle: 'heading-sm', color: t.color.ink },
     rowMeta: { textStyle: 'body-sm', color: t.color.inkMuted },
+    onList: { textStyle: 'body-sm', color: t.color.inkMuted },
+    label: { textStyle: 'label', color: t.color.inkMuted },
+    visibility: { gap: t.space[2] },
+    // The owner's add tools sit under the list, set apart from it.
+    adding: { gap: t.space[6], paddingTop: t.space[5], borderTopWidth: 1, borderColor: t.color.line, maxWidth: t.layout.searchMax },
+    search: { maxWidth: t.layout.fieldMax },
+    addBody: { gap: t.space[3] },
   },
 });

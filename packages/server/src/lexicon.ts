@@ -58,6 +58,8 @@ export type ListRecord = {
   $type: typeof LIST_COLLECTION;
   name: string;
   description?: string;
+  /** 'hidden' asks apps not to show the list to others. Anything else, or nothing, is public. */
+  visibility?: string;
   items: Array<{ subject: EntryRecord['subject']; note?: string }>;
   createdAt: string;
   updatedAt: string;

@@ -15,17 +15,18 @@ const { list, listItem, title, titleExternalId, actor } = schema;
 export const MAX_LIST_ITEMS = 500;
 const SHARED_SITES = ['myanimelist', 'anilist', 'kitsu', 'mangabaka', 'anidb', 'mangaupdates'];
 
-export type ListSummary = { rkey: string; name: string; description: string | null; count: number; /** Covers of the first few titles. */ covers: Array<string | null>; updatedAt: string };
+export type ListSummary = { rkey: string; name: string; description: string | null; /** Not shown to anyone but its owner. */ hidden: boolean; count: number; /** Covers of the first few titles. */ covers: Array<string | null>; updatedAt: string };
 export type ListDetail = {
   rkey: string;
   name: string;
   description: string | null;
+  hidden: boolean;
   createdAt: string;
   updatedAt: string;
   owner: { did: string; handle: string | null; displayName: string | null; avatarUrl: string | null };
   items: TitleSummary[];
 };
-export type ListInput = { name: string; description: string | null; titleIds: number[] };
+export type ListInput = { name: string; description: string | null; hidden: boolean; titleIds: number[] };
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -43,7 +44,9 @@ export function parseListInput(body: unknown, current?: ListInput): ListInput {
   if (!Array.isArray(rawIds) || !rawIds.every((id) => typeof id === 'number' && Number.isSafeInteger(id) && id > 0)) throw new InputError('titleIds must be a list of title ids');
   const titleIds = [...new Set(rawIds as number[])];
   if (titleIds.length > MAX_LIST_ITEMS) throw new InputError(`A list holds at most ${MAX_LIST_ITEMS} titles`);
-  return { name, description: description === '' ? null : description, titleIds };
+  if (body.hidden !== undefined && typeof body.hidden !== 'boolean') throw new InputError('hidden must be true or false');
+  const hidden = typeof body.hidden === 'boolean' ? body.hidden : (current?.hidden ?? false);
+  return { name, description: description === '' ? null : description, hidden, titleIds };
 }
 
 /** What a record says about each title, for many titles in two queries. Titles that do not exist are left out. */
@@ -68,6 +71,7 @@ export function buildListRecord(input: ListInput, subjects: ReadonlyMap<number, 
     $type: LIST_COLLECTION,
     name: input.name,
     ...(input.description ? { description: input.description } : {}),
+    ...(input.hidden ? { visibility: 'hidden' } : {}),
     items: input.titleIds.flatMap((id) => {
       const subject = subjects.get(id);
       return subject ? [{ subject }] : [];
@@ -95,7 +99,7 @@ export async function indexList(db: Db, did: string, rkey: string, record: ListR
     seen.add(titleId);
     items.push({ did, rkey, position: items.length, titleId, note: item.note ?? null });
   }
-  const values = { did, rkey, name: record.name, description: record.description ?? null, createdAt: new Date(record.createdAt), updatedAt: new Date(record.updatedAt), cid, indexedAt: new Date() };
+  const values = { did, rkey, name: record.name, description: record.description ?? null, hidden: record.visibility === 'hidden', createdAt: new Date(record.createdAt), updatedAt: new Date(record.updatedAt), cid, indexedAt: new Date() };
   const { did: _d, rkey: _r, ...set } = values;
   await db.transaction(async (tx) => {
     await tx.insert(list).values(values).onConflictDoUpdate({ target: [list.did, list.rkey], set });
@@ -113,7 +117,7 @@ export async function unindexList(db: Db, did: string, rkey: string): Promise<vo
 
 /** A person's lists, most recently changed first. `publicView` counts and shows no adult titles. */
 export async function listListsOf(db: Db, did: string, opts: { publicView?: boolean } = {}): Promise<ListSummary[]> {
-  const rows = await db.select().from(list).where(eq(list.did, did)).orderBy(desc(list.updatedAt)).limit(200);
+  const rows = await db.select().from(list).where(and(eq(list.did, did), opts.publicView ? eq(list.hidden, false) : undefined)).orderBy(desc(list.updatedAt)).limit(200);
   if (rows.length === 0) return [];
   const items = await db.select({ rkey: listItem.rkey, position: listItem.position, cover: title.coverUrl, row: title }).from(listItem)
     .innerJoin(title, eq(title.id, listItem.titleId))
@@ -123,7 +127,7 @@ export async function listListsOf(db: Db, did: string, opts: { publicView?: bool
   for (const i of items) byList.set(i.rkey, [...(byList.get(i.rkey) ?? []), summarize(i.row, []).cover]);
   return rows.map((r) => {
     const covers = byList.get(r.rkey) ?? [];
-    return { rkey: r.rkey, name: r.name, description: r.description, count: covers.length, covers: covers.slice(0, 4), updatedAt: r.updatedAt.toISOString() };
+    return { rkey: r.rkey, name: r.name, description: r.description, hidden: r.hidden, count: covers.length, covers: covers.slice(0, 4), updatedAt: r.updatedAt.toISOString() };
   });
 }
 
@@ -137,7 +141,8 @@ export async function listsHolding(db: Db, did: string, titleId: number): Promis
 export async function getList(db: Db, did: string, rkey: string, opts: { publicView?: boolean } = {}): Promise<ListDetail | null> {
   if (!isListKey(rkey)) return null;
   const [row] = await db.select({ list, actor }).from(list).leftJoin(actor, eq(actor.did, list.did)).where(and(eq(list.did, did), eq(list.rkey, rkey)));
-  if (!row) return null;
+  // A hidden list does not exist as far as anyone but its owner is concerned.
+  if (!row || (opts.publicView && row.list.hidden)) return null;
   const items = await db.select({ row: title }).from(listItem).innerJoin(title, eq(title.id, listItem.titleId))
     .where(and(eq(listItem.did, did), eq(listItem.rkey, rkey), opts.publicView ? eq(title.nsfw, false) : undefined))
     .orderBy(asc(listItem.position));
@@ -145,6 +150,7 @@ export async function getList(db: Db, did: string, rkey: string, opts: { publicV
     rkey,
     name: row.list.name,
     description: row.list.description,
+    hidden: row.list.hidden,
     createdAt: row.list.createdAt.toISOString(),
     updatedAt: row.list.updatedAt.toISOString(),
     owner: { did, handle: row.actor?.handle ?? null, displayName: row.actor?.displayName ?? null, avatarUrl: row.actor?.avatarUrl ?? null },
@@ -184,7 +190,7 @@ export async function updateList(db: Db, session: OAuthSession, rkey: string, ch
   const did = session.did;
   const current = await getList(db, did, rkey);
   if (!current) throw new NotFoundError('No such list');
-  const input = change({ name: current.name, description: current.description, titleIds: current.items.map((i) => i.id) });
+  const input = change({ name: current.name, description: current.description, hidden: current.hidden, titleIds: current.items.map((i) => i.id) });
   if (input.titleIds.length > MAX_LIST_ITEMS) throw new InputError(`A list holds at most ${MAX_LIST_ITEMS} titles`);
   const record = parseListRecord(buildListRecord(input, await subjectsFor(db, input.titleIds), current.createdAt, now));
   const res = await writing(() => new Agent(session).com.atproto.repo.putRecord({ repo: did, collection: LIST_COLLECTION, rkey, record }));
@@ -198,4 +204,48 @@ export async function deleteList(db: Db, session: OAuthSession, rkey: string): P
   if (!isListKey(rkey)) throw new NotFoundError('No such list');
   await writing(() => new Agent(session).com.atproto.repo.deleteRecord({ repo: session.did, collection: LIST_COLLECTION, rkey }));
   await unindexList(db, session.did, rkey);
+}
+
+/** A list as the feed shows it: whose it is and what is on it. */
+export type FeedList = { owner: ListDetail['owner']; list: ListSummary; /** The reader follows its owner on Bluesky. */ following: boolean };
+
+const FEED_LIST_MIN = 3;
+const FEED_LIST_DAYS = 30;
+
+/**
+ * Public lists made or changed lately, newest first, for the feed. A list needs at least
+ * three titles to show: a name with one title under it is not worth anyone's attention.
+ * With `only`, just lists by people in `following`.
+ */
+const FEED_LISTS_PER_PERSON = 2;
+export async function recentLists(db: Db, opts: { following?: string[]; only?: boolean; limit?: number } = {}): Promise<FeedList[]> {
+  const following = opts.following ?? [];
+  if (opts.only && following.length === 0) return [];
+  const since = new Date(Date.now() - FEED_LIST_DAYS * 86_400_000);
+  const found = await db.select({ list, actor }).from(list).leftJoin(actor, eq(actor.did, list.did))
+    .where(and(eq(list.hidden, false), sql`${list.updatedAt} > ${since.toISOString()}`, opts.only ? inArray(list.did, following) : undefined,
+      sql`(select count(*) from list_item i join title t on t.id = i.title_id where i.did = "list"."did" and i.rkey = "list"."rkey" and not t.nsfw) >= ${FEED_LIST_MIN}`))
+    .orderBy(desc(list.updatedAt)).limit(Math.min(opts.limit ?? 20, 40));
+  if (found.length === 0) return [];
+  // One person making many lists must not fill the feed: their two newest are enough.
+  const perOwner = new Map<string, number>();
+  const rows = found.filter((r) => {
+    const n = (perOwner.get(r.list.did) ?? 0) + 1;
+    perOwner.set(r.list.did, n);
+    return n <= FEED_LISTS_PER_PERSON;
+  });
+  const items = await db.select({ did: listItem.did, rkey: listItem.rkey, row: title }).from(listItem).innerJoin(title, eq(title.id, listItem.titleId))
+    .where(and(sql`(${listItem.did}, ${listItem.rkey}) in (${sql.join(rows.map((r) => sql`(${r.list.did}, ${r.list.rkey})`), sql`, `)})`, eq(title.nsfw, false)))
+    .orderBy(asc(listItem.position));
+  const covers = new Map<string, Array<string | null>>();
+  for (const i of items) covers.set(`${i.did}/${i.rkey}`, [...(covers.get(`${i.did}/${i.rkey}`) ?? []), summarize(i.row, []).cover]);
+  const followed = new Set(following);
+  return rows.map((r) => {
+    const all = covers.get(`${r.list.did}/${r.list.rkey}`) ?? [];
+    return {
+      owner: { did: r.list.did, handle: r.actor?.handle ?? null, displayName: r.actor?.displayName ?? null, avatarUrl: r.actor?.avatarUrl ?? null },
+      list: { rkey: r.list.rkey, name: r.list.name, description: r.list.description, hidden: false, count: all.length, covers: all.slice(0, 4), updatedAt: r.list.updatedAt.toISOString() },
+      following: followed.has(r.list.did),
+    };
+  });
 }

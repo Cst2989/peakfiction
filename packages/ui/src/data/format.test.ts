@@ -49,3 +49,16 @@ test('challenge pace compares what is finished with how much of the year has gon
   assert.equal(paceNote({ goal: 24, done: 20 }, 2025, july), '4 short');
   assert.equal(paceNote({ goal: null, done: 3 }, 2026, july), '');
 });
+
+test('feed: lists sit among the activity by date, and late ones wait for their page', async () => {
+  const { mixIn } = await import('./mixIn');
+  const act = (when: string) => ({ entry: { updatedAt: when }, actor: { did: 'did:a' }, title: { id: Number(when.slice(8, 10)) } }) as unknown as Parameters<typeof mixIn>[0][number];
+  const made = (rkey: string, when: string) => ({ owner: { did: 'did:b' }, list: { rkey, updatedAt: when } }) as unknown as Parameters<typeof mixIn>[1][number];
+  const entries = [act('2026-12-20T00:00:00.000Z'), act('2026-12-10T00:00:00.000Z')];
+  const lists = [made('old', '2026-12-01T00:00:00.000Z'), made('mid', '2026-12-15T00:00:00.000Z'), made('new', '2026-12-24T00:00:00.000Z')];
+  const order = (more: boolean) => mixIn(entries, lists, more).map((r) => (r.kind === 'list' ? r.l.list.rkey : r.a.entry.updatedAt.slice(8, 10)));
+  assert.deepEqual(order(false), ['new', '20', 'mid', '10', 'old']);
+  // More pages to come: the oldest list may belong further down, so it is held back.
+  assert.deepEqual(order(true), ['new', '20', 'mid', '10']);
+  assert.deepEqual(mixIn([], lists, false).length, 3);
+});

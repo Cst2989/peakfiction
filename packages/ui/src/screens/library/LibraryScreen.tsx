@@ -1,4 +1,5 @@
 'use client';
+import { Choice, ChoiceGroup } from '../../components/Choice/Choice';
 import { useEffect, useState } from 'react';
 import { Button } from '../../components/Button/Button';
 import { Field } from '../../components/Field/Field';
@@ -39,13 +40,14 @@ function MyLists() {
   const navigate = useNavigate();
   const loaded = useLoad(() => client.lists(), [viewer?.did ?? null, libraryVersion], `lists:${viewer?.did ?? ''}`);
   const [name, setName] = useState('');
+  const [hidden, setHidden] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const create = () => {
     if (name.trim() === '' || busy || !viewer) return;
     setBusy(true);
     setProblem(null);
-    client.createList({ name }).then(
+    client.createList({ name, hidden }).then(
       (list) => {
         setName('');
         libraryChanged();
@@ -60,15 +62,21 @@ function MyLists() {
         <Box style={s.newListField}><Field value={name} onChangeText={setName} onSubmit={create} label="Name of a new list" placeholder="New list, such as Comfort rewatches" maxLength={100} testID="new-list-name" /></Box>
         <Button onPress={create} disabled={busy || name.trim() === ''} icon="plus" testID="new-list-create">Create list</Button>
       </Box>
+      {name.trim() !== '' ? (
+        <ChoiceGroup testID="new-list-visibility">
+          <Choice selected={!hidden} onPress={() => setHidden(false)} label="Public: on your profile and in the feed" testID="new-list-public">Public</Choice>
+          <Choice selected={hidden} onPress={() => setHidden(true)} label="Hidden: only you see it on Peak Fiction" testID="new-list-hidden">Hidden</Choice>
+        </ChoiceGroup>
+      ) : null}
       {problem ? <Text style={s.problem} live="assertive" testID="new-list-problem">{problem}</Text> : null}
       {loaded.state === 'loading' ? <Skeleton kind="rows" count={3} cover="sm" label="Loading your lists" /> : null}
       {loaded.state === 'error' ? <Text as="p" style={s.emptyText}>{loaded.message}</Text> : null}
       {loaded.state === 'done' && loaded.data.lists.length === 0 ? (
-        <Empty title="No lists yet" text="A list groups titles your way: favourites, what to watch with a friend, the best of a year. Lists are public and saved to your own account, and you can share them." />
+        <Empty title="No lists yet" text="A list groups titles your way: favourites, what to watch with a friend, the best of a year. Lists are saved to your own account. They are public and can be shared, unless you hide one." />
       ) : null}
       {loaded.state === 'done' && loaded.data.lists.length > 0 && viewer ? (
         <ListGrid testID="my-lists-grid">
-          {loaded.data.lists.map((l) => <ListCard key={l.rkey} name={l.name} count={l.count} description={l.description} covers={l.covers} href={listHref(viewer, l.rkey)} testID={`list-${l.rkey}`} />)}
+          {loaded.data.lists.map((l) => <ListCard key={l.rkey} name={l.name} count={l.count} description={l.description} covers={l.covers} hidden={l.hidden} href={listHref(viewer, l.rkey)} testID={`list-${l.rkey}`} />)}
         </ListGrid>
       ) : null}
     </Box>

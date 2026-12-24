@@ -5,8 +5,8 @@ import type { SearchGroup } from '../screens/search/types';
 import { STATUSES } from '../components/Status/status';
 import type { Status } from '../components/Status/status';
 import { arr, bool, nullable, num, obj, str } from './check';
-import { challenge, pastChallenge, browsePage, recommendations, gridAnswer, aiUse } from './types';
-import type { Challenge, PastChallenge, BrowsePage, Recommendations, GridAnswer, AiUse } from './types';
+import { challenge, pastChallenge, browsePage, recommendations, gridAnswer, aiUse, feedList, pickedTitle } from './types';
+import type { Challenge, PastChallenge, BrowsePage, Recommendations, GridAnswer, AiUse, FeedList, PickedTitle } from './types';
 import { activity, community, dataSource, entry, libraryItem, listDetail, listSummary, rankedTitle, sharedEntry, titleDetail, titleSummary, viewer } from './types';
 import type { Community, ListDetail, ListPatch, ListSummary, SharedEntry } from './types';
 import type { Activity, DataSource, Entry, EntryInput, ImportResult, LibraryItem, RankedTitle, TitleDetail, TitleSummary, Viewer } from './types';
@@ -95,7 +95,15 @@ export function createClient({ baseUrl, token }: ClientOptions) {
     async lists(titleId?: number): Promise<{ lists: ListSummary[]; holding: string[] }> {
       return obj({ lists: arr(listSummary), holding: arr(str) })(await call(`/api/lists${titleId ? `?title=${titleId}` : ''}`));
     },
-    async createList(input: { name: string; description?: string | null; titleIds?: number[] }): Promise<ListDetail> {
+    /** Titles that would sit well on one of the signed-in person's lists. `version` changes when the list does. */
+    async listSuggestions(rkey: string, version?: number): Promise<PickedTitle[]> {
+      return obj({ picks: arr(pickedTitle) })(await call(`/api/lists/me/${encodeURIComponent(rkey)}/suggest${version ? `?v=${version}` : ''}`)).picks;
+    },
+    /** Public lists made lately, for the feed. */
+    async feedLists(mine?: 'ranked' | 'following'): Promise<FeedList[]> {
+      return obj({ lists: arr(feedList) })(await call(`/api/feed/lists${mine ? `?mine=${mine === 'following' ? 'following' : '1'}` : ''}`)).lists;
+    },
+    async createList(input: { name: string; description?: string | null; hidden?: boolean; titleIds?: number[] }): Promise<ListDetail> {
       return obj({ list: listDetail })(await call('/api/lists', { method: 'POST', body: input })).list;
     },
     /** Anyone's list, by its owner's handle or account id. `mine` says whether the signed-in person owns it. */

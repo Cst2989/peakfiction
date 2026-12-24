@@ -17,7 +17,7 @@ export function POST(request: Request, { params }: { params: Promise<{ rkey: str
       ...current,
       titleIds: op === 'add' ? [...current.titleIds.filter((id) => id !== titleId), titleId] : current.titleIds.filter((id) => id !== titleId),
     }));
-    forget(`list:${did}:${rkey}`, 'person:');
+    forget(`list:${did}:${rkey}`, 'person:', 'feed:lists');
     return json({ list });
   });
 }

@@ -1,9 +1,10 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Button } from '../../components/Button/Button';
 import { ChallengeSummary } from '../../components/Challenge/Challenge';
 import { EmptyState } from '../../components/EmptyState/EmptyState';
 import { FeedItem } from '../../components/FeedItem/FeedItem';
+import { FeedListItem } from '../../components/FeedItem/FeedListItem';
 import { FeedList } from '../../components/FeedList/FeedList';
 import { LibraryRow } from '../../components/LibraryRow/LibraryRow';
 import { GridTeaser } from '../../components/GridTeaser/GridTeaser';
@@ -14,10 +15,11 @@ import { Section } from '../../components/Section/Section';
 import { Skeleton } from '../../components/Skeleton/Skeleton';
 import { Tabs } from '../../components/Tabs/Tabs';
 import { useAppData, useLoad, useMyLibrary } from '../../data/AppData';
+import { mixIn, rowKey } from '../../data/mixIn';
 import { useFeed } from '../../data/useFeed';
 import type { FeedScope } from '../../data/useFeed';
-import { activityVerb, ago, profileHref, titleHref, titleMeta, unitOf } from '../../data/format';
-import type { Activity, LibraryItem } from '../../data/types';
+import { activityVerb, ago, listHref, profileHref, titleHref, titleMeta, unitOf } from '../../data/format';
+import type { Activity, FeedList as ListInFeed, LibraryItem } from '../../data/types';
 import { useBreakpoint } from '../../engine/useBreakpoint';
 import { useStyles } from '../../engine/useStyles';
 import { Box } from '../../primitives/Box';
@@ -90,7 +92,10 @@ export function HomeScreen({ topInset }: { topInset?: number }) {
   const pickScope = (next: FeedScope) => { lastPick.scope = next; setScope(next); };
   const pickFilter = (next: FeedFilter) => { lastPick.filter = next; setFilter(next); };
   const feed = useFeed({ media: filter === 'all' ? undefined : filter, scope: viewer ? scope : 'everyone' });
-  const feedItems = feed.items;
+  // Public lists people made lately sit in the feed by date. Not under Anime or Manga: a list can hold both.
+  const listScope = viewer ? (scope === 'following' ? 'following' as const : 'ranked' as const) : undefined;
+  const lists = useLoad(() => (viewer === undefined || filter !== 'all' ? Promise.resolve<ListInFeed[]>([]) : client.feedLists(listScope)), [viewer === undefined ? 'unknown' : viewer?.did ?? 'nobody', listScope, filter, libraryVersion]);
+  const feedItems = useMemo(() => mixIn(feed.items, lists.state === 'done' ? lists.data : [], feed.hasMore), [feed.items, lists, feed.hasMore]);
   // New activity is swapped in only while the reader is at the top, so nothing moves under them.
   const [atTop, setAtTop] = useState(true);
   const { hasNew, applyNew } = feed;
@@ -160,35 +165,50 @@ export function HomeScreen({ topInset }: { topInset?: number }) {
                 key={feed.id}
                 restoreKey={feed.id}
                 items={feedItems}
-                keyOf={(a) => `${a.actor.did}-${a.title.id}`}
+                keyOf={rowKey}
                 estimate={wide ? 260 : 200}
                 onEnd={feed.loadMore}
                 onAtTop={setAtTop}
                 label="Activity"
                 testID="home-feed"
-                render={(a, i) => (
+                render={(r, i) => (r.kind === 'list' ? (
+                  <FeedListItem
+                    id={rowKey(r)}
+                    who={r.l.owner.handle ?? 'someone'}
+                    avatar={r.l.owner.avatarUrl}
+                    when={ago(r.l.list.updatedAt)}
+                    name={r.l.list.name}
+                    count={r.l.list.count}
+                    description={r.l.list.description}
+                    covers={r.l.list.covers}
+                    href={listHref(r.l.owner, r.l.list.rkey)}
+                    whoHref={profileHref(r.l.owner)}
+                    following={r.l.following && scope !== 'following'}
+                    last={i === feedItems.length - 1 && !feed.hasMore}
+                  />
+                ) : (
                   <FeedItem
                     row
-                    id={`${a.actor.did}-${a.title.id}`}
-                    who={a.actor.handle ?? 'someone'}
-                    did={activityVerb(a.entry.status, a.title.media)}
-                    when={ago(a.entry.updatedAt)}
-                    title={a.title.title}
-                    cover={a.title.cover}
-                    avatar={a.actor.avatarUrl}
-                    nativeTitle={a.title.nativeTitle ?? undefined}
-                    meta={titleMeta(a.title)}
-                    score={a.entry.score ?? undefined}
-                    excerpt={a.entry.review ?? undefined}
-                    href={titleHref(a.title.id)}
-                    whoHref={profileHref(a.actor)}
-                    following={a.following && scope !== 'following'}
+                    id={`${r.a.actor.did}-${r.a.title.id}`}
+                    who={r.a.actor.handle ?? 'someone'}
+                    did={activityVerb(r.a.entry.status, r.a.title.media)}
+                    when={ago(r.a.entry.updatedAt)}
+                    title={r.a.title.title}
+                    cover={r.a.title.cover}
+                    avatar={r.a.actor.avatarUrl}
+                    nativeTitle={r.a.title.nativeTitle ?? undefined}
+                    meta={titleMeta(r.a.title)}
+                    score={r.a.entry.score ?? undefined}
+                    excerpt={r.a.entry.review ?? undefined}
+                    href={titleHref(r.a.title.id)}
+                    whoHref={profileHref(r.a.actor)}
+                    following={r.a.following && scope !== 'following'}
                     // Adding happens on the title's page, where you choose the status.
                     inLibrary
                     large={wide}
                     last={i === feedItems.length - 1 && !feed.hasMore}
                   />
-                )}
+                ))}
               />
             ) : null}
             {feed.loadingMore ? <Skeleton kind="feed" count={2} cover={wide ? 'md' : 'feed'} label="Loading more" testID="feed-more-loading" /> : null}

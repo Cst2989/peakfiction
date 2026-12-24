@@ -88,9 +88,9 @@ export const rankedTitle: Check<RankedTitle> = obj<RankedTitle>({ title: titleSu
 export const dataSource: Check<DataSource> = obj<DataSource>({ name: str, url: str, licence: str, licenceUrl: str, attribution: str });
 export const importResult: Check<ImportResult> = obj<ImportResult>({ found: num, matched: num, saved: num, failed: num, unmatched: arr(str) });
 
-export type ListSummary = { rkey: string; name: string; description: string | null; count: number; covers: Array<string | null>; updatedAt: string };
-export type ListDetail = { rkey: string; name: string; description: string | null; createdAt: string; updatedAt: string; owner: Viewer; items: TitleSummary[] };
-export type ListPatch = { name?: string; description?: string | null; titleIds?: number[] };
+export type ListSummary = { rkey: string; name: string; description: string | null; /** Shown to nobody but its owner. */ hidden: boolean; count: number; covers: Array<string | null>; updatedAt: string };
+export type ListDetail = { rkey: string; name: string; description: string | null; hidden: boolean; createdAt: string; updatedAt: string; owner: Viewer; items: TitleSummary[] };
+export type ListPatch = { name?: string; description?: string | null; hidden?: boolean; titleIds?: number[] };
 /** A public list in the feed. */
 export type FeedList = { owner: Viewer; list: ListSummary; following: boolean };
 export type Review = { actor: Viewer; score: number | null; review: string; status: Status; updatedAt: string; titles: number; reviews: number };
@@ -102,8 +102,8 @@ export type Community = {
 };
 export type SharedEntry = { person: Viewer; title: TitleSummary; entry: Entry };
 
-export const listSummary: Check<ListSummary> = obj<ListSummary>({ rkey: str, name: str, description: nullable(str), count: num, covers: arr(nullable(str)), updatedAt: str });
-export const listDetail: Check<ListDetail> = obj<ListDetail>({ rkey: str, name: str, description: nullable(str), createdAt: str, updatedAt: str, owner: viewer, items: arr(titleSummary) });
+export const listSummary: Check<ListSummary> = obj<ListSummary>({ rkey: str, name: str, description: nullable(str), hidden: bool, count: num, covers: arr(nullable(str)), updatedAt: str });
+export const listDetail: Check<ListDetail> = obj<ListDetail>({ rkey: str, name: str, description: nullable(str), hidden: bool, createdAt: str, updatedAt: str, owner: viewer, items: arr(titleSummary) });
 export const review: Check<Review> = obj<Review>({ actor: viewer, score: nullable(num), review: str, status: oneOf<Status>(STATUSES), updatedAt: str, titles: num, reviews: num });
 export const community: Check<Community> = obj<Community>({
   people: num, inProgress: num, ratings: num, average: nullable(num), distribution: arr(num), reviewCount: num, reviews: arr(review), faces: arr(viewer), similar: arr(titleSummary),

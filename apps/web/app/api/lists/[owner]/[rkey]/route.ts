@@ -19,14 +19,14 @@ export function GET(request: Request, { params }: Ctx): Promise<Response> {
   });
 }
 
-/** PUT { name?, description?, titleIds? } → { list }. Only its owner. Fields left out stay as they are. */
+/** PUT { name?, description?, hidden?, titleIds? } → { list }. Only its owner. Fields left out stay as they are. */
 export function PUT(request: Request, { params }: Ctx): Promise<Response> {
   return handle(async () => {
     const did = await requireViewer(request);
     const { rkey } = await params;
     const body = await bodyOf(request);
     const list = await updateList(db(), await repoSession(did), rkey, (current) => parseListInput(body, current));
-    forget(`list:${did}:${rkey}`, 'person:');
+    forget(`list:${did}:${rkey}`, 'person:', 'feed:lists');
     return json({ list });
   });
 }
@@ -37,7 +37,7 @@ export function DELETE(request: Request, { params }: Ctx): Promise<Response> {
     const did = await requireViewer(request);
     const { rkey } = await params;
     await deleteList(db(), await repoSession(did), rkey);
-    forget(`list:${did}:${rkey}`, 'person:');
+    forget(`list:${did}:${rkey}`, 'person:', 'feed:lists');
     return json({ ok: true });
   });
 }
