@@ -1,0 +1,41 @@
+# Once a day: load what changed in the open catalogs, so "new chapter is out" reaches Home.
+# Needs one repository secret, DATABASE_URL (the database's direct connection string).
+# Without it the job says so and stops: nothing breaks.
+name: Daily catalog refresh
+on:
+  schedule:
+    - cron: '40 4 * * *' # 04:40 UTC, after MangaBaka's file for the day is out (about 03:10 UTC)
+  workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency:
+  group: daily-catalog
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - name: Stop when the secret is not set
+        id: ready
+        run: |
+          if [ -z "$DATABASE_URL" ]; then echo "DATABASE_URL is not set as a repository secret. Skipping."; echo "go=no" >> "$GITHUB_OUTPUT"; else echo "go=yes" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.ready.outputs.go == 'yes'
+      - uses: pnpm/action-setup@v4
+        if: steps.ready.outputs.go == 'yes'
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        if: steps.ready.outputs.go == 'yes'
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install
+        if: steps.ready.outputs.go == 'yes'
+        run: pnpm install --frozen-lockfile --filter @peakfiction/catalog...
+      - name: Refresh
+        if: steps.ready.outputs.go == 'yes'
+        run: ./scripts/daily-catalog.sh
