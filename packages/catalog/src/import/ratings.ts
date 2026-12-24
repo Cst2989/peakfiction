@@ -91,6 +91,11 @@ try {
   pending.push(rows);
   for (const part of pending) { await writeAnime(db, part); anime += part.length; }
   console.log(`anime ratings sent: ${anime}`);
+  // How widely known each title is, for ordering lists (see title.popularity).
+  await db.execute(sql`update title t set popularity = coalesce((select r.votes from title_rating r where r.title_id = t.id and r.site = 'combined'), 0) where t.media = 'manga'`);
+  // Anime: released and listed on most sites first, then by score. An unreleased anime's score is a handful of hopeful votes.
+  await db.execute(sql`update title t set popularity = (select case when count(*) >= 9 and t.status in ('finished', 'ongoing') then 2000 when count(*) >= 6 then 1000 else 0 end from title_external_id x where x.title_id = t.id) + coalesce((select round(r.score * 10)::int from title_rating r where r.title_id = t.id and r.site = 'combined'), 0) where t.media = 'anime'`);
+  console.log('popularity updated');
 } finally {
   await close();
 }

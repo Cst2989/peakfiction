@@ -20,7 +20,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const router = useRouter();
   // The browser proves who is asking with a cookie, so the client needs no token.
   const client = useMemo(() => createClient({ baseUrl: '' }), []);
-  const current = TABS.find((tab) => tab.href === pathname)?.key ?? (pathname.startsWith('/title/') ? 'search' : 'home');
+  const current = TABS.find((tab) => tab.href === pathname)?.key ?? (pathname.startsWith('/title/') ? 'search' : pathname.startsWith('/discover/') ? 'discover' : 'home');
   return (
     <LinkProvider component={Link} navigate={(href) => router.push(href)}>
       <AppDataProvider client={client} signIn={signIn}>

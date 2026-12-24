@@ -489,6 +489,7 @@ body { display: flex; flex-direction: column; }
 .Tag_label { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink); }
 .Tag_root--tone-accent { background-color: var(--surface); border-color: var(--summit); }
 .Tag_label--tone-accent { color: var(--summit); }
+@media (hover: hover) { .Tag_root:hover { border-color: var(--ink-muted); } }
 
 /* TitleRow */
 .TitleRow_root { flex-direction: row; align-items: center; gap: var(--space-3); padding-block: var(--space-3); border-bottom-width: 1px; border-color: var(--line); }
@@ -517,6 +518,16 @@ body { display: flex; flex-direction: column; }
 .PlaceholderScreen_title { font-family: var(--font-display); font-size: 1.75rem; line-height: 1.1428571428571428; font-weight: 700; letter-spacing: -0.01em; color: var(--ink); }
 .PlaceholderScreen_blurb { font-family: var(--font-sans); font-size: 0.9375rem; line-height: 1.4666666666666666; font-weight: 500; letter-spacing: normal; color: var(--ink-muted); }
 .PlaceholderScreen_actions { flex-direction: row; margin-top: var(--space-3); }
+
+/* BrowseScreen */
+.BrowseScreen_back { flex-direction: row; }
+.BrowseScreen_head { gap: var(--space-1); }
+.BrowseScreen_kind { font-family: var(--font-sans); font-size: 0.6875rem; line-height: 1.2727272727272727; font-weight: 800; letter-spacing: 0.08em; color: var(--ink-muted); }
+.BrowseScreen_name { font-family: var(--font-display); font-size: 1.25rem; line-height: 1.3; font-weight: 700; letter-spacing: normal; color: var(--ink); }
+.BrowseScreen_summary { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink-muted); }
+.BrowseScreen_body { gap: var(--space-5); }
+.BrowseScreen_note { font-family: var(--font-sans); font-size: 0.9375rem; line-height: 1.4666666666666666; font-weight: 500; letter-spacing: normal; color: var(--ink-muted); }
+.BrowseScreen_more { flex-direction: row; align-items: center; gap: var(--space-3); }
 
 /* DiscoverScreen */
 .DiscoverScreen_title { font-family: var(--font-display); font-size: 1.75rem; line-height: 1.1428571428571428; font-weight: 700; letter-spacing: -0.01em; color: var(--ink); }

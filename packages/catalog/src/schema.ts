@@ -45,6 +45,12 @@ export const title = pgTable(
     /** Adult content. Hidden unless the reader opts in. */
     nsfw: boolean('nsfw').notNull().default(false),
     /** Where the cover image is. Loaded by the person's browser straight from that site; we keep no copy. MangaBaka links contain {width} and {format}. */
+    /**
+     * How widely known the title is, for ordering lists within one medium. Manga: how many people rated it across
+     * the sites MangaBaka tracks. Anime: released and listed on most sites first, then its score, since no dump counts anime ratings.
+     * Set by import:ratings. Not comparable between anime and manga.
+     */
+    popularity: integer('popularity').notNull().default(0),
     coverUrl: text('cover_url'),
     synopsis: text('synopsis'),
     /** Who the synopsis text belongs to. "third-party" text comes from the catalog source and is shown with that source credited. */
@@ -54,7 +60,7 @@ export const title = pgTable(
     /** Set when the source no longer lists the record. Never deleted: people's entries point here. */
     removedAt: timestamp('removed_at', { withTimezone: true }),
   },
-  (t) => [uniqueIndex('title_source_key').on(t.primarySource, t.sourceKey), index('title_media_year').on(t.media, t.year)],
+  (t) => [uniqueIndex('title_source_key').on(t.primarySource, t.sourceKey), index('title_media_year').on(t.media, t.year), index('title_media_popularity').on(t.media, t.popularity)],
 );
 
 export const titleName = pgTable(
@@ -91,7 +97,7 @@ export const titleTag = pgTable(
     tag: text('tag').notNull(),
     isGenre: boolean('is_genre').notNull().default(false),
   },
-  (t) => [primaryKey({ columns: [t.titleId, t.source, t.tag] }), index('title_tag_tag').on(t.tag)],
+  (t) => [primaryKey({ columns: [t.titleId, t.source, t.tag] }), index('title_tag_tag').on(t.tag), index('title_tag_lower').on(sql`lower(tag)`)],
 );
 
 export const titleCredit = pgTable(
@@ -103,7 +109,7 @@ export const titleCredit = pgTable(
     position: integer('position').notNull(),
     name: text('name').notNull(),
   },
-  (t) => [primaryKey({ columns: [t.titleId, t.source, t.role, t.position] })],
+  (t) => [primaryKey({ columns: [t.titleId, t.source, t.role, t.position] }), index('title_credit_name').on(sql`lower(name)`)],
 );
 
 export const importRun = pgTable('import_run', {

@@ -20,7 +20,7 @@ import type { Status } from '../../components/Status/status';
 import { Stepper } from '../../components/Stepper/Stepper';
 import { useAppData, useLoad } from '../../data/AppData';
 import { ApiError } from '../../data/client';
-import { ago, listHref, profileHref, reviewHref, titleHref, titleMeta } from '../../data/format';
+import { ago, listHref, profileHref, reviewHref, titleHref, titleMeta, creatorHref, tagHref } from '../../data/format';
 import { shareTextOf } from '../review/ReviewScreen';
 import type { Community, Entry, ListSummary, TitleDetail } from '../../data/types';
 import { CommunitySkeleton, TitleSkeleton } from '../../components/Skeleton/TitleSkeleton';
@@ -374,27 +374,46 @@ const proper = (name: string) => (name === name.toLowerCase() ? name.replace(/(^
 
 function Genres({ title }: { title: TitleDetail }) {
   if (title.genres.length === 0) return null;
-  return <TagGroup label="Genres" testID="title-genres">{title.genres.map((g) => <Tag key={g} tone="accent">{proper(g)}</Tag>)}</TagGroup>;
+  return <TagGroup label="Genres" testID="title-genres">{title.genres.map((g) => <Tag key={g} tone="accent" href={tagHref(g)} label={`${proper(g)}, more titles`}>{proper(g)}</Tag>)}</TagGroup>;
 }
+
+const TAGS_SHOWN = 10;
 
 function Facts({ title }: { title: TitleDetail }) {
   const s = useStyles(styles);
-  const credits = new Map<string, string[]>();
-  for (const c of title.credits) credits.set(c.role, [...(credits.get(c.role) ?? []), proper(c.name)]);
+  const [allTags, setAllTags] = useState(false);
+  type Value = { text: string; href?: string };
+  // People and studios open the page of everything else they made.
+  const credits = new Map<string, Value[]>();
+  for (const c of title.credits) {
+    const list = credits.get(c.role) ?? [];
+    if (!list.some((v) => v.text === proper(c.name))) list.push({ text: proper(c.name), href: creatorHref(c.name) });
+    credits.set(c.role, list);
+  }
   const links = title.externalIds.flatMap((x) => (SITES[x.site] ? [SITES[x.site] ?? ''] : []));
-  const facts: Array<[string, string[]]> = [];
-  if (STATE[title.status]) facts.push(['Release', [STATE[title.status] ?? '']]);
-  if (title.volumes) facts.push(['Volumes', [String(title.volumes)]]);
-  for (const [role, names] of credits) facts.push([ROLES[role] ?? role, [...new Set(names)].slice(0, 4)]);
-  if (title.otherTitles.length) facts.push(['Also known as', title.otherTitles]);
-  if (links.length) facts.push(['Also listed on', [...new Set(links)]]);
+  const plain = (values: string[]): Value[] => values.map((text) => ({ text }));
+  const facts: Array<[string, Value[]]> = [];
+  if (STATE[title.status]) facts.push(['Release', plain([STATE[title.status] ?? ''])]);
+  if (title.volumes) facts.push(['Volumes', plain([String(title.volumes)])]);
+  for (const [role, names] of credits) facts.push([ROLES[role] ?? role, names.slice(0, 4)]);
+  const tags = allTags ? title.tags : title.tags.slice(0, TAGS_SHOWN);
+  if (tags.length) facts.push(['Tags', tags.map((g) => ({ text: proper(g), href: tagHref(g) }))]);
+  if (title.otherTitles.length) facts.push(['Also known as', plain(title.otherTitles)]);
+  if (links.length) facts.push(['Also listed on', plain([...new Set(links)])]);
   return (
     <Box style={s.side}>
       <Box style={s.facts} testID="title-facts">
         {facts.map(([label, values]) => (
           <Box key={label} style={s.fact}>
             <Text style={s.factLabel}>{label}</Text>
-            <TagGroup label={label}>{values.map((v) => <Tag key={v}>{v}</Tag>)}</TagGroup>
+            <TagGroup label={label} testID={`facts-${label.toLowerCase().replace(/\s+/g, '-')}`}>
+              {values.map((v) => <Tag key={v.text} href={v.href} label={v.href ? `${v.text}, more titles` : undefined}>{v.text}</Tag>)}
+            </TagGroup>
+            {label === 'Tags' && title.tags.length > TAGS_SHOWN ? (
+              <Box style={s.back}>
+                <Button size="sm" variant="ghost" onPress={() => setAllTags((v) => !v)} testID="tags-more">{allTags ? 'Show fewer' : `Show all ${title.tags.length}`}</Button>
+              </Box>
+            ) : null}
           </Box>
         ))}
       </Box>

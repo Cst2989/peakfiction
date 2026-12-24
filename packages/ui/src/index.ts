@@ -48,6 +48,7 @@ export { ReviewScreen } from './screens/review/ReviewScreen';
 export { Challenge, ChallengeMeter, ChallengeSummary, PastChallenges } from './components/Challenge/Challenge';
 export { TitleSkeleton, CommunitySkeleton } from './components/Skeleton/TitleSkeleton';
 export { Tag, TagGroup } from './components/Tag/Tag';
+export { BrowseScreen } from './screens/browse/BrowseScreen';
 export { ShareBar, SharePanel } from './components/ShareBar/ShareBar';
 export { ListCard, ListGrid } from './components/ListCard/ListCard';
 export { ReviewItem } from './components/ReviewItem/ReviewItem';

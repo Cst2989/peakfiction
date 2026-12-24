@@ -74,3 +74,8 @@ export function paceNote(tally: { goal: number | null; done: number }, year: num
   const gap = tally.done - expected;
   return gap >= 0 ? (gap === 0 ? 'On pace' : `${gap} ahead of pace`) : `${-gap} behind pace`;
 }
+
+/** The page of titles with a tag. Lower case, so one tag has one address however the catalog writes it. */
+export const tagHref = (tag: string): string => `/discover/tag/${encodeURIComponent(tag.toLowerCase())}`;
+/** The page of titles by a person or studio. */
+export const creatorHref = (name: string): string => `/discover/creator/${encodeURIComponent(name)}`;

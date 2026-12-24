@@ -34,6 +34,8 @@ export type TitleDetail = TitleSummary & {
   /** A sharper cover for the title page. May not exist: fall back to `cover`. */
   coverLarge: string | null;
   /** What other sites' users scored it, out of 10. `combined` is the source's own average across sites. */
+  /** Finer labels than genres, such as "time travel". Up to 40, in alphabetical order: the catalog does not say which matter most. */
+  tags: string[];
   ratings: Array<{ site: string; score: number; votes: number | null }>;
   /** Sequels, prequels, side stories and the manga or anime version, nearest first. */
   related: RelatedTitle[];
@@ -170,6 +172,7 @@ export async function getTitleDetail(db: Db, id: number): Promise<TitleDetail | 
     select
       (select coalesce(json_agg(json_build_object('text', n.text, 'lang', n.lang, 'kind', n.kind) order by n.position), '[]'::json) from title_name n where n.title_id = ${id}) as names,
       (select coalesce(json_agg(distinct g.tag), '[]'::json) from title_tag g where g.title_id = ${id} and g.is_genre) as genres,
+      (select coalesce(json_agg(distinct g.tag), '[]'::json) from title_tag g where g.title_id = ${id} and not g.is_genre) as tags,
       (select coalesce(json_agg(json_build_object('role', c.role, 'name', c.name) order by c.role, c.position), '[]'::json) from title_credit c where c.title_id = ${id}) as credits,
       (select coalesce(json_agg(json_build_object('site', x.site, 'id', x.external_id) order by x.site), '[]'::json) from title_external_id x where x.title_id = ${id}) as external_ids,
       (select coalesce(json_agg(json_build_object('site', r.site, 'score', r.score, 'votes', r.votes) order by r.site), '[]'::json) from title_rating r where r.title_id = ${id}) as ratings,
@@ -177,6 +180,7 @@ export async function getTitleDetail(db: Db, id: number): Promise<TitleDetail | 
   `)) as unknown as Array<{
     names: Array<{ text: string; lang: string | null; kind: (typeof titleName.$inferSelect)['kind'] }>;
     genres: string[];
+    tags: string[];
     credits: Array<{ role: string; name: string }>;
     external_ids: Array<{ site: string; id: string }>;
     ratings: Array<{ site: string; score: number; votes: number | null }>;
@@ -202,6 +206,7 @@ export async function getTitleDetail(db: Db, id: number): Promise<TitleDetail | 
     status: row.status,
     otherTitles,
     genres: tags.map((t) => t.tag).slice(0, 12),
+    tags: parts.tags.slice(0, 40),
     credits: credits.slice(0, 12),
     externalIds,
     adult: row.nsfw,

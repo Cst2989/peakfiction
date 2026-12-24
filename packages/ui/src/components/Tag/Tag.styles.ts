@@ -7,6 +7,8 @@ export const styles = defineStyles('Tag', {
     root: { paddingInline: t.space[3], paddingBlock: t.space[1], borderRadius: t.radius.pill, backgroundColor: t.color.surfaceRaised, borderWidth: 1, borderColor: t.color.surfaceRaised },
     label: { textStyle: 'body-sm', color: t.color.ink },
   },
+  // Only a tag that is a link reacts to the pointer.
+  states: { hovered: { root: { borderColor: t.color.inkMuted } } },
   variants: { tone: { accent: { root: { backgroundColor: t.color.surface, borderColor: t.color.summit }, label: { color: t.color.summit } }, plain: {} } },
 });
 

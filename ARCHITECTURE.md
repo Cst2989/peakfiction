@@ -282,3 +282,9 @@ The feed is the entry index read in a ranked order. No separate copy of activity
 - **Manga to anime** is in neither dump. MangaBaka flags the manga that have an anime; for those we pair the two when a name matches exactly. It is a guess and can be wrong for two works with the same name.
 
 The title page follows relations up to three steps (`listRelated`), so season one reaches season three. It only steps through a series or a film: specials such as music videos are linked to unrelated shows and would drag those in.
+
+## Browsing by tag and creator
+
+Genres, tags and credited people or studios on a title's page are links to `/discover/tag/<tag>` and `/discover/creator/<name>` (`browseTitles`, `GET /api/browse`). Matching ignores case, because the two dumps write the same tag differently.
+
+Lists are ordered by `title.popularity`, set by `import:ratings` and only comparable within one medium. Manga uses how many people rated the title across the sites MangaBaka tracks. No open dump counts anime ratings, so anime puts released titles listed on nine or more sites first and orders them by score. Pages stop at 1,200 titles deep.

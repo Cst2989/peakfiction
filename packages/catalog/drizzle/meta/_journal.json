@@ -85,6 +85,13 @@
       "when": 1798120000000,
       "tag": "0011_title_relation",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798130000000,
+      "tag": "0012_browse",
+      "breakpoints": true
     }
   ]
 }

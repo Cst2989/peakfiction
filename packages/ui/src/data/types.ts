@@ -32,6 +32,7 @@ export type TitleDetail = TitleSummary & {
   description: string | null;
   coverLarge: string | null;
   related: Array<{ title: TitleSummary; relation: string | null }>;
+  tags: string[];
   ratings: Array<{ site: string; score: number; votes: number | null }>;
   source: { name: string; url: string; licence: string; attribution: string };
 };
@@ -69,6 +70,7 @@ export const titleDetail: Check<TitleDetail> = obj<TitleDetail>({
   description: nullable(str),
   coverLarge: nullable(str),
   related: arr(obj({ title: titleSummary, relation: nullable(str) })),
+  tags: arr(str),
   ratings: arr(obj({ site: str, score: num, votes: nullable(num) })),
   source: obj({ name: str, url: str, licence: str, attribution: str }),
 });
@@ -110,3 +112,7 @@ const tallies = obj<{ anime: Tally; manga: Tally }>({ anime: tally, manga: tally
 export const challenge: Check<Challenge> = obj<Challenge>({ year: num, mine: nullable(tallies), people: arr(obj({ person: viewer, anime: tally, manga: tally })), joined: num });
 export type PastChallenge = { year: number; anime: Tally; manga: Tally };
 export const pastChallenge: Check<PastChallenge> = obj<PastChallenge>({ year: num, anime: tally, manga: tally });
+
+/** Titles that share a tag or a creator, a page at a time. */
+export type BrowsePage = { name: string; counts: { anime: number; manga: number }; items: TitleSummary[]; next: number | null };
+export const browsePage: Check<BrowsePage> = obj<BrowsePage>({ name: str, counts: obj({ anime: num, manga: num }), items: arr(titleSummary), next: nullable(num) });
