@@ -116,3 +116,13 @@ export const pastChallenge: Check<PastChallenge> = obj<PastChallenge>({ year: nu
 /** Titles that share a tag or a creator, a page at a time. */
 export type BrowsePage = { name: string; counts: { anime: number; manga: number }; items: TitleSummary[]; next: number | null };
 export const browsePage: Check<BrowsePage> = obj<BrowsePage>({ name: str, counts: obj({ anime: num, manga: num }), items: arr(titleSummary), next: nullable(num) });
+
+/** One recommended title, with why it is here. */
+export type PickedTitle = { title: TitleSummary; /** What other sites' users scored it, out of 10. */ outside: number | null; reason: string; /** Tags it shares with the reader's taste. */ shared: string[]; kind: 'taste' | 'series' | 'must' };
+/** start: too little to go on, well-loved titles only. warming: a mix. tuned: all from the reader's taste. */
+export type Recommendations = { stage: 'start' | 'warming' | 'tuned'; signals: number; needed: number; picks: PickedTitle[] };
+/** The answer to a 3x3. `model` is "peak" for our own model, otherwise the name of the outside one that chose. */
+export type GridAnswer = { pick: PickedTitle | null; model: string };
+const pick: Check<PickedTitle> = obj<PickedTitle>({ title: titleSummary, outside: nullable(num), reason: str, shared: arr(str), kind: oneOf<PickedTitle["kind"]>(['taste', 'series', 'must']) });
+export const recommendations: Check<Recommendations> = obj<Recommendations>({ stage: oneOf<Recommendations['stage']>(['start', 'warming', 'tuned']), signals: num, needed: num, picks: arr(pick) });
+export const gridAnswer: Check<GridAnswer> = obj<GridAnswer>({ pick: nullable(pick), model: str });

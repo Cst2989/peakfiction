@@ -1,0 +1,67 @@
+// The outside model that may choose a 3x3 pick from our shortlist.
+//
+// It is sent the names and tags of the nine titles and of the shortlist, and nothing about
+// the person. It can only choose an id from the shortlist: recommendFromGrid ignores any other answer.
+import { sql } from '@peakfiction/catalog';
+import type { Db } from '@peakfiction/catalog';
+import type { Reranker } from './recommend';
+
+const SYSTEM = `You recommend anime and manga. You are given nine titles one person loves and a shortlist of titles they have not seen. Choose the one shortlist title this person is most likely to love. Prefer a pick that fits the nine as a whole over one that only resembles a single title, and weigh the rating when two fit equally well. Then say why in one sentence of at most 30 words, spoken to the person as "you", naming what the pick shares with their nine. Do not mention ratings, tags or the shortlist. Choose only an id that is on the shortlist.`;
+
+const SCHEMA = {
+  type: 'object',
+  properties: { id: { type: 'integer' }, reason: { type: 'string' } },
+  required: ['id', 'reason'],
+  additionalProperties: false,
+} as const;
+
+type Answer = { stop_reason?: unknown; content?: unknown };
+const textOf = (body: Answer): string | null => {
+  if (!Array.isArray(body.content)) return null;
+  for (const block of body.content as unknown[]) {
+    if (typeof block === 'object' && block !== null && 'type' in block && block.type === 'text' && 'text' in block && typeof block.text === 'string') return block.text;
+  }
+  return null;
+};
+
+/** A reranker backed by a Claude model. Any failure returns null, and our own pick stands. */
+export function claudeReranker(opts: { apiKey: string; model: string }): Reranker {
+  return async (input) => {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-api-key': opts.apiKey, 'anthropic-version': '2026-10-21' },
+      // Netlify gives a request about ten seconds on the plan in use; leave room for the rest of it.
+      signal: AbortSignal.timeout(7000),
+      body: JSON.stringify({
+        model: opts.model,
+        max_tokens: 1500,
+        system: SYSTEM,
+        output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
+        messages: [{ role: 'user', content: JSON.stringify({ kind: input.media, loved: input.grid, shortlist: input.shortlist.map((s) => ({ id: s.id, name: s.name, rating: s.outside, tags: s.tags })) }) }],
+      }),
+    });
+    if (!res.ok) return null;
+    const body = (await res.json()) as Answer;
+    if (body.stop_reason !== 'end_turn') return null;
+    const text = textOf(body);
+    if (!text) return null;
+    const parsed: unknown = JSON.parse(text);
+    if (typeof parsed !== 'object' || parsed === null || !('id' in parsed) || typeof parsed.id !== 'number') return null;
+    const reason = 'reason' in parsed && typeof parsed.reason === 'string' ? parsed.reason.trim() : '';
+    return { id: parsed.id, reason: reason || undefined, model: opts.model };
+  };
+}
+
+/**
+ * Counts one use of the paid model for a person today. False when they have had their
+ * share: the caller then answers with our own model, which costs nothing.
+ */
+export async function takeAiTurn(db: Db, did: string, limit: number): Promise<boolean> {
+  if (limit <= 0) return false;
+  const day = new Date().toISOString().slice(0, 10);
+  const rows = (await db.execute(sql`
+    insert into ai_use (did, day, count) values (${did}, ${day}, 1)
+    on conflict (did, day) do update set count = ai_use.count + 1 where ai_use.count < ${limit}
+    returning count`)) as unknown as unknown[];
+  return rows.length > 0;
+}

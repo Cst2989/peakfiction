@@ -3,6 +3,8 @@ export * from './config';
 export * from './browse';
 export * from './entries';
 export * from './feed';
+export * from './recommend';
+export * from './rerank';
 export * from './feed-rank';
 export * from './lexicon';
 export * from './library';

@@ -315,3 +315,20 @@ export const titleRelation = pgTable(
   },
   (t) => [primaryKey({ columns: [t.titleId, t.relatedId] })],
 );
+
+/**
+ * How many anime and how many manga carry each tag, in lower case. Recommendations use it to
+ * tell a telling tag ("time travel") from a common one ("comedy"). Filled by import:ratings.
+ */
+export const tagStat = pgTable('tag_stat', {
+  tag: text('tag').primaryKey(),
+  anime: integer('anime').notNull().default(0),
+  manga: integer('manga').notNull().default(0),
+});
+
+/** How many times a person used the paid model on a day (UTC, YYYY-MM-DD), so one person cannot run up the bill. */
+export const aiUse = pgTable('ai_use', {
+  did: text('did').notNull(),
+  day: text('day').notNull(),
+  count: integer('count').notNull().default(0),
+}, (t) => [primaryKey({ columns: [t.did, t.day] })]);

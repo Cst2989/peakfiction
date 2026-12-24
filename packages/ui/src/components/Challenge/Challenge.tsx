@@ -80,8 +80,8 @@ function GoalForm({ year, current, onSaved, onCancel }: { year: number; current:
 }
 
 /** The yearly challenge: set a goal for anime, manga or both, watch your progress, and see everyone else's. */
-export function Challenge() {
-  const s = useStyles(styles);
+export function Challenge({ narrow = false }: { /** For a rail: stacks what would sit side by side. */ narrow?: boolean }) {
+  const s = useStyles(styles, { narrow });
   const { client, viewer, libraryVersion } = useAppData();
   const loaded = useLoad(() => client.challenge(libraryVersion || undefined), [viewer?.did ?? null, libraryVersion], `challenge:${viewer?.did ?? ''}`);
   const [saved, setSaved] = useState<ChallengeData | null>(null);

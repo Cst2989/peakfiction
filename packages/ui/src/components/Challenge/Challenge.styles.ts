@@ -23,7 +23,14 @@ export const styles = defineStyles('Challenge', {
     who: { flexDirection: 'row', alignItems: 'center', gap: t.space[3] },
     name: { flex: 1, textStyle: 'heading-sm', color: t.color.ink },
   },
-  media: { lg: { slots: { meters: { flexDirection: 'row', gap: t.space[6] }, form: { maxWidth: t.layout.searchMax } } } },
+  // In a rail there is no room for two meters side by side, so everything stacks.
+  variants: { narrow: { true: { root: { gap: t.space[4], padding: t.space[4] }, actions: { flexDirection: 'column', alignItems: 'flex-start' }, fields: { flexDirection: 'column' } }, false: {} } },
+  media: {
+    lg: {
+      slots: { meters: { flexDirection: 'row', gap: t.space[6] }, form: { maxWidth: t.layout.searchMax } },
+      variants: { narrow: { true: { meters: { flexDirection: 'column', gap: t.space[4] } } } },
+    },
+  },
   states: { hovered: { name: { color: t.color.summit } } },
 });
 

@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '../../components/Button/Button';
 import { Field } from '../../components/Field/Field';
 import { ListCard, ListGrid } from '../../components/ListCard/ListCard';
@@ -75,10 +75,15 @@ function MyLists() {
   );
 }
 
-export function LibraryScreen({ topInset }: { topInset?: number }) {
+export function LibraryScreen({ topInset, status }: { topInset?: number; /** Opens on this status, as from Home's "See more". */ status?: string }) {
   const s = useStyles(styles);
   const { viewer } = useAppData();
-  const [filter, setFilter] = useState<Filter>('all');
+  const asked = STATUSES.find((x) => x === status) ?? null;
+  const [filter, setFilter] = useState<Filter>(asked ?? 'all');
+  // The phone app keeps this screen alive between visits, so a new request has to be applied to it.
+  useEffect(() => {
+    if (asked) setFilter(asked);
+  }, [asked]);
   const [view, setView] = useState<'titles' | 'lists'>('titles');
   const loaded = useMyLibrary();
   const items = loaded.state === 'done' ? loaded.data : [];

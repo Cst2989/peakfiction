@@ -56,3 +56,4 @@ export { RatingBars } from './components/RatingBars/RatingBars';
 export { ProfileScreen } from './screens/profile/ProfileScreen';
 export { PersonRow } from './components/PersonRow/PersonRow';
 export { DiscoverScreen } from './screens/discover/DiscoverScreen';
+export { GridScreen } from './screens/grid/GridScreen';

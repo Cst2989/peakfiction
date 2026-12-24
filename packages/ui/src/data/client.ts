@@ -5,8 +5,8 @@ import type { SearchGroup } from '../screens/search/types';
 import { STATUSES } from '../components/Status/status';
 import type { Status } from '../components/Status/status';
 import { arr, bool, nullable, num, obj, str } from './check';
-import { challenge, pastChallenge, browsePage } from './types';
-import type { Challenge, PastChallenge, BrowsePage } from './types';
+import { challenge, pastChallenge, browsePage, recommendations, gridAnswer } from './types';
+import type { Challenge, PastChallenge, BrowsePage, Recommendations, GridAnswer } from './types';
 import { activity, community, dataSource, entry, libraryItem, listDetail, listSummary, rankedTitle, sharedEntry, titleDetail, titleSummary, viewer } from './types';
 import type { Community, ListDetail, ListPatch, ListSummary, SharedEntry } from './types';
 import type { Activity, DataSource, Entry, EntryInput, ImportResult, LibraryItem, RankedTitle, TitleDetail, TitleSummary, Viewer } from './types';
@@ -148,6 +148,14 @@ export function createClient({ baseUrl, token }: ClientOptions) {
     async browse(by: { tag: string } | { creator: string }, opts: { media: 'anime' | 'manga'; offset?: number }): Promise<BrowsePage> {
       const what = 'tag' in by ? `tag=${encodeURIComponent(by.tag)}` : `creator=${encodeURIComponent(by.creator)}`;
       return browsePage(await call(`/api/browse?${what}&media=${opts.media}${opts.offset ? `&offset=${opts.offset}` : ''}`));
+    },
+    /** What to watch or read next. `fresh` changes when the library does, so a stale copy is not reused. */
+    async recommend(opts: { media: 'anime' | 'manga'; genre?: string | null; finished?: boolean }, fresh?: number): Promise<Recommendations> {
+      return recommendations(await call(`/api/recommend?media=${opts.media}${opts.genre ? `&genre=${encodeURIComponent(opts.genre)}` : ''}${opts.finished ? '&finished=1' : ''}${fresh ? `&fresh=${fresh}` : ''}`));
+    },
+    /** One pick from nine of the reader's own titles. `seen` are picks already shown for these nine. */
+    async grid(media: 'anime' | 'manga', titles: number[], seen: number[]): Promise<GridAnswer> {
+      return gridAnswer(await call('/api/grid', { method: 'POST', body: { media, titles, seen } }));
     },
     async discover(fresh?: number): Promise<{ popular: RankedTitle[]; peak: RankedTitle[]; season: { label: string; titles: TitleSummary[] } }> {
       return obj({ popular: arr(rankedTitle), peak: arr(rankedTitle), season: obj({ label: str, titles: arr(titleSummary) }) })(await call(`/api/discover${fresh ? `?fresh=${fresh}` : ''}`));

@@ -288,3 +288,23 @@ The title page follows relations up to three steps (`listRelated`), so season on
 Genres, tags and credited people or studios on a title's page are links to `/discover/tag/<tag>` and `/discover/creator/<name>` (`browseTitles`, `GET /api/browse`). Matching ignores case, because the two dumps write the same tag differently.
 
 Lists are ordered by `title.popularity`, set by `import:ratings` and only comparable within one medium. Manga uses how many people rated the title across the sites MangaBaka tracks. No open dump counts anime ratings, so anime puts released titles listed on nine or more sites first and orders them by score. Pages stop at 1,200 titles deep.
+
+## Recommendations (Discover)
+
+`packages/server/src/recommend.ts`. No machine learning service: it runs as SQL plus a little arithmetic in the web server.
+
+- **Signals.** Each library entry is worth something: a score of 8 to 10 counts for (from +1 to +2), 6 or 7 slightly for, 5 or less against. Unscored: finished +0.6, under way +0.5, dropped -1, planned nothing.
+- **Taste.** The tags of those titles, each weighted by the signal and by how telling the tag is (`tag_stat` holds how many titles carry each tag; "time travel" says more than "comedy"). Catalog housekeeping tags are ignored.
+- **Candidates.** The best known titles for the reader's 16 strongest tags, plus what is related to titles they scored 8 or more. With a genre chosen, the genre's 500 best known titles instead. Never anything already in the library.
+- **Ranking.** 60% taste match, 40% quality (other sites' combined rating and how widely known it is). Nothing rated under 7.2 elsewhere, one title per series, at most one in four a sequel or spin-off of something already rated.
+- **Not enough data.** Under 3 signals (or signed out): "Must watch" and "Must read", the highest rated among the 400 best known, with the rating pulled toward 7.5 when few people voted. From 3 to 9 signals: taste picks and must-sees, turn about. From 10: taste picks only.
+- **Cache.** Per reader and filter for five minutes, dropped when they save or remove an entry. The signed-out list is shared and kept an hour.
+
+### My 3x3
+
+Nine titles from the reader's own library (finished or under way, all anime or all manga) make a small taste of their own, each counting the same. The same candidate and ranking steps give a shortlist of 30, leaving out the series of the nine and their sequels. Asking again skips what was already shown.
+
+Who makes the final choice:
+
+- **Our own model** (always available, free): the top of the shortlist.
+- **An outside model** (optional, `ANTHROPIC_API_KEY`): `rerank.ts` sends the names and tags of the nine and of the shortlist, nothing about the person, and gets back one id and a one-sentence reason. An id that is not on the shortlist is ignored, so the model cannot invent a title. Any failure or timeout falls back to our own pick. `ai_use` counts paid picks per person per day (`GRID_AI_DAILY_LIMIT`); past it the 3x3 keeps working with our own model.

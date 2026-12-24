@@ -6,6 +6,7 @@ import { EmptyState } from '../../components/EmptyState/EmptyState';
 import { FeedItem } from '../../components/FeedItem/FeedItem';
 import { FeedList } from '../../components/FeedList/FeedList';
 import { LibraryRow } from '../../components/LibraryRow/LibraryRow';
+import { GridTeaser } from '../../components/GridTeaser/GridTeaser';
 import { Page } from '../../components/Page/Page';
 import { Panel } from '../../components/Panel/Panel';
 import { RankRow } from '../../components/RankRow/RankRow';
@@ -41,7 +42,7 @@ function InProgress({ items }: { items: LibraryItem[] }) {
     ).finally(() => setBusy(null));
   };
   return (
-    <Section title="In progress" action={{ label: 'My Fiction', href: '/my-fiction' }}>
+    <Section title="In progress" action={{ label: 'See more', href: '/my-fiction?status=inProgress' }}>
       {items.length === 0 ? (
         <Text as="p" style={s.note}>Nothing under way right now. Pick something from your list, or find a new title in Search.</Text>
       ) : (
@@ -136,7 +137,7 @@ export function HomeScreen({ topInset }: { topInset?: number }) {
         <Text as="h1" style={s.brandText}>Peak Fiction</Text>
       </Box>
       <Box style={s.columns}>
-        <Box style={s.rail}>{yours}<ChallengeSummary /></Box>
+        <Box style={s.rail}>{yours}<GridTeaser testID="home-grid-teaser" /><ChallengeSummary /></Box>
 
         <Box style={s.main}>
           <Section title={viewer && scope === 'following' ? 'From people you follow' : 'Latest from everyone'}>
