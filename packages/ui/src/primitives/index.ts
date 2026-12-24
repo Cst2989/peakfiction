@@ -7,7 +7,7 @@ export { TextInput } from './TextInput';
 export { Picture } from './Picture';
 export { Pulse } from './Pulse';
 export { EndReached } from './EndReached';
-export { currentOrigin, openExternal, shareLink } from './share';
+export { copyLink, currentOrigin, openExternal, shareLink } from './share';
 export type { ShareOutcome } from './share';
 export { FilePicker } from './FilePicker';
 export { LinkProvider, useNavigate } from './LinkProvider';

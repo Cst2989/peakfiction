@@ -21,5 +21,10 @@ export const ICONS: Record<IconName, readonly IconShape[]> = {
   close: [{ tag: 'path', d: 'M6 6l12 12M18 6L6 18' }],
   check: [{ tag: 'path', d: 'M5 12l5 5 9-10' }],
   peak: [{ tag: 'path', d: 'M12 4l9 16H3z' }],
+  // Bluesky's butterfly, redrawn as an outline so it sits with the other icons.
+  bluesky: [{ tag: 'path', d: 'M12 11c-1.2-2.2-3.6-5-6-6.2C4.3 4 3 4.6 3 6.4c0 1.3.4 4.3.8 5.3.6 1.7 2.4 2.3 4.2 2.1-2.6.5-4 1.8-2.3 4 2.4 2.8 5-.2 6.3-3.3 1.3 3.1 3.9 6.1 6.3 3.3 1.7-2.2.3-3.5-2.3-4 1.8.2 3.6-.4 4.2-2.1.4-1 .8-4 .8-5.3C21 4.6 19.7 4 18 4.8c-2.4 1.2-4.8 4-6 6.2z' }],
+  x: [{ tag: 'path', d: 'M5 4l14 16M19 4L5 20' }],
+  link: [{ tag: 'path', d: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1' }, { tag: 'path', d: 'M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1' }],
+  share: [{ tag: 'path', d: 'M12 15V4M8 8l4-4 4 4' }, { tag: 'path', d: 'M5 12v7h14v-7' }],
   import: [{ tag: 'path', d: 'M12 4v11M7 10l5 5 5-5' }, { tag: 'path', d: 'M5 20h14' }],
 };

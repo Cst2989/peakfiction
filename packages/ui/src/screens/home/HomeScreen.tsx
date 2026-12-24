@@ -1,6 +1,7 @@
 'use client';
 import { useRef, useState } from 'react';
 import { Button } from '../../components/Button/Button';
+import { ChallengeSummary } from '../../components/Challenge/Challenge';
 import { EmptyState } from '../../components/EmptyState/EmptyState';
 import { FeedItem } from '../../components/FeedItem/FeedItem';
 import { LibraryRow } from '../../components/LibraryRow/LibraryRow';
@@ -140,7 +141,7 @@ export function HomeScreen({ topInset }: { topInset?: number }) {
         <Text as="h1" style={s.brandText}>Peak Fiction</Text>
       </Box>
       <Box style={s.columns}>
-        <Box style={s.rail}>{yours}</Box>
+        <Box style={s.rail}>{yours}<ChallengeSummary /></Box>
 
         <Box style={s.main}>
           <Section title="Latest from everyone">

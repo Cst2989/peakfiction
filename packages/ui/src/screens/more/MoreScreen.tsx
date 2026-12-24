@@ -1,4 +1,5 @@
 'use client';
+import { PastChallenges } from '../../components/Challenge/Challenge';
 import { useState } from 'react';
 import { Button } from '../../components/Button/Button';
 import { Choice, ChoiceGroup } from '../../components/Choice/Choice';
@@ -188,6 +189,7 @@ export function MoreScreen({ topInset, error }: { topInset?: number; /** A probl
             </Box>
           ) : null}
         </Section>
+        <PastChallenges />
         {viewer ? <Section title="Import your list"><Import /></Section> : null}
         <Appearance />
         <Sources />

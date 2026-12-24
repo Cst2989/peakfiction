@@ -8,7 +8,8 @@ dist
 .env.local
 ios
 android
-data/
+# Downloaded catalog dumps, at the repo root only. Source folders named data are kept.
+/data/
 
 # Any other env file (for example .env.supabase) holds secrets.
 .env.*

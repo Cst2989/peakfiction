@@ -17,7 +17,7 @@ export function RatingBars({ distribution, testID }: { distribution: readonly nu
           <Box key={score} style={s.row}>
             <Text style={s.score} hidden>{String(score)}</Text>
             <Box style={s.bar}><ProgressBar value={n} max={Math.max(total, 1)} label={`Score ${score}: ${n} ${n === 1 ? 'person' : 'people'}, ${pct} percent`} /></Box>
-            <Text style={s.count} hidden>{`${n} (${pct}%)`}</Text>
+            <Text style={s.count} numberOfLines={1} hidden>{String(n)}</Text>
           </Box>
         );
       })}

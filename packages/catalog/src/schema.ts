@@ -46,7 +46,7 @@ export const title = pgTable(
     /** Where the cover image is. Loaded by the person's browser straight from that site; we keep no copy. MangaBaka links contain {width} and {format}. */
     coverUrl: text('cover_url'),
     synopsis: text('synopsis'),
-    /** Who the synopsis text belongs to. "third-party" text must not be shown until its terms are cleared. */
+    /** Who the synopsis text belongs to. "third-party" text comes from the catalog source and is shown with that source credited. */
     synopsisRights: text('synopsis_rights'),
     firstSeenAt: timestamp('first_seen_at', { withTimezone: true }).notNull().defaultNow(),
     lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),

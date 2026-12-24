@@ -1,0 +1,145 @@
+'use client';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { currentOrigin } from '../primitives/share';
+import { ApiError } from './client';
+import type { Client } from './client';
+import type { LibraryItem, Viewer } from './types';
+
+export type AppData = {
+  client: Client;
+  /** undefined while we are still finding out; null when signed out. */
+  viewer: Viewer | null | undefined;
+  /** Starts sign-in for a handle. Each app does this its own way. */
+  signIn: (handle: string) => void | Promise<void>;
+  signOut: () => Promise<void>;
+  /** Call after sign-in finishes to load who is signed in. */
+  refreshViewer: () => Promise<void>;
+  /** Goes up every time the library changes, so screens showing it reload. */
+  libraryVersion: number;
+  libraryChanged: () => void;
+  /** Turns a path in the app into a full web address that can be shared. */
+  shareUrl: (path: string) => string;
+};
+
+const Ctx = createContext<AppData | null>(null);
+
+export type AppDataProviderProps = {
+  client: Client;
+  signIn: (handle: string) => void | Promise<void>;
+  /** Phone app: forget the stored token. */
+  onSignedOut?: () => void | Promise<void>;
+  /** Phone app: the website's address, for links that get shared. The web app knows its own. */
+  siteUrl?: string;
+  children: ReactNode;
+};
+
+export function AppDataProvider({ client, signIn, onSignedOut, siteUrl, children }: AppDataProviderProps) {
+  const [viewer, setViewer] = useState<Viewer | null | undefined>(undefined);
+  const [libraryVersion, setLibraryVersion] = useState(0);
+  const refreshViewer = useCallback(async () => {
+    try {
+      setViewer(await client.me());
+    } catch {
+      setViewer(null);
+    }
+  }, [client]);
+  useEffect(() => {
+    void refreshViewer();
+  }, [refreshViewer]);
+  const value = useMemo<AppData>(
+    () => ({
+      client,
+      viewer,
+      signIn,
+      refreshViewer,
+      shareUrl: (path: string) => `${(siteUrl ?? currentOrigin()).replace(/\/$/, '')}${path}`,
+      libraryVersion,
+      // A time, not a count: it also tells the server to skip its caches for this person's next reads.
+      libraryChanged: () => setLibraryVersion((n) => Math.max(Date.now(), n + 1)),
+      signOut: async () => {
+        try {
+          await client.signOut();
+        } finally {
+          await onSignedOut?.();
+          forgetLoaded();
+          setViewer(null);
+          setLibraryVersion((n) => Math.max(Date.now(), n + 1));
+        }
+      },
+    }),
+    [client, viewer, signIn, refreshViewer, libraryVersion, onSignedOut, siteUrl],
+  );
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useAppData(): AppData {
+  const value = useContext(Ctx);
+  if (!value) throw new Error('useAppData needs an AppDataProvider above it');
+  return value;
+}
+
+export type Loaded<T> = { state: 'loading' } | { state: 'error'; message: string; signedOut: boolean } | { state: 'done'; data: T };
+
+// The last answer for each key, kept for the life of the app. A screen opened again
+// shows it at once and refreshes underneath, instead of starting from a blank.
+const remembered = new Map<string, unknown>();
+const remember = (key: string, data: unknown) => {
+  remembered.delete(key);
+  remembered.set(key, data);
+  if (remembered.size > 60) remembered.delete(remembered.keys().next().value as string);
+};
+/** Forget everything remembered: used when the person signs out, so nothing of theirs lingers. */
+export const forgetLoaded = (): void => remembered.clear();
+
+/**
+ * Loads something when the screen shows and again whenever deps change. Late answers to old requests are dropped.
+ * With a `key`, the last answer for that key is shown straight away while the fresh one loads.
+ */
+export function useLoad<T>(load: () => Promise<T>, deps: readonly unknown[], key?: string): Loaded<T> & { reload: () => void } {
+  const [result, setResult] = useState<Loaded<T>>(() => (key !== undefined && remembered.has(key) ? { state: 'done', data: remembered.get(key) as T } : { state: 'loading' }));
+  const [tick, setTick] = useState(0);
+  const latest = useRef(load);
+  latest.current = load;
+  const shownKey = useRef(key);
+  useEffect(() => {
+    let live = true;
+    // A different thing is being asked for: show what we remember of it, or a loading state, never the old thing.
+    if (shownKey.current !== key) {
+      shownKey.current = key;
+      setResult(key !== undefined && remembered.has(key) ? { state: 'done', data: remembered.get(key) as T } : { state: 'loading' });
+    }
+    latest.current().then(
+      (data) => {
+        if (key !== undefined) remember(key, data);
+        if (live) setResult({ state: 'done', data });
+      },
+      (error: unknown) => {
+        if (!live) return;
+        const signedOut = error instanceof ApiError && error.status === 401;
+        setResult({ state: 'error', signedOut, message: error instanceof ApiError ? error.message : 'Something went wrong. Try again.' });
+      },
+    );
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [...deps, key, tick]);
+  return { ...result, reload: () => setTick((n) => n + 1) };
+}
+
+/**
+ * The signed-in person's library. It is asked for straight away, at the same time as
+ * "who is signed in", instead of after it: waiting for one before starting the other
+ * doubled the time to the first row. Signed out, it is simply empty.
+ */
+export function useMyLibrary(): Loaded<LibraryItem[]> & { reload: () => void } {
+  const { client, viewer, libraryVersion } = useAppData();
+  const signedOut = viewer === null;
+  return useLoad(
+    () => (signedOut ? Promise.resolve([]) : client.library().catch((error: unknown) => {
+      if (error instanceof ApiError && error.status === 401) return [];
+      throw error;
+    })),
+    [signedOut, libraryVersion],
+    'library:me',
+  );
+}

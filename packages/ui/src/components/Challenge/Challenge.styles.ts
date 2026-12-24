@@ -15,6 +15,7 @@ export const styles = defineStyles('Challenge', {
     fieldLabel: { textStyle: 'label', color: t.color.inkMuted },
     actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: t.space[2] },
     hint: { textStyle: 'body-sm', color: t.color.inkMuted },
+    summary: { gap: t.space[3] },
     error: { textStyle: 'body-sm', color: t.color.danger },
     peopleHead: { textStyle: 'label', color: t.color.inkMuted, marginBottom: t.space[2] },
     people: {},

@@ -23,3 +23,13 @@ export async function shareLink({ text, url }: { text: string; url: string }): P
     return error instanceof DOMException && error.name === 'AbortError' ? 'shared' : 'failed';
   }
 }
+
+/** Puts a link on the clipboard. */
+export async function copyLink(url: string): Promise<ShareOutcome> {
+  try {
+    await navigator.clipboard.writeText(url);
+    return 'copied';
+  } catch {
+    return 'failed';
+  }
+}

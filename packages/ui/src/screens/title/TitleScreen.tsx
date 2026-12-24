@@ -10,7 +10,7 @@ import { Poster, PosterGrid } from '../../components/Poster/Poster';
 import { RatingBars } from '../../components/RatingBars/RatingBars';
 import { ReviewItem } from '../../components/ReviewItem/ReviewItem';
 import { Section } from '../../components/Section/Section';
-import { ShareBar } from '../../components/ShareBar/ShareBar';
+import { ShareBar, SharePanel } from '../../components/ShareBar/ShareBar';
 import { Tag, TagGroup } from '../../components/Tag/Tag';
 import { Avatar } from '../../components/Avatar/Avatar';
 import { scoreWord } from '../../components/Score/Score';
@@ -219,6 +219,20 @@ function RatingLine({ community }: { community: Community }) {
   );
 }
 
+/** What the title is about. Long ones start folded. */
+function About({ title }: { title: TitleDetail }) {
+  const s = useStyles(styles);
+  const [open, setOpen] = useState(false);
+  if (!title.description) return null;
+  const long = title.description.length > 480 || title.description.split('\n').length > 7;
+  return (
+    <Box style={s.stack} testID="title-about">
+      <Text as="p" style={s.about} numberOfLines={long && !open ? 6 : undefined}>{title.description}</Text>
+      {long ? <Box style={s.back}><Button size="sm" variant="ghost" onPress={() => setOpen((v) => !v)} testID="about-more">{open ? 'Show less' : 'Show more'}</Button></Box> : null}
+    </Box>
+  );
+}
+
 /** What other sites' users scored this title, from the open data we load. Not live: as fresh as the last data load. */
 function ElsewhereSection({ title }: { title: TitleDetail }) {
   const s = useStyles(styles);
@@ -227,6 +241,7 @@ function ElsewhereSection({ title }: { title: TitleDetail }) {
   if (sites.length === 0 && !combined) return null;
   return (
     <Section title="Ratings on other sites">
+      <Box style={s.stack}>
       <Box as="ul" style={s.elsewhere} testID="ratings-elsewhere">
         {combined ? (
           <Box as="li" style={s.elsewhereRow}>
@@ -242,6 +257,7 @@ function ElsewhereSection({ title }: { title: TitleDetail }) {
         ))}
       </Box>
       <Text style={s.hint}>{`Out of 10, converted from each site's own scale. From ${title.source.name}, updated when we reload its data.`}</Text>
+      </Box>
     </Section>
   );
 }
@@ -256,6 +272,7 @@ function CommunitySection({ title, community }: { title: TitleDetail; community:
   return (
     <Box style={s.community} testID="community">
       <Section title="Peak Fiction ratings">
+        <Box style={s.stack}>
         {community.ratings === 0 ? (
           <Text as="p" style={s.note}>No ratings yet. Score it above and yours is the first.</Text>
         ) : (
@@ -273,13 +290,16 @@ function CommunitySection({ title, community }: { title: TitleDetail; community:
             <Text style={s.ratingMeta}>{`${community.people} ${community.people === 1 ? 'person has' : 'people have'} this in their library${community.inProgress > 0 ? ` · ${community.inProgress} ${watching} now` : ''}`}</Text>
           </Box>
         ) : null}
+        </Box>
       </Section>
       <ElsewhereSection title={title} />
+      <SharePanel title="Share this title" body={`Know someone who would like ${title.title}? Send them this page.`} text={`${title.title} on Peak Fiction`} path={titleHref(title.id)} testID="title-share" />
       <Section title="Reviews">
+        <Box style={s.stack}>
         {community.reviews.length === 0 ? (
           <Text as="p" style={s.note}>No reviews yet.</Text>
         ) : (
-          <>
+          <Box style={s.stack}>
             {scores.length > 1 ? (
               <ChoiceGroup testID="review-filter">
                 <Choice selected={only === null} onPress={() => setOnly(null)} testID="review-filter-all">All</Choice>
@@ -291,9 +311,10 @@ function CommunitySection({ title, community }: { title: TitleDetail; community:
                 <ReviewItem key={r.actor.did} id={r.actor.did} who={r.actor.displayName ?? r.actor.handle ?? 'Someone'} avatar={r.actor.avatarUrl} whoHref={profileHref(r.actor)} about={`${r.titles} ${r.titles === 1 ? 'title' : 'titles'} · ${r.reviews} ${r.reviews === 1 ? 'review' : 'reviews'}`} when={ago(r.updatedAt)} score={r.score} text={r.review} last={i === shown.length - 1} />
               ))}
             </Box>
-          </>
+          </Box>
         )}
         {community.reviewCount > community.reviews.length ? <Text style={s.hint}>{`Showing the newest ${community.reviews.length} of ${community.reviewCount}.`}</Text> : null}
+        </Box>
       </Section>
       {community.similar.length > 0 ? (
         <Section title="People who have this also have">
@@ -366,12 +387,15 @@ export function TitleScreen({ id, topInset, onBack }: { id: number; topInset?: n
             <Box style={s.head}>
               <CoverArt title={loaded.data.title.title} src={loaded.data.title.cover} size="feed" />
               <Box style={s.names}>
-              <Text as="h1" style={s.title} testID="title-name">{loaded.data.title.title}</Text>
-              {loaded.data.title.nativeTitle ? <Text style={s.native} lang={loaded.data.title.nativeTitle.lang}>{loaded.data.title.nativeTitle.text}</Text> : null}
-              <Text style={s.meta}>{titleMeta(loaded.data.title)}</Text>
+              <Box style={s.titleBlock}>
+                <Box style={s.titleBlock}>
+                  <Text as="h1" style={s.title} testID="title-name">{loaded.data.title.title}</Text>
+                  {loaded.data.title.nativeTitle ? <Text style={s.native} lang={loaded.data.title.nativeTitle.lang}>{loaded.data.title.nativeTitle.text}</Text> : null}
+                  <Text style={s.meta}>{titleMeta(loaded.data.title)}</Text>
+                </Box>
+              </Box>
               {community.state === 'done' ? <RatingLine community={community.data} /> : null}
               <Genres title={loaded.data.title} />
-              <ShareBar text={`${loaded.data.title.title} on Peak Fiction`} path={titleHref(id)} testID="title-share" />
             </Box>
             </Box>
           )}
@@ -398,8 +422,8 @@ export function TitleScreen({ id, topInset, onBack }: { id: number; topInset?: n
                 <Text style={s.meta}>{titleMeta(loaded.data.title)}</Text>
               {community.state === 'done' ? <RatingLine community={community.data} /> : null}
                 <Genres title={loaded.data.title} />
-                <ShareBar text={`${loaded.data.title.title} on Peak Fiction`} path={titleHref(id)} testID="title-share" />
                 </Box> : null}
+              <About title={loaded.data.title} />
               <Facts title={loaded.data.title} />
               {community.state === 'loading' ? <CommunitySkeleton /> : null}
               {community.state === 'done' ? <CommunitySection title={loaded.data.title} community={community.data} /> : null}

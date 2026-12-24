@@ -1,0 +1,167 @@
+// The one way the screens talk to the server. Each app makes a client that
+// knows where the API is and how it proves who is asking.
+import { parseSearchResponse } from '../screens/search/types';
+import type { SearchGroup } from '../screens/search/types';
+import { STATUSES } from '../components/Status/status';
+import type { Status } from '../components/Status/status';
+import { arr, bool, nullable, num, obj, str } from './check';
+import { challenge, pastChallenge } from './types';
+import type { Challenge, PastChallenge } from './types';
+import { activity, community, dataSource, entry, libraryItem, listDetail, listSummary, rankedTitle, sharedEntry, titleDetail, titleSummary, viewer } from './types';
+import type { Community, ListDetail, ListPatch, ListSummary, SharedEntry } from './types';
+import type { Activity, DataSource, Entry, EntryInput, ImportResult, LibraryItem, RankedTitle, TitleDetail, TitleSummary, Viewer } from './types';
+
+export class ApiError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
+export type ClientOptions = {
+  /** '' in the browser (same site). The API's address in the phone app. */
+  baseUrl: string;
+  /** Phone app: the stored session token. Browsers use a cookie instead. */
+  token?: () => string | null;
+};
+
+export type Client = ReturnType<typeof createClient>;
+
+export function createClient({ baseUrl, token }: ClientOptions) {
+  async function call(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<unknown> {
+    const headers: Record<string, string> = {};
+    const bearer = token?.();
+    if (bearer) headers.authorization = `Bearer ${bearer}`;
+    if (init.body !== undefined) headers['content-type'] = 'application/json';
+    let res: Response;
+    try {
+      res = await fetch(`${baseUrl}${path}`, { method: init.method ?? 'GET', headers, body: init.body === undefined ? undefined : JSON.stringify(init.body), signal: init.signal, credentials: 'same-origin' });
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') throw error;
+      throw new ApiError(0, 'Could not reach Peak Fiction. Check your connection.');
+    }
+    const body: unknown = await res.json().catch(() => null);
+    if (!res.ok) {
+      const message = typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string' ? body.error : 'Something went wrong';
+      throw new ApiError(res.status, message);
+    }
+    return body;
+  }
+
+  // The server saves a slice per request and says where to continue, so a big list never hits a time limit.
+  const slice = obj<ImportResult & { next: number | null }>({ found: num, matched: num, saved: num, failed: num, unmatched: arr(str), next: nullable(num) });
+  async function importInSlices(path: string, body: Record<string, unknown>): Promise<ImportResult> {
+    let saved = 0;
+    let failed = 0;
+    let offset = 0;
+    for (let round = 0; round < 100; round++) {
+      const part = slice(await call(path, { method: 'POST', body: { ...body, offset } }));
+      saved += part.saved;
+      failed += part.failed;
+      if (part.next === null) return { found: part.found, matched: part.matched, saved, failed, unmatched: part.unmatched };
+      offset = part.next;
+    }
+    throw new Error('The import did not finish. Try again.');
+  }
+
+  return {
+    async me(): Promise<Viewer | null> {
+      return obj({ viewer: nullable(viewer) })(await call('/api/me')).viewer;
+    },
+    async search(query: string, signal?: AbortSignal): Promise<{ groups: SearchGroup[]; people: Viewer[]; library: Map<number, Status> }> {
+      const body = await call(`/api/search?q=${encodeURIComponent(query)}`, { signal });
+      const library = new Map<number, Status>();
+      const raw = typeof body === 'object' && body !== null && 'library' in body && typeof body.library === 'object' && body.library !== null ? body.library : {};
+      for (const [id, status] of Object.entries(raw)) {
+        if ((STATUSES as readonly string[]).includes(String(status))) library.set(Number(id), status as Status);
+      }
+      // Older servers do not send people.
+      const people = typeof body === 'object' && body !== null && 'people' in body && Array.isArray(body.people) ? arr(viewer)(body.people) : [];
+      return { groups: parseSearchResponse(body), people, library };
+    },
+    async title(id: number): Promise<{ title: TitleDetail; entry: Entry | null }> {
+      return obj({ title: titleDetail, entry: nullable(entry) })(await call(`/api/titles/${id}`));
+    },
+    async saveEntry(id: number, input: EntryInput): Promise<Entry> {
+      return obj({ entry })(await call(`/api/titles/${id}/entry`, { method: 'PUT', body: input })).entry;
+    },
+    async removeEntry(id: number): Promise<void> {
+      await call(`/api/titles/${id}/entry`, { method: 'DELETE' });
+    },
+    /** Someone's public library, by handle or account id. */
+    async person(ref: string): Promise<{ person: Viewer; items: LibraryItem[]; lists: ListSummary[] }> {
+      return obj({ person: viewer, items: arr(libraryItem), lists: arr(listSummary) })(await call(`/api/people/${encodeURIComponent(ref)}`));
+    },
+    /** The signed-in person's lists. With a title id, also which of them hold that title. */
+    async lists(titleId?: number): Promise<{ lists: ListSummary[]; holding: string[] }> {
+      return obj({ lists: arr(listSummary), holding: arr(str) })(await call(`/api/lists${titleId ? `?title=${titleId}` : ''}`));
+    },
+    async createList(input: { name: string; description?: string | null; titleIds?: number[] }): Promise<ListDetail> {
+      return obj({ list: listDetail })(await call('/api/lists', { method: 'POST', body: input })).list;
+    },
+    /** Anyone's list, by its owner's handle or account id. `mine` says whether the signed-in person owns it. */
+    async list(owner: string, rkey: string): Promise<{ list: ListDetail; mine: boolean }> {
+      return obj({ list: listDetail, mine: bool })(await call(`/api/lists/${encodeURIComponent(owner)}/${encodeURIComponent(rkey)}`));
+    },
+    /** Changes one of the signed-in person's own lists. Fields left out stay as they are. */
+    async updateList(rkey: string, patch: ListPatch): Promise<ListDetail> {
+      return obj({ list: listDetail })(await call(`/api/lists/me/${encodeURIComponent(rkey)}`, { method: 'PUT', body: patch })).list;
+    },
+    async deleteList(rkey: string): Promise<void> {
+      await call(`/api/lists/me/${encodeURIComponent(rkey)}`, { method: 'DELETE' });
+    },
+    /** Puts a title on one of the signed-in person's lists, or takes it off. */
+    async setOnList(rkey: string, titleId: number, on: boolean): Promise<ListDetail> {
+      return obj({ list: listDetail })(await call(`/api/lists/me/${encodeURIComponent(rkey)}/items`, { method: 'POST', body: { titleId, op: on ? 'add' : 'remove' } })).list;
+    },
+    /** This year's challenge: your goal and progress, and everyone else's. */
+    async challenge(fresh?: number): Promise<Challenge> {
+      return challenge(await call(`/api/challenge${fresh ? `?fresh=${fresh}` : ''}`));
+    },
+    /** The signed-in person's challenges from earlier years, newest first. */
+    async pastChallenges(): Promise<PastChallenge[]> {
+      return obj({ years: arr(pastChallenge) })(await call('/api/challenge/past')).years;
+    },
+    /** Sets this year's goal. 0 for a side means no goal there; both 0 leaves the challenge. */
+    async setGoal(goal: { anime: number; manga: number }): Promise<Challenge> {
+      return challenge(await call('/api/challenge', { method: 'PUT', body: goal }));
+    },
+    /** What everyone made of a title. */
+    async community(id: number, fresh?: number): Promise<Community> {
+      return community(await call(`/api/titles/${id}/community${fresh ? `?fresh=${fresh}` : ''}`));
+    },
+    /** One person's score and review of one title. */
+    async review(owner: string, titleId: number): Promise<SharedEntry> {
+      return sharedEntry(await call(`/api/reviews/${encodeURIComponent(owner)}/${titleId}`));
+    },
+    async library(): Promise<LibraryItem[]> {
+      return obj({ items: arr(libraryItem) })(await call('/api/library')).items;
+    },
+    /**
+     * One page of the feed. `before` is the `next` of the page above it.
+     * `fresh` is passed after the person changed something, so they are not shown a cached copy without it.
+     */
+    async feed(opts: { media?: 'anime' | 'manga'; fresh?: number; before?: string } = {}): Promise<{ items: Activity[]; next: string | null }> {
+      const query = [opts.media ? `media=${opts.media}` : '', opts.before ? `before=${encodeURIComponent(opts.before)}` : '', opts.fresh ? `fresh=${opts.fresh}` : ''].filter(Boolean).join('&');
+      return obj({ items: arr(activity), next: nullable(str) })(await call(`/api/feed${query ? `?${query}` : ''}`));
+    },
+    async discover(fresh?: number): Promise<{ popular: RankedTitle[]; peak: RankedTitle[]; season: { label: string; titles: TitleSummary[] } }> {
+      return obj({ popular: arr(rankedTitle), peak: arr(rankedTitle), season: obj({ label: str, titles: arr(titleSummary) }) })(await call(`/api/discover${fresh ? `?fresh=${fresh}` : ''}`));
+    },
+    async sources(): Promise<DataSource[]> {
+      return obj({ sources: arr(dataSource) })(await call('/api/sources')).sources;
+    },
+    /** The text of a MyAnimeList export file (XML). */
+    importMal: (xml: string): Promise<ImportResult> => importInSlices('/api/import/mal', { xml }),
+    /** A public AniList list, by username. */
+    importAniList: (username: string): Promise<ImportResult> => importInSlices('/api/import/anilist', { username }),
+    /** A public Kitsu library, by profile name or profile link. */
+    importKitsu: (username: string): Promise<ImportResult> => importInSlices('/api/import/kitsu', { username }),
+    async signOut(): Promise<void> {
+      await call('/api/oauth/logout', { method: 'POST' });
+    },
+    /** Phone app: swap the one-time code from sign-in for a session token. */
+    async exchange(code: string): Promise<string> {
+      return obj({ token: str })(await call('/api/oauth/exchange', { method: 'POST', body: { code } })).token;
+    },
+  };
+}

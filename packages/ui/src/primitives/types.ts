@@ -63,7 +63,7 @@ export type EndReachedProps = { onReach: () => void; testID?: string };
 /** A region whose content is still loading. */
 export type PulseProps = { style?: StyleProp; children?: ReactNode; /** What a screen reader says. */ label?: string; testID?: string };
 
-export type IconName = 'home' | 'library' | 'discover' | 'search' | 'more' | 'plus' | 'minus' | 'close' | 'check' | 'peak' | 'import';
+export type IconName = 'home' | 'library' | 'discover' | 'search' | 'more' | 'plus' | 'minus' | 'close' | 'check' | 'peak' | 'import' | 'bluesky' | 'x' | 'link' | 'share';
 export type ScrollViewProps = Pick<BoxProps, 'style' | 'dynamic' | 'children' | 'testID'> & { /** Scroll sideways instead of down. For rows that may not fit, such as filter tabs. */ horizontal?: boolean };
 
 export type TextInputProps = {

@@ -29,6 +29,8 @@ export type TitleDetail = TitleSummary & {
   credits: Array<{ role: string; name: string }>;
   externalIds: Array<{ site: string; id: string }>;
   adult: boolean;
+  /** What the title is about, as the catalog source gives it, with the origin it names. Null when the source has none. */
+  description: string | null;
   /** A sharper cover for the title page. May not exist: fall back to `cover`. */
   coverLarge: string | null;
   /** What other sites' users scored it, out of 10. `combined` is the source's own average across sites. */
@@ -93,7 +95,24 @@ export async function externalIdsOf(db: Db, id: number): Promise<Array<{ site: s
   return rows;
 }
 
-/** Everything the title page shows. The synopsis is left out on purpose: its rights are not cleared. */
+/**
+ * A description as plain text: links become their words, markup goes, blank runs collapse.
+ * The "(Source: …)" line many end with is kept, since it says where the words come from.
+ */
+export function cleanDescription(raw: string | null): string | null {
+  if (!raw) return null;
+  const text = raw
+    .replace(/\[([^\]]+)\]\((?:https?:)?[^)]*\)/g, '$1')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]{1,200}>/g, '')
+    .replace(/[*_~]{2,}/g, '')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  return text.length >= 20 ? text.slice(0, 4000) : null;
+}
+
+/** Everything the title page shows. */
 export async function getTitleDetail(db: Db, id: number): Promise<TitleDetail | null> {
   const row = await getTitleRow(db, id);
   if (!row || row.removedAt) return null;
@@ -138,6 +157,7 @@ export async function getTitleDetail(db: Db, id: number): Promise<TitleDetail | 
     credits: credits.slice(0, 12),
     externalIds,
     adult: row.nsfw,
+    description: cleanDescription(row.synopsis),
     coverLarge: coverSrcLarge(row.coverUrl),
     ratings,
     source,

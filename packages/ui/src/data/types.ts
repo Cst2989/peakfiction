@@ -1,0 +1,110 @@
+// The shapes the API returns, and the checks that prove a response has them.
+import { STATUSES } from '../components/Status/status';
+import type { Media, Status } from '../components/Status/status';
+import { arr, bool, nullable, num, obj, oneOf, str } from './check';
+import type { Check } from './check';
+
+export type Viewer = { did: string; handle: string | null; displayName: string | null; avatarUrl: string | null };
+export type NativeTitle = { text: string; lang: string };
+export type TitleSummary = {
+  id: number;
+  key: string;
+  media: Media;
+  format: string;
+  title: string;
+  nativeTitle: NativeTitle | null;
+  year: number | null;
+  /** Episodes for anime, chapters for manga. Null when unknown. */
+  total: number | null;
+  /** False while the title is still coming out: `total` is then a count so far and may be behind. */
+  totalFinal: boolean;
+  /** A link to the cover, or null. */
+  cover: string | null;
+  volumes: number | null;
+};
+export type TitleDetail = TitleSummary & {
+  status: string;
+  otherTitles: string[];
+  genres: string[];
+  credits: Array<{ role: string; name: string }>;
+  externalIds: Array<{ site: string; id: string }>;
+  adult: boolean;
+  description: string | null;
+  coverLarge: string | null;
+  ratings: Array<{ site: string; score: number; votes: number | null }>;
+  source: { name: string; url: string; licence: string; attribution: string };
+};
+export type Entry = {
+  status: Status;
+  progress: number;
+  score: number | null;
+  review: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+export type EntryInput = Pick<Entry, 'status' | 'progress' | 'score' | 'review'>;
+export type LibraryItem = { title: TitleSummary; entry: Entry };
+export type Activity = LibraryItem & { actor: Viewer };
+export type RankedTitle = { title: TitleSummary; readers: number; average: number | null };
+export type DataSource = { name: string; url: string; licence: string; licenceUrl: string; attribution: string };
+export type ImportResult = { found: number; matched: number; saved: number; failed: number; unmatched: string[] };
+
+const media = oneOf<Media>(['anime', 'manga']);
+const nativeTitle = obj<NativeTitle>({ text: str, lang: str });
+const summaryShape = {
+  id: num, key: str, media, format: str, title: str, nativeTitle: nullable(nativeTitle), year: nullable(num), total: nullable(num), totalFinal: bool, cover: nullable(str), volumes: nullable(num),
+};
+export const titleSummary: Check<TitleSummary> = obj<TitleSummary>(summaryShape);
+export const titleDetail: Check<TitleDetail> = obj<TitleDetail>({
+  ...summaryShape,
+  status: str,
+  otherTitles: arr(str),
+  genres: arr(str),
+  credits: arr(obj({ role: str, name: str })),
+  externalIds: arr(obj({ site: str, id: str })),
+  adult: bool,
+  description: nullable(str),
+  coverLarge: nullable(str),
+  ratings: arr(obj({ site: str, score: num, votes: nullable(num) })),
+  source: obj({ name: str, url: str, licence: str, attribution: str }),
+});
+export const entry: Check<Entry> = obj<Entry>({
+  status: oneOf<Status>(STATUSES), progress: num, score: nullable(num), review: nullable(str),
+  startedAt: nullable(str), finishedAt: nullable(str), createdAt: str, updatedAt: str,
+});
+export const viewer: Check<Viewer> = obj<Viewer>({ did: str, handle: nullable(str), displayName: nullable(str), avatarUrl: nullable(str) });
+export const libraryItem: Check<LibraryItem> = obj<LibraryItem>({ title: titleSummary, entry });
+export const activity: Check<Activity> = obj<Activity>({ title: titleSummary, entry, actor: viewer });
+export const rankedTitle: Check<RankedTitle> = obj<RankedTitle>({ title: titleSummary, readers: num, average: nullable(num) });
+export const dataSource: Check<DataSource> = obj<DataSource>({ name: str, url: str, licence: str, licenceUrl: str, attribution: str });
+export const importResult: Check<ImportResult> = obj<ImportResult>({ found: num, matched: num, saved: num, failed: num, unmatched: arr(str) });
+
+export type ListSummary = { rkey: string; name: string; description: string | null; count: number; covers: Array<string | null>; updatedAt: string };
+export type ListDetail = { rkey: string; name: string; description: string | null; createdAt: string; updatedAt: string; owner: Viewer; items: TitleSummary[] };
+export type ListPatch = { name?: string; description?: string | null; titleIds?: number[] };
+export type Review = { actor: Viewer; score: number | null; review: string; status: Status; updatedAt: string; titles: number; reviews: number };
+export type Community = {
+  people: number; inProgress: number; ratings: number; average: number | null;
+  /** Index 0 is a score of 1, index 9 a score of 10. */
+  distribution: number[];
+  reviewCount: number; reviews: Review[]; faces: Viewer[]; similar: TitleSummary[];
+};
+export type SharedEntry = { person: Viewer; title: TitleSummary; entry: Entry };
+
+export const listSummary: Check<ListSummary> = obj<ListSummary>({ rkey: str, name: str, description: nullable(str), count: num, covers: arr(nullable(str)), updatedAt: str });
+export const listDetail: Check<ListDetail> = obj<ListDetail>({ rkey: str, name: str, description: nullable(str), createdAt: str, updatedAt: str, owner: viewer, items: arr(titleSummary) });
+export const review: Check<Review> = obj<Review>({ actor: viewer, score: nullable(num), review: str, status: oneOf<Status>(STATUSES), updatedAt: str, titles: num, reviews: num });
+export const community: Check<Community> = obj<Community>({
+  people: num, inProgress: num, ratings: num, average: nullable(num), distribution: arr(num), reviewCount: num, reviews: arr(review), faces: arr(viewer), similar: arr(titleSummary),
+});
+export const sharedEntry: Check<SharedEntry> = obj<SharedEntry>({ person: viewer, title: titleSummary, entry });
+
+export type Tally = { goal: number | null; done: number };
+export type Challenge = { year: number; mine: { anime: Tally; manga: Tally } | null; people: Array<{ person: Viewer; anime: Tally; manga: Tally }>; joined: number };
+const tally: Check<Tally> = obj<Tally>({ goal: nullable(num), done: num });
+const tallies = obj<{ anime: Tally; manga: Tally }>({ anime: tally, manga: tally });
+export const challenge: Check<Challenge> = obj<Challenge>({ year: num, mine: nullable(tallies), people: arr(obj({ person: viewer, anime: tally, manga: tally })), joined: num });
+export type PastChallenge = { year: number; anime: Tally; manga: Tally };
+export const pastChallenge: Check<PastChallenge> = obj<PastChallenge>({ year: num, anime: tally, manga: tally });

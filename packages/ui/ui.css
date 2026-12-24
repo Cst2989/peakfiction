@@ -135,6 +135,7 @@ body { display: flex; flex-direction: column; }
 .Challenge_fieldLabel { font-family: var(--font-sans); font-size: 0.6875rem; line-height: 1.2727272727272727; font-weight: 800; letter-spacing: 0.08em; color: var(--ink-muted); }
 .Challenge_actions { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .Challenge_hint { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink-muted); }
+.Challenge_summary { gap: var(--space-3); }
 .Challenge_error { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--danger); }
 .Challenge_peopleHead { font-family: var(--font-sans); font-size: 0.6875rem; line-height: 1.2727272727272727; font-weight: 800; letter-spacing: 0.08em; color: var(--ink-muted); margin-bottom: var(--space-2); }
 .Challenge_person { gap: var(--space-2); padding-block: var(--space-3); border-top-width: 1px; border-color: var(--line); }
@@ -295,7 +296,7 @@ body { display: flex; flex-direction: column; }
 .RatingBars_row { flex-direction: row; align-items: center; gap: var(--space-3); }
 .RatingBars_score { font-family: var(--font-mono); font-size: 0.8125rem; line-height: 1.2307692307692308; font-weight: 700; letter-spacing: normal; color: var(--ink-muted); width: var(--space-5); text-align: end; }
 .RatingBars_bar { flex: 1 1 0%; }
-.RatingBars_count { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink-muted); width: var(--space-7); text-align: end; }
+.RatingBars_count { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink-muted); width: var(--space-6); text-align: end; }
 
 /* ResultEntry */
 .ResultEntry_root { flex-direction: row; align-items: center; gap: var(--space-3); }
@@ -347,8 +348,16 @@ body { display: flex; flex-direction: column; }
 .Section_mark { width: var(--space-3); height: var(--bar-height); border-radius: var(--radius-pill); background-color: var(--screentone); }
 .Section_title { font-family: var(--font-sans); font-size: 0.6875rem; line-height: 1.2727272727272727; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-muted); flex-shrink: 1; }
 
+/* SharePanel */
+.SharePanel_root { gap: var(--space-4); padding-block: var(--space-5); border-top-width: 1px; border-bottom-width: 1px; border-color: var(--line); }
+.SharePanel_text { gap: var(--space-1); }
+.SharePanel_title { font-family: var(--font-sans); font-size: 1rem; line-height: 1.375; font-weight: 800; letter-spacing: normal; color: var(--ink); }
+.SharePanel_body { font-family: var(--font-sans); font-size: 0.9375rem; line-height: 1.4666666666666666; font-weight: 500; letter-spacing: normal; color: var(--ink-muted); }
+@media (min-width: 1024px) { .SharePanel_root { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--space-6); } }
+@media (min-width: 1024px) { .SharePanel_text { flex: 1 1 0%; } }
+
 /* ShareBar */
-.ShareBar_root { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.ShareBar_root { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .ShareBar_note { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink-muted); }
 
 /* SkeletonLine */
@@ -475,9 +484,9 @@ body { display: flex; flex-direction: column; }
 .TagGroup_root { flex-direction: row; flex-wrap: wrap; gap: var(--space-2); }
 
 /* Tag */
-.Tag_root { padding-inline: var(--space-3); padding-block: var(--space-1); border-radius: var(--radius-pill); background-color: var(--surface-raised); }
+.Tag_root { padding-inline: var(--space-3); padding-block: var(--space-1); border-radius: var(--radius-pill); background-color: var(--surface-raised); border-width: 1px; border-color: var(--surface-raised); }
 .Tag_label { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink); }
-.Tag_root--tone-accent { background-color: var(--surface); border-width: 1px; border-color: var(--summit); }
+.Tag_root--tone-accent { background-color: var(--surface); border-color: var(--summit); }
 .Tag_label--tone-accent { color: var(--summit); }
 
 /* TitleRow */
@@ -606,7 +615,9 @@ body { display: flex; flex-direction: column; }
 /* TitleScreen */
 .TitleScreen_back { flex-direction: row; }
 .TitleScreen_head { flex-direction: row; gap: var(--space-4); align-items: flex-start; }
-.TitleScreen_names { flex: 1 1 0%; gap: var(--space-1); }
+.TitleScreen_names { flex: 1 1 0%; gap: var(--space-3); }
+.TitleScreen_titleBlock { gap: var(--space-1); }
+.TitleScreen_stack { gap: var(--space-3); }
 .TitleScreen_title { font-family: var(--font-display); font-size: 1.25rem; line-height: 1.3; font-weight: 700; letter-spacing: normal; color: var(--ink); }
 .TitleScreen_native { font-family: var(--font-sans); font-size: 0.9375rem; line-height: 1.4666666666666666; font-weight: 500; letter-spacing: normal; color: var(--ink-muted); }
 .TitleScreen_meta { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink-muted); }
@@ -620,12 +631,13 @@ body { display: flex; flex-direction: column; }
 .TitleScreen_actions { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .TitleScreen_saved { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink-muted); }
 .TitleScreen_error { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--danger); }
-.TitleScreen_facts { gap: var(--space-3); }
-.TitleScreen_fact { gap: var(--space-1); max-width: 100%; }
+.TitleScreen_facts { flex-direction: row; flex-wrap: wrap; gap: var(--space-5); }
+.TitleScreen_fact { gap: var(--space-2); max-width: 100%; }
 .TitleScreen_factLabel { font-family: var(--font-sans); font-size: 0.6875rem; line-height: 1.2727272727272727; font-weight: 800; letter-spacing: 0.08em; color: var(--ink-muted); }
 .TitleScreen_factValue { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink); }
 .TitleScreen_credit { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink-muted); }
 .TitleScreen_note { font-family: var(--font-sans); font-size: 0.9375rem; line-height: 1.4666666666666666; font-weight: 500; letter-spacing: normal; color: var(--ink-muted); }
+.TitleScreen_about { font-family: var(--font-sans); font-size: 0.9375rem; line-height: 1.4666666666666666; font-weight: 500; letter-spacing: normal; color: var(--ink); max-width: var(--measure); }
 .TitleScreen_newList { flex-direction: row; align-items: center; gap: var(--space-2); }
 .TitleScreen_newListField { flex: 1 1 0%; }
 .TitleScreen_rating { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
@@ -633,9 +645,9 @@ body { display: flex; flex-direction: column; }
 .TitleScreen_averageBig { font-family: var(--font-display); font-size: 1.75rem; line-height: 1.1428571428571428; font-weight: 700; letter-spacing: -0.01em; color: var(--ink); }
 .TitleScreen_ratingMeta { flex: 1 1 0%; font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink-muted); }
 .TitleScreen_community { gap: var(--space-6); }
-.TitleScreen_ratings { gap: var(--space-4); }
+.TitleScreen_ratings { gap: var(--space-3); }
 .TitleScreen_ratingHead { flex-direction: row; align-items: center; gap: var(--space-3); }
-.TitleScreen_faces { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-4); }
+.TitleScreen_faces { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .TitleScreen_elsewhere { border-top-width: 1px; border-color: var(--line); }
 .TitleScreen_elsewhereRow { flex-direction: row; align-items: center; gap: var(--space-3); padding-block: var(--space-2); border-bottom-width: 1px; border-color: var(--line); }
 .TitleScreen_elsewhereSite { flex: 1 1 0%; font-family: var(--font-sans); font-size: 0.9375rem; line-height: 1.4666666666666666; font-weight: 500; letter-spacing: normal; color: var(--ink); }

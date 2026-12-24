@@ -18,3 +18,8 @@ export async function shareLink({ text, url }: { text: string; url: string }): P
     return 'failed';
   }
 }
+
+/** The phone app has no clipboard of its own without an extra package, so this opens the share sheet, which offers Copy. */
+export async function copyLink(url: string): Promise<ShareOutcome> {
+  return shareLink({ text: '', url });
+}

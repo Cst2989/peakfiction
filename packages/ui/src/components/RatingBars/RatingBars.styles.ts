@@ -8,6 +8,6 @@ export const styles = defineStyles('RatingBars', {
     row: { flexDirection: 'row', alignItems: 'center', gap: t.space[3] },
     score: { textStyle: 'count', color: t.color.inkMuted, width: t.space[5], textAlign: 'end' },
     bar: { flex: 1 },
-    count: { textStyle: 'body-sm', color: t.color.inkMuted, width: t.space[7], textAlign: 'end' },
+    count: { textStyle: 'body-sm', color: t.color.inkMuted, width: t.space[6], textAlign: 'end' },
   },
 });

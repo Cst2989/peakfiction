@@ -113,3 +113,14 @@ export async function listChallengers(db: Db, year: number, limit = 50): Promise
     })),
   };
 }
+
+/** The years before `before` in which a person set a goal, newest first, with how each ended. */
+export async function listPastGoals(db: Db, did: string, before: number): Promise<Array<{ year: number; anime: Tally; manga: Tally }>> {
+  // Written out by hand: inside these inner queries a bare "did" or "year" would mean the entry's or the title's, not the goal's.
+  const done = (media: 'anime' | 'manga') => sql`(select count(*)::int from entry e join title t on t.id = e.title_id
+    where e.did = g.did and t.media = ${media} and e.status = 'completed' and e.finished_at >= make_date(g.year, 1, 1) and e.finished_at < make_date(g.year + 1, 1, 1))`;
+  const rows = (await db.execute(sql`
+    select g.year, g.anime, g.manga, ${done('anime')} as done_anime, ${done('manga')} as done_manga
+    from goal g where g.did = ${did} and g.year < ${before} order by g.year desc`)) as unknown as Array<{ year: number; anime: number | null; manga: number | null; done_anime: number; done_manga: number }>;
+  return rows.map((r) => ({ year: r.year, anime: { goal: r.anime, done: r.done_anime }, manga: { goal: r.manga, done: r.done_manga } }));
+}

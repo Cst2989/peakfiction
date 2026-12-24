@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Avatar } from '../Avatar/Avatar';
 import { Button } from '../Button/Button';
 import { Field } from '../Field/Field';
+import { Section } from '../Section/Section';
 import { ProgressBar } from '../ProgressBar/ProgressBar';
 import { ShareBar } from '../ShareBar/ShareBar';
 import { Skeleton } from '../Skeleton/Skeleton';
@@ -141,5 +142,54 @@ export function Challenge() {
         </Box>
       ) : null}
     </Box>
+  );
+}
+
+/**
+ * This year's challenge, small, for Home. Shows your progress, or a nudge to set a goal.
+ * Draws nothing signed out, and nothing while loading: Home has enough placeholders already.
+ */
+export function ChallengeSummary() {
+  const s = useStyles(styles);
+  const { client, viewer, libraryVersion } = useAppData();
+  const loaded = useLoad(() => client.challenge(libraryVersion || undefined), [viewer?.did ?? null, libraryVersion], `challenge:${viewer?.did ?? ''}`);
+  if (!viewer || loaded.state !== 'done') return null;
+  const { year, mine } = loaded.data;
+  return (
+    <Section title={`${year} challenge`} action={{ label: mine ? 'Everyone' : 'Set a goal', href: '/discover' }}>
+      {mine ? (
+        <Box style={s.summary} testID="home-challenge">
+          <ChallengeMeter small what="anime" tally={mine.anime} year={year} />
+          <ChallengeMeter small what="manga" tally={mine.manga} year={year} />
+          <Text style={s.hint}>{[mine.anime.goal ? `Anime: ${paceNote(mine.anime, year, new Date()).toLowerCase()}` : null, mine.manga.goal ? `Manga: ${paceNote(mine.manga, year, new Date()).toLowerCase()}` : null].filter(Boolean).join(' · ')}</Text>
+        </Box>
+      ) : (
+        <Text style={s.hint} testID="home-challenge-empty">{`Pick how many anime and manga you want to finish in ${year}, and see how you keep up.`}</Text>
+      )}
+    </Section>
+  );
+}
+
+/** Your challenges from earlier years and how each ended, for the More screen. Draws nothing when there are none. */
+export function PastChallenges() {
+  const s = useStyles(styles);
+  const { client, viewer } = useAppData();
+  const loaded = useLoad(() => client.pastChallenges(), [viewer?.did ?? null], `challenge-past:${viewer?.did ?? ''}`);
+  if (!viewer || loaded.state !== 'done' || loaded.data.length === 0) return null;
+  return (
+    <Section title="Past challenges">
+      <Box as="ul" style={s.people} testID="past-challenges">
+        {loaded.data.map((c) => (
+          <Box as="li" key={c.year} style={s.person}>
+            <Text style={s.name}>{String(c.year)}</Text>
+            <Box style={s.meters}>
+              <ChallengeMeter small what="anime" tally={c.anime} year={c.year} />
+              <ChallengeMeter small what="manga" tally={c.manga} year={c.year} />
+            </Box>
+            <Text style={s.hint}>{[c.anime.goal ? `Anime: ${paceNote(c.anime, c.year, new Date()).toLowerCase()}` : null, c.manga.goal ? `Manga: ${paceNote(c.manga, c.year, new Date()).toLowerCase()}` : null].filter(Boolean).join(' · ')}</Text>
+          </Box>
+        ))}
+      </Box>
+    </Section>
   );
 }
