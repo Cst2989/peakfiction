@@ -271,6 +271,7 @@ function About({ title }: { title: TitleDetail }) {
     <Box style={s.stack} testID="title-about">
       <Text as="p" style={s.about} numberOfLines={long && !open ? 6 : undefined}>{title.description}</Text>
       {long ? <Box style={s.back}><Button size="sm" variant="ghost" onPress={() => setOpen((v) => !v)} testID="about-more">{open ? 'Show less' : 'Show more'}</Button></Box> : null}
+      {title.descriptionFrom ? <Text style={s.aboutFrom} testID="about-from">{`Description from ${title.descriptionFrom}`}</Text> : null}
     </Box>
   );
 }

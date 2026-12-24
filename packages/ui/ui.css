@@ -297,6 +297,7 @@ body { display: flex; flex-direction: column; }
 .PickRow_title { font-family: var(--font-sans); font-size: 1rem; line-height: 1.375; font-weight: 800; letter-spacing: normal; color: var(--ink); }
 .PickRow_meta { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink-muted); }
 .PickRow_reason { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink); }
+.PickRow_about { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink); max-width: var(--measure); }
 .PickRow_root--last-true { border-bottom-width: 0px; }
 @media (hover: hover) { .PickRow_root:hover .PickRow_title { color: var(--summit); } }
 
@@ -717,6 +718,7 @@ body { display: flex; flex-direction: column; }
 .TitleScreen_credit { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink-muted); }
 .TitleScreen_note { font-family: var(--font-sans); font-size: 0.9375rem; line-height: 1.4666666666666666; font-weight: 500; letter-spacing: normal; color: var(--ink-muted); }
 .TitleScreen_about { font-family: var(--font-sans); font-size: 0.9375rem; line-height: 1.4666666666666666; font-weight: 500; letter-spacing: normal; color: var(--ink); max-width: var(--measure); }
+.TitleScreen_aboutFrom { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink-muted); }
 .TitleScreen_newList { flex-direction: row; align-items: center; gap: var(--space-2); }
 .TitleScreen_newListField { flex: 1 1 0%; }
 .TitleScreen_rating { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--space-2); }

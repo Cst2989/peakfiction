@@ -88,7 +88,7 @@ function ForYou() {
       {data && data.picks.length === 0 ? <Text as="p" style={s.note} testID="discover-picks-empty">Nothing fits these filters. Try another genre.</Text> : null}
       {shown.length > 0 ? (
         <Box as="ul" style={s.list} testID="discover-picks">
-          {shown.map((p, i) => <PickRow key={p.title.id} pick={p} cover={wide ? 'md' : 'feed'} last={i === shown.length - 1} />)}
+          {shown.map((p, i) => <PickRow key={p.title.id} pick={p} show="about" cover={wide ? 'md' : 'feed'} last={i === shown.length - 1} />)}
         </Box>
       ) : null}
       {data && !all && data.picks.length > FIRST ? (

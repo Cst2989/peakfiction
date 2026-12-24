@@ -11,6 +11,7 @@ export const styles = defineStyles('PickRow', {
     title: { textStyle: 'heading', color: t.color.ink },
     meta: { textStyle: 'body-sm', color: t.color.inkMuted },
     reason: { textStyle: 'body-sm', color: t.color.ink },
+    about: { textStyle: 'body-sm', color: t.color.ink, maxWidth: t.layout.measure },
   },
   variants: { last: { true: { root: { borderBottomWidth: 0 } }, false: {} } },
   states: { hovered: { title: { color: t.color.summit } } },

@@ -1,4 +1,5 @@
 import { and, asc, eq, schema, sql, coverSrc, coverSrcLarge } from '@peakfiction/catalog';
+import { KITSU_RIGHTS, fillSynopses } from './synopsis';
 import type { Db } from '@peakfiction/catalog';
 import type { Media } from './lexicon';
 
@@ -31,6 +32,8 @@ export type TitleDetail = TitleSummary & {
   adult: boolean;
   /** What the title is about, as the catalog source gives it, with the origin it names. Null when the source has none. */
   description: string | null;
+  /** Where the description comes from when it is not the catalog source: "Kitsu", or "the manga" for an anime that borrows it. */
+  descriptionFrom: string | null;
   /** A sharper cover for the title page. May not exist: fall back to `cover`. */
   coverLarge: string | null;
   /** What other sites' users scored it, out of 10. `combined` is the source's own average across sites. */
@@ -163,9 +166,31 @@ export function cleanDescription(raw: string | null): string | null {
 }
 
 /** Everything the title page shows. */
+/**
+ * What a title is about, and where the words come from when that is not the catalog source.
+ * An anime with no text of its own borrows the description of the manga it was made from.
+ */
+async function descriptionFor(db: Db, row: TitleRow): Promise<{ text: string | null; from: string | null }> {
+  const own = cleanDescription(row.synopsis);
+  if (own) return { text: own, from: row.synopsisRights === KITSU_RIGHTS ? 'Kitsu' : null };
+  if (row.media !== 'anime') return { text: null, from: null };
+  const [other] = (await db.execute(sql`
+    select m.synopsis from title_relation r join title m on m.id = r.related_id
+    where r.title_id = ${row.id} and m.media = 'manga' and m.synopsis is not null and m.synopsis <> '' and not m.nsfw
+    order by (r.kind in ('source', 'adaptation')) desc, m.popularity desc limit 1`)) as unknown as Array<{ synopsis: string }>;
+  const borrowed = other ? cleanDescription(other.synopsis) : null;
+  return borrowed ? { text: borrowed, from: 'the manga' } : { text: null, from: null };
+}
+
 export async function getTitleDetail(db: Db, id: number): Promise<TitleDetail | null> {
-  const row = await getTitleRow(db, id);
+  let row = await getTitleRow(db, id);
   if (!row || row.removedAt) return null;
+  // The anime catalog has no descriptions: the first visit fetches one and keeps it.
+  if (row.media === 'anime' && row.synopsis === null) {
+    await fillSynopses(db, [id]);
+    row = (await getTitleRow(db, id)) ?? row;
+  }
+  const told = await descriptionFor(db, row);
   // One query for everything around the title row. The database is an ocean away from the
   // server, so each extra question costs a round trip the reader waits for.
   const [parts] = (await db.execute(sql`
@@ -210,7 +235,8 @@ export async function getTitleDetail(db: Db, id: number): Promise<TitleDetail | 
     credits: credits.slice(0, 12),
     externalIds,
     adult: row.nsfw,
-    description: cleanDescription(row.synopsis),
+    description: told.text,
+    descriptionFrom: told.from,
     coverLarge: coverSrcLarge(row.coverUrl),
     ratings,
     related: await listRelated(db, row),

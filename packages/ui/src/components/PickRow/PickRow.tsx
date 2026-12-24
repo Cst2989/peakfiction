@@ -11,10 +11,10 @@ import { styles } from './PickRow.styles';
 
 const proper = (text: string): string => text.replace(/(^|[\s-])\p{L}/gu, (m) => m.toUpperCase());
 
-export type PickRowProps = { pick: PickedTitle; cover?: 'feed' | 'md'; last?: boolean; as?: 'li' | 'div' };
+export type PickRowProps = { pick: PickedTitle; cover?: 'feed' | 'md'; last?: boolean; as?: 'li' | 'div'; /** 'about' shows what the title is about, 'why' the reason it was picked. A title with no description shows the reason. */ show?: 'about' | 'why' };
 
 /** A recommended title with the reason it was picked and the tags it shares with the reader's taste. */
-export function PickRow({ pick, cover = 'feed', last = false, as = 'li' }: PickRowProps) {
+export function PickRow({ pick, cover = 'feed', last = false, as = 'li', show = 'why' }: PickRowProps) {
   const s = useStyles(styles, { last });
   const t = pick.title;
   // A well-loved pick already states its rating in the reason.
@@ -27,7 +27,9 @@ export function PickRow({ pick, cover = 'feed', last = false, as = 'li' }: PickR
           <Text style={s.title} numberOfLines={2}>{t.title}</Text>
           <Text style={s.meta} numberOfLines={1}>{[titleMeta(t), rated].filter(Boolean).join(' · ')}</Text>
         </Pressable>
-        <Text style={s.reason}>{pick.reason}</Text>
+        {show === 'about' && pick.description
+          ? <Text style={s.about} numberOfLines={3}>{pick.description}</Text>
+          : <Text style={s.reason}>{pick.reason}</Text>}
         {pick.shared.length > 0 ? (
           <TagGroup label="What it has in common with your taste">
             {pick.shared.map((tag) => <Tag key={tag} href={tagHref(tag)} label={`More with the tag ${tag}`}>{proper(tag)}</Tag>)}

@@ -8,7 +8,8 @@
 import { sql, schema } from '@peakfiction/catalog';
 import type { Db } from '@peakfiction/catalog';
 import type { Media, Status } from './lexicon';
-import { summarize } from './titles';
+import { fillSynopses } from './synopsis';
+import { cleanDescription, summarize } from './titles';
 import type { TitleSummary } from './titles';
 
 const { title } = schema;
@@ -24,6 +25,8 @@ export type Pick = {
   outside: number | null;
   /** Why it is here, in words. */
   reason: string;
+  /** What it is about, cut to a few sentences. Null when the catalog has none. */
+  description: string | null;
   /** The tags it shares with the reader's taste, most telling first. */
   shared: string[];
   kind: 'taste' | 'series' | 'must';
@@ -107,8 +110,8 @@ export function qualityOf(c: { outside: number | null; popularity: number }, med
   return 0.6 * score + 0.4 * known;
 }
 
-/** The liked title a candidate has most in common with, and the tags they share. */
-export function reasonFor(taste: Taste, c: Candidate, counts: TagCounts): { reason: string; shared: string[] } {
+/** The liked title a candidate has most in common with, and the tags they share, most telling first. */
+export function closestTo(taste: Taste, c: Candidate, counts: TagCounts): { liked: Liked; shared: string[] } | null {
   const own = new Set(c.tags);
   let best: { liked: Liked; value: number; shared: string[] } | null = null;
   for (const liked of taste.liked) {
@@ -116,11 +119,17 @@ export function reasonFor(taste: Taste, c: Candidate, counts: TagCounts): { reas
     const value = shared.reduce((sum, t) => sum + tellingOf(counts, t), 0) * liked.weight;
     if (shared.length > 0 && (!best || value > best.value)) best = { liked, value, shared };
   }
+  if (!best) return null;
+  return { liked: best.liked, shared: best.shared.sort((a, b) => tellingOf(counts, b) - tellingOf(counts, a)).slice(0, 3) };
+}
+
+/** Why a candidate is recommended, in words. */
+export function reasonFor(taste: Taste, c: Candidate, counts: TagCounts): { reason: string; shared: string[] } {
+  const best = closestTo(taste, c, counts);
   if (!best) return { reason: 'Close to what you rate highly', shared: [] };
-  const shared = best.shared.sort((a, b) => tellingOf(counts, b) - tellingOf(counts, a)).slice(0, 3);
   const l = best.liked;
   const how = l.score !== null ? `you gave ${l.name} ${l.score === 8 ? 'an' : 'a'} ${l.score}` : l.status === 'completed' ? `you finished ${l.name}` : `you are on ${l.name}`;
-  return { reason: `Because ${how}`, shared };
+  return { reason: `Because ${how}`, shared: best.shared };
 }
 
 /** A rough "same series" key: the first two words of the name. Keeps one series from filling the list. */
@@ -238,11 +247,31 @@ export async function candidatesFor(db: Db, taste: Taste, counts: TagCounts, fil
   return rows.map((r) => ({ id: Number(r.id), name: r.name, popularity: r.popularity, related: r.related, outside: r.outside, tags: r.tags }));
 }
 
-async function summaries(db: Db, ids: number[]): Promise<Map<number, TitleSummary>> {
-  if (ids.length === 0) return new Map();
-  const rows = await db.select().from(title).where(sql`${title.id} in (${listOf(ids)})`);
-  return new Map(rows.map((r) => [r.id, summarize(r, [])]));
+type Described = TitleSummary & { blurb: string | null };
+
+/** A description short enough for a list row: whole sentences up to about 320 characters. */
+export function blurbOf(raw: string | null): string | null {
+  const text = cleanDescription(raw)?.replace(/\s+/g, ' ').trim();
+  if (!text) return null;
+  if (text.length <= 320) return text;
+  const cut = text.slice(0, 320);
+  const stop = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
+  return stop > 120 ? cut.slice(0, stop + 1) : `${cut.slice(0, cut.lastIndexOf(' '))}…`;
 }
+
+async function summaries(db: Db, ids: number[]): Promise<Map<number, Described>> {
+  if (ids.length === 0) return new Map();
+  // Anime get their description the first time they are shown.
+  await fillSynopses(db, ids);
+  const rows = await db.select().from(title).where(sql`${title.id} in (${listOf(ids)})`);
+  return new Map(rows.map((r) => [r.id, { ...summarize(r, []), blurb: blurbOf(r.synopsis) }]));
+}
+
+/** Splits what `summaries` found into the title and its description. */
+const told = (t: Described): { title: TitleSummary; description: string | null } => {
+  const { blurb, ...rest } = t;
+  return { title: rest, description: blurb };
+};
 
 /**
  * Well-loved titles for someone we know nothing about: among the best known, the highest
@@ -279,7 +308,7 @@ export async function mustSee(db: Db, filter: PickFilter, did: string | null, li
   const word = filter.media === 'anime' ? 'Must watch' : 'Must read';
   return kept.flatMap((k) => {
     const t = found.get(k.id);
-    return t ? [{ title: t, outside: k.outside, reason: `${word}: rated ${k.outside.toFixed(1)} across other sites`, shared: [], kind: 'must' as const }] : [];
+    return t ? [{ ...told(t), outside: k.outside, reason: `${word}: rated ${k.outside.toFixed(1)} across other sites`, shared: [], kind: 'must' as const }] : [];
   });
 }
 
@@ -290,7 +319,7 @@ async function picksFrom(db: Db, taste: Taste, ranked: Ranked[], counts: TagCoun
     const t = found.get(r.candidate.id);
     if (!t) return [];
     const why = reasonFor(taste, r.candidate, counts);
-    return [{ title: t, outside: r.candidate.outside, reason: why.reason, shared: why.shared, kind: r.candidate.related ? 'series' as const : 'taste' as const }];
+    return [{ ...told(t), outside: r.candidate.outside, reason: why.reason, shared: why.shared, kind: r.candidate.related ? 'series' as const : 'taste' as const }];
   });
 }
 
@@ -373,4 +402,49 @@ export async function recommendFromGrid(db: Db, did: string, media: Media, title
   if (!pick) return { pick: null, model };
   const closest = reasonFor(taste, chosen.candidate, counts);
   return { pick: { ...pick, reason: reason ?? (closest.reason.startsWith('Because') ? `Closest to your nine, most like ${closest.reason.replace(/^Because you (gave|finished|are on) /, '').replace(/ an? \d+$/, '')}` : closest.reason) }, model };
+}
+
+// ---------- suggestions for a list ----------
+
+/**
+ * Titles that would sit well on a list, given what is on it. Unlike the Discover picks these
+ * may be titles the person already has: a list is often made of things you know.
+ * An empty list is offered the person's own highest scored titles to start from.
+ */
+export async function suggestForList(db: Db, did: string, titleIds: number[], counts: TagCounts, limit = 12): Promise<Pick[]> {
+  if (titleIds.length === 0) {
+    const rows = (await db.execute(sql`
+      select e.title_id as id, e.score from entry e join title t on t.id = e.title_id
+      where e.did = ${did} and e.score >= 8 and not t.nsfw and t.removed_at is null
+      order by e.score desc, e.updated_at desc limit ${limit}`)) as unknown as Array<{ id: number | string; score: number }>;
+    const found = await summaries(db, rows.map((r) => Number(r.id)));
+    return rows.flatMap((r) => {
+      const t = found.get(Number(r.id));
+      return t ? [{ ...told(t), outside: null, reason: `You gave it ${r.score === 8 ? 'an' : 'a'} ${r.score}`, shared: [], kind: 'taste' as const }] : [];
+    });
+  }
+  const on = (await db.execute(sql`
+    select t.id, t.title_main as name, t.media,
+      (select coalesce(json_agg(distinct lower(g.tag)), '[]'::json) from title_tag g where g.title_id = t.id) as tags
+    from title t where t.id in (${listOf(titleIds.slice(0, 60))})`)) as unknown as Array<{ id: number | string; name: string; media: Media; tags: string[] }>;
+  const taste = tasteOf(on.map((r) => ({ id: Number(r.id), name: r.name, score: null, status: 'completed' as const, tags: r.tags, weight: 1 })), counts);
+  const has = new Set(titleIds);
+  // A list of anime is offered anime; a mixed one, both.
+  const kinds = [...new Set(on.map((r) => r.media))];
+  const perKind = await Promise.all(kinds.map(async (media) =>
+    rank(taste, await candidatesFor(db, taste, counts, { media }, null), counts, media).filter((r) => !has.has(r.candidate.id)).slice(0, limit)));
+  const merged: Ranked[] = [];
+  for (let i = 0; merged.length < limit && perKind.some((list) => i < list.length); i++) {
+    for (const list of perKind) {
+      const r = list[i];
+      if (r && merged.length < limit) merged.push(r);
+    }
+  }
+  const found = await summaries(db, merged.map((r) => r.candidate.id));
+  return merged.flatMap((r) => {
+    const t = found.get(r.candidate.id);
+    if (!t) return [];
+    const near = closestTo(taste, r.candidate, counts);
+    return [{ ...told(t), outside: r.candidate.outside, reason: near ? `Goes with ${near.liked.name}` : 'Close to what is on this list', shared: near?.shared ?? [], kind: r.candidate.related ? 'series' as const : 'taste' as const }];
+  });
 }

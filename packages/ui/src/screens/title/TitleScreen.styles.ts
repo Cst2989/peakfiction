@@ -38,6 +38,7 @@ export const styles = defineStyles('TitleScreen', {
     credit: { textStyle: 'body-sm', color: t.color.inkMuted },
     note: { textStyle: 'body', color: t.color.inkMuted },
     about: { textStyle: 'body', color: t.color.ink, maxWidth: t.layout.measure },
+    aboutFrom: { textStyle: 'body-sm', color: t.color.inkMuted },
     newList: { flexDirection: 'row', alignItems: 'center', gap: t.space[2] },
     newListField: { flex: 1 },
     rating: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: t.space[2] },
