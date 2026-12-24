@@ -9,3 +9,7 @@
 
 [functions]
   directory = "apps/web/netlify/functions"
+
+# Named outright: from the repo root Netlify does not notice that apps/web is a Next.js app.
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
