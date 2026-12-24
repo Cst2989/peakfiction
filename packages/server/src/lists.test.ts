@@ -53,3 +53,17 @@ test('the event stream: list changes are read, bad ones dropped', () => {
   assert.equal(parseJetstreamEvent(event({ operation: 'create', record: { ...record, name: '' } })), null);
   assert.equal(parseJetstreamEvent(event({ operation: 'create', record, rkey: 'not-a-tid' })), null);
 });
+
+test('title links: the name in the address is plain, short and prefers English', async () => {
+  const { englishNameOf, slugOf, titlePath } = await import('./titles');
+  assert.equal(slugOf('Sousou no Frieren'), 'sousou-no-frieren');
+  assert.equal(slugOf("Frieren: Beyond Journey's End"), 'frieren-beyond-journeys-end');
+  assert.equal(slugOf('Pokémon — The Movie!!'), 'pokemon-the-movie');
+  assert.equal(slugOf('進撃の巨人'), '');
+  assert.ok(slugOf('a'.repeat(200)).length <= 60);
+  assert.equal(englishNameOf('Koe no Katachi', [{ text: 'A Silent Voice', lang: 'en', kind: 'official' }, { text: 'KnK', lang: null, kind: 'synonym' }]), 'A Silent Voice');
+  assert.equal(englishNameOf('Koe no Katachi', [{ text: 'Silent Voice', lang: 'en', kind: 'synonym' }]), 'Koe no Katachi');
+  assert.equal(englishNameOf('進撃の巨人', [{ text: 'Attack on Titan', lang: 'en', kind: 'synonym' }]), 'Attack on Titan');
+  assert.equal(titlePath(7, 'a-silent-voice'), '/title/7-a-silent-voice');
+  assert.equal(titlePath(7, ''), '/title/7');
+});

@@ -8,18 +8,23 @@ const API = 'https://kitsu.io/api/edge/anime';
 /** Marks text that came from Kitsu, so it can be credited where it is shown. */
 export const KITSU_RIGHTS = 'kitsu';
 const PER_REQUEST = 20;
+const asked = new Set<number>();
 const MOST = 40;
 
-type KitsuAnswer = { data?: Array<{ id?: unknown; attributes?: { synopsis?: unknown } }> };
+type KitsuAnswer = { data?: Array<{ id?: unknown; attributes?: { synopsis?: unknown; titles?: Record<string, unknown> } }> };
+type Found = { synopsis: string; english: string | null };
 
-async function ask(ids: string[]): Promise<Map<string, string>> {
-  const url = `${API}?filter%5Bid%5D=${ids.map(encodeURIComponent).join(',')}&fields%5Banime%5D=synopsis&page%5Blimit%5D=${PER_REQUEST}`;
+async function ask(ids: string[]): Promise<Map<string, Found>> {
+  const url = `${API}?filter%5Bid%5D=${ids.map(encodeURIComponent).join(',')}&fields%5Banime%5D=synopsis,titles&page%5Blimit%5D=${PER_REQUEST}`;
   const res = await fetch(url, { headers: { accept: 'application/vnd.api+json' }, signal: AbortSignal.timeout(3500) });
   if (!res.ok) throw new Error(`Kitsu answered ${res.status}`);
   const body = (await res.json()) as KitsuAnswer;
-  const out = new Map<string, string>();
+  const out = new Map<string, Found>();
   for (const item of body.data ?? []) {
-    if (typeof item.id === 'string') out.set(item.id, typeof item.attributes?.synopsis === 'string' ? item.attributes.synopsis.trim().slice(0, 8000) : '');
+    if (typeof item.id !== 'string') continue;
+    const titles = item.attributes?.titles ?? {};
+    const english = [titles.en, titles.en_us].find((t): t is string => typeof t === 'string' && t.trim() !== '');
+    out.set(item.id, { synopsis: typeof item.attributes?.synopsis === 'string' ? item.attributes.synopsis.trim().slice(0, 8000) : '', english: english ? english.trim().slice(0, 300) : null });
   }
   return out;
 }
@@ -33,10 +38,14 @@ export async function fillSynopses(db: Db, titleIds: number[]): Promise<void> {
   const ids = [...new Set(titleIds)].filter((id) => Number.isSafeInteger(id) && id > 0);
   if (ids.length === 0) return;
   try {
-    const rows = (await db.execute(sql`
+    const all = (await db.execute(sql`
       select t.id, x.external_id as kitsu from title t join title_external_id x on x.title_id = t.id and x.site = 'kitsu'
-      where t.id in (${sql.join(ids.map((id) => sql`${id}`), sql`, `)}) and t.media = 'anime' and t.synopsis is null and x.external_id ~ '^[0-9]+$'
+      where t.id in (${sql.join(ids.map((id) => sql`${id}`), sql`, `)}) and t.media = 'anime' and x.external_id ~ '^[0-9]+$'
+        and (t.synopsis is null or (t.synopsis_rights = ${KITSU_RIGHTS} and not exists (select 1 from title_name n where n.title_id = t.id and n.source = 'kitsu')))
       limit ${MOST}`)) as unknown as Array<{ id: number | string; kitsu: string }>;
+    // A title Kitsu has no English name for would be asked about on every visit: once per running copy is enough.
+    const rows = all.filter((r) => !asked.has(Number(r.id)));
+    for (const r of rows) asked.add(Number(r.id));
     if (rows.length === 0) return;
     const groups: Array<typeof rows> = [];
     for (let i = 0; i < rows.length; i += PER_REQUEST) groups.push(rows.slice(i, i + PER_REQUEST));
@@ -44,9 +53,16 @@ export async function fillSynopses(db: Db, titleIds: number[]): Promise<void> {
       const found = await ask(group.map((r) => r.kitsu));
       for (const r of group) {
         // Only what Kitsu answered about: a title it skipped is asked for again another time.
-        const text = found.get(r.kitsu);
-        if (text === undefined) continue;
-        await db.execute(sql`update title set synopsis = ${text}, synopsis_rights = ${KITSU_RIGHTS} where id = ${Number(r.id)} and synopsis is null`);
+        const got = found.get(r.kitsu);
+        if (got === undefined) continue;
+        await db.execute(sql`update title set synopsis = ${got.synopsis}, synopsis_rights = ${KITSU_RIGHTS} where id = ${Number(r.id)} and synopsis is null`);
+        // The English name, so links and share cards can use the name most readers know.
+        if (got.english) {
+          await db.execute(sql`insert into data_source (id, name, url, licence, licence_url, attribution, notes)
+            values ('kitsu', 'Kitsu', 'https://kitsu.app', 'Kitsu API terms', 'https://kitsu.docs.apiary.io', 'Descriptions and English names from Kitsu.', 'Looked up one title at a time, when a reader opens it.')
+            on conflict (id) do nothing`);
+          await db.execute(sql`insert into title_name (title_id, source, position, text, lang, kind) values (${Number(r.id)}, 'kitsu', 0, ${got.english}, 'en', 'official') on conflict do nothing`);
+        }
       }
     }));
   } catch {

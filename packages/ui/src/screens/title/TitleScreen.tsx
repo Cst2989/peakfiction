@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '../../components/Button/Button';
 import { Choice, ChoiceGroup } from '../../components/Choice/Choice';
 import { CoverArt } from '../../components/CoverArt/CoverArt';
@@ -336,7 +336,7 @@ function CommunitySection({ title, community }: { title: TitleDetail; community:
         </Box>
       </Section>
       <ElsewhereSection title={title} />
-      <SharePanel title="Share this title" body={`Know someone who would like ${title.title}? Send them this page.`} text={`${title.title} on Peak Fiction`} path={titleHref(title.id)} testID="title-share" />
+      <SharePanel title="Share this title" body={`Know someone who would like ${title.title}? Send them this page.`} text={`${title.englishTitle} on Peak Fiction`} path={title.path} testID="title-share" />
       <Section title="Reviews">
         <Box style={s.stack}>
         {community.reviews.length === 0 ? (
@@ -423,6 +423,13 @@ function Facts({ title }: { title: TitleDetail }) {
   );
 }
 
+/** Web only: swaps the address shown for this page without loading anything. The phone app has no address bar. */
+function showAddress(path: string): void {
+  const w = (globalThis as { window?: { location?: { pathname?: string; search?: string; hash?: string }; history?: { replaceState?: (state: unknown, unused: string, url: string) => void; state?: unknown } } }).window;
+  if (!w?.location?.pathname || !w.history?.replaceState) return;
+  if (w.location.pathname !== path && /^\/title\/\d+/.test(w.location.pathname)) w.history.replaceState(w.history.state ?? null, '', `${path}${w.location.search ?? ''}${w.location.hash ?? ''}`);
+}
+
 export function TitleScreen({ id, topInset, onBack }: { id: number; topInset?: number; /** Phone app: shows a Back button, since there is no browser one. */ onBack?: () => void }) {
   const s = useStyles(styles);
   const { client, viewer, libraryVersion } = useAppData();
@@ -430,6 +437,11 @@ export function TitleScreen({ id, topInset, onBack }: { id: number; topInset?: n
   const wide = useBreakpoint() === 'lg';
   const community = useLoad(() => client.community(id, libraryVersion || undefined), [id, libraryVersion], `community:${id}`);
   const loaded = useLoad(() => client.title(id), [id, viewer?.did ?? null], `title:${id}:${viewer?.did ?? ''}`);
+  // On the web the address bar takes the title's own address, so a copied link says what it leads to.
+  const path = loaded.state === 'done' ? loaded.data.title.path : null;
+  useEffect(() => {
+    if (path) showAddress(path);
+  }, [path]);
 
   return (
     <Page testID="screen-title" topInset={topInset}>

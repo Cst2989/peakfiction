@@ -23,7 +23,25 @@ export type TitleSummary = {
   cover: string | null;
 };
 
+/** A title's name as it can sit in a link: lower-case Latin letters, digits and dashes. Empty when nothing of the name survives. */
+export function slugOf(name: string): string {
+  return name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['’.!?:]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60).replace(/-+$/, '');
+}
+
+/** The English name when the catalog knows one, else the main title. */
+export function englishNameOf(main: string, names: ReadonlyArray<{ text: string; lang: string | null; kind: string }>): string {
+  const en = names.filter((n) => n.lang === 'en' && slugOf(n.text) !== '');
+  return (en.find((n) => n.kind === 'main') ?? en.find((n) => n.kind === 'official') ?? (slugOf(main) === '' ? en[0] : undefined))?.text ?? main;
+}
+
+/** The address of a title's page: its number, then its name so a shared link says what it is. */
+export const titlePath = (id: number, slug: string): string => (slug ? `/title/${id}-${slug}` : `/title/${id}`);
+
 export type TitleDetail = TitleSummary & {
+  /** The English name when the catalog knows one, else the main title. */
+  englishTitle: string;
+  /** The page's own address, with the name in it. */
+  path: string;
   status: string;
   otherTitles: string[];
   genres: string[];
@@ -186,7 +204,7 @@ export async function getTitleDetail(db: Db, id: number): Promise<TitleDetail | 
   let row = await getTitleRow(db, id);
   if (!row || row.removedAt) return null;
   // The anime catalog has no descriptions: the first visit fetches one and keeps it.
-  if (row.media === 'anime' && row.synopsis === null) {
+  if (row.media === 'anime' && (row.synopsis === null || row.synopsisRights === KITSU_RIGHTS)) {
     await fillSynopses(db, [id]);
     row = (await getTitleRow(db, id)) ?? row;
   }
@@ -226,8 +244,11 @@ export async function getTitleDetail(db: Db, id: number): Promise<TitleDetail | 
     // Names in Latin script first: they are the ones an English reader may know the title by.
     if (/^[\p{Script=Latin}\p{N}\p{P}\p{Zs}]+$/u.test(n.text) && otherTitles.length < 6) otherTitles.push(n.text);
   }
+  const englishTitle = englishNameOf(row.titleMain, names);
   return {
     ...summary,
+    englishTitle,
+    path: titlePath(row.id, slugOf(englishTitle)),
     status: row.status,
     otherTitles,
     genres: tags.map((t) => t.tag).slice(0, 12),

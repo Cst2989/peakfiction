@@ -15,6 +15,8 @@ export const styles = defineStyles('HomeScreen', {
     list: {},
     feedPicks: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: t.space[3] },
     note: { textStyle: 'body-sm', color: t.color.inkMuted },
+    // Feed rows bring their own space above. What stands in for them needs the same, or it touches the filters.
+    empty: { paddingTop: t.space[4] },
   },
   media: {
     lg: {

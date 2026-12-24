@@ -612,6 +612,7 @@ body { display: flex; flex-direction: column; }
 .HomeScreen_main { gap: var(--space-6); }
 .HomeScreen_feedPicks { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .HomeScreen_note { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink-muted); }
+.HomeScreen_empty { padding-top: var(--space-4); }
 @media (min-width: 1024px) { .HomeScreen_brand { display: none; } }
 @media (min-width: 1024px) { .HomeScreen_columns { flex-direction: row; align-items: flex-start; gap: var(--space-7); } }
 @media (min-width: 1024px) { .HomeScreen_rail { width: var(--rail-width); } }

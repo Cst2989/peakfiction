@@ -23,6 +23,10 @@ export type TitleSummary = {
   volumes: number | null;
 };
 export type TitleDetail = TitleSummary & {
+  /** The English name when known, else the main title. */
+  englishTitle: string;
+  /** The page's own address, with the name in it. */
+  path: string;
   status: string;
   otherTitles: string[];
   genres: string[];
@@ -69,6 +73,8 @@ export const titleDetail: Check<TitleDetail> = obj<TitleDetail>({
   credits: arr(obj({ role: str, name: str })),
   externalIds: arr(obj({ site: str, id: str })),
   adult: bool,
+  englishTitle: str,
+  path: str,
   description: nullable(str),
   descriptionFrom: nullable(str),
   coverLarge: nullable(str),

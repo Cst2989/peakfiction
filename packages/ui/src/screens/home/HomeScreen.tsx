@@ -151,13 +151,13 @@ export function HomeScreen({ topInset }: { topInset?: number }) {
               {viewer ? <Tabs items={FEED_SCOPES} selected={scope} onSelect={pickScope} label="Show everyone, or only people you follow on Bluesky" /> : null}
             </Box>
             {feed.state === 'loading' ? <Skeleton kind="feed" count={4} cover={wide ? 'md' : 'feed'} label="Loading the latest activity" testID="feed-loading" /> : null}
-            {feed.state === 'error' ? <Text as="p" style={s.note}>{feed.message}</Text> : null}
+            {feed.state === 'error' ? <Box style={s.empty}><Text as="p" style={s.note}>{feed.message}</Text></Box> : null}
             {feed.state === 'done' && feedItems.length === 0 ? (
-              viewer && scope === 'following'
+              <Box style={s.empty}>{viewer && scope === 'following'
                 ? <EmptyState testID="feed-empty-following" title="Nobody you follow is here yet" body="This shows what the people you follow on Bluesky watch and read. When one of them joins Peak Fiction, they show up here, and first in the feed for everyone." />
                 : filter === 'all'
                   ? <EmptyState testID="feed-empty" title="No activity yet" body="When someone adds, finishes or reviews a title, it shows up here. Yours can be the first." />
-                  : <Text as="p" style={s.note} testID="feed-empty-filter">{`Nobody has added any ${filterWord} yet.`}</Text>
+                  : <Text as="p" style={s.note} testID="feed-empty-filter">{`Nobody has added any ${filterWord} yet.`}</Text>}</Box>
             ) : null}
             {/* Not before the screen width is known: rows drawn at the wrong size would throw off where the reader was. */}
             {feed.state === 'done' && feedItems.length > 0 && breakpoint !== null ? (
