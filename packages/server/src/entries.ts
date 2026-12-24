@@ -3,6 +3,7 @@
 import { and, desc, eq, inArray, sql, schema } from '@peakfiction/catalog';
 import type { Db } from '@peakfiction/catalog';
 import type { EntryRecord, Status } from './lexicon';
+import { feedRank, markBursts } from './feed-rank';
 import { findTitleByKey, summarize } from './titles';
 import type { TitleSummary } from './titles';
 
@@ -74,9 +75,13 @@ export async function indexEntry(db: Db, did: string, rkey: string, record: Entr
     updatedAt: new Date(record.updatedAt),
     cid,
     indexedAt: new Date(),
+    feedRank: feedRank({ status: record.status, progress: record.progress, score: record.score ?? null, review: record.review ?? null, updatedAt: new Date(record.updatedAt) }),
+    // A later save of one entry by itself is real activity again; markBursts decides for a batch.
+    feedHidden: false,
   };
   const { did: _d, rkey: _r, ...set } = values;
   await db.insert(entry).values(values).onConflictDoUpdate({ target: [entry.did, entry.rkey], set });
+  await markBursts(db, did, values.updatedAt);
   return true;
 }
 
@@ -89,7 +94,7 @@ export async function getEntryRow(db: Db, did: string, titleId: number): Promise
   return row ?? null;
 }
 
-async function nativeNames(db: Db, ids: number[]) {
+export async function nativeNames(db: Db, ids: number[]) {
   const out = new Map<number, Array<{ text: string; lang: string | null; kind: string }>>();
   if (ids.length === 0) return out;
   const rows = await db.select({ titleId: titleName.titleId, text: titleName.text, lang: titleName.lang, kind: titleName.kind }).from(titleName).where(and(inArray(titleName.titleId, ids), eq(titleName.kind, 'native')));
@@ -142,51 +147,6 @@ export async function statusesFor(db: Db, did: string, titleIds: number[]): Prom
   if (titleIds.length === 0) return new Map();
   const rows = await db.select({ titleId: entry.titleId, status: entry.status }).from(entry).where(and(eq(entry.did, did), inArray(entry.titleId, titleIds)));
   return new Map(rows.map((r) => [r.titleId, r.status]));
-}
-
-export type FeedPage = { items: FeedItem[]; /** Pass as `before` to get the page after this one. Null at the end. */ next: string | null };
-
-const CURSOR = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z)\|([^|]{1,200})\|([^|]{1,200})$/;
-
-/**
- * Recent activity from everyone we index, newest first, a page at a time. Adult titles are left out.
- * Everything a person does shows, except an import: of a burst of more than ten entries in one minute, three show.
- */
-export async function listFeed(db: Db, opts: { limit?: number; media?: 'anime' | 'manga'; before?: string | null } = {}): Promise<FeedPage> {
-  const limit = Math.min(Math.max(opts.limit ?? 20, 1), 50);
-  const onlyMedia = opts.media ? sql`and t.media = ${opts.media}` : sql``;
-  const cursor = opts.before ? CURSOR.exec(opts.before) : null;
-  // Whole milliseconds, because that is all a cursor can carry.
-  const when = sql`date_trunc('milliseconds', ${entry.updatedAt})`;
-  const rows = await db
-    .select({ entry, title, actor })
-    .from(entry)
-    .innerJoin(title, eq(title.id, entry.titleId))
-    .leftJoin(actor, eq(actor.did, entry.did))
-    .where(and(
-      eq(title.nsfw, false),
-      opts.media ? eq(title.media, opts.media) : undefined,
-      cursor ? sql`(${when}, ${entry.did}, ${entry.rkey}) < (${cursor[1]}::timestamptz, ${cursor[2]}, ${cursor[3]})` : undefined,
-      // More than ten entries from one person inside one minute is an import, not someone reading: show three of them.
-      sql`(${entry.did}, ${entry.rkey}) in (select did, rkey from (
-        select e.did, e.rkey,
-               row_number() over (partition by e.did, date_trunc('minute', e.updated_at) order by e.updated_at desc, e.rkey desc) as n,
-               count(*) over (partition by e.did, date_trunc('minute', e.updated_at)) as burst
-        from entry e join title t on t.id = e.title_id where not t.nsfw ${onlyMedia}) recent where n <= 3 or burst <= 10)`,
-    ))
-    .orderBy(sql`${when} desc`, desc(entry.did), desc(entry.rkey))
-    .limit(limit + 1);
-  const page = rows.slice(0, limit);
-  const last = page[page.length - 1];
-  const names = await nativeNames(db, page.map((r) => r.title.id));
-  return {
-    items: page.map((r) => ({
-      title: summarize(r.title, names.get(r.title.id) ?? []),
-      entry: viewOf(r.entry),
-      actor: { did: r.entry.did, handle: r.actor?.handle ?? null, displayName: r.actor?.displayName ?? null, avatarUrl: r.actor?.avatarUrl ?? null },
-    })),
-    next: rows.length > limit && last ? `${last.entry.updatedAt.toISOString()}|${last.entry.did}|${last.entry.rkey}` : null,
-  };
 }
 
 export type RankedTitle = { title: TitleSummary; readers: number; average: number | null };

@@ -46,7 +46,7 @@ export type Entry = {
 };
 export type EntryInput = Pick<Entry, 'status' | 'progress' | 'score' | 'review'>;
 export type LibraryItem = { title: TitleSummary; entry: Entry };
-export type Activity = LibraryItem & { actor: Viewer };
+export type Activity = LibraryItem & { actor: Viewer; /** The reader follows this person on Bluesky. */ following: boolean };
 export type RankedTitle = { title: TitleSummary; readers: number; average: number | null };
 export type DataSource = { name: string; url: string; licence: string; licenceUrl: string; attribution: string };
 export type ImportResult = { found: number; matched: number; saved: number; failed: number; unmatched: string[] };
@@ -76,7 +76,7 @@ export const entry: Check<Entry> = obj<Entry>({
 });
 export const viewer: Check<Viewer> = obj<Viewer>({ did: str, handle: nullable(str), displayName: nullable(str), avatarUrl: nullable(str) });
 export const libraryItem: Check<LibraryItem> = obj<LibraryItem>({ title: titleSummary, entry });
-export const activity: Check<Activity> = obj<Activity>({ title: titleSummary, entry, actor: viewer });
+export const activity: Check<Activity> = obj<Activity>({ title: titleSummary, entry, actor: viewer, following: bool });
 export const rankedTitle: Check<RankedTitle> = obj<RankedTitle>({ title: titleSummary, readers: num, average: nullable(num) });
 export const dataSource: Check<DataSource> = obj<DataSource>({ name: str, url: str, licence: str, licenceUrl: str, attribution: str });
 export const importResult: Check<ImportResult> = obj<ImportResult>({ found: num, matched: num, saved: num, failed: num, unmatched: arr(str) });

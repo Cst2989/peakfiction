@@ -11,6 +11,8 @@ export const styles = defineStyles('FeedItem', {
     who: { flex: 1, textStyle: 'body', color: t.color.inkMuted },
     name: { fontWeight: 800, color: t.color.ink },
     when: { textStyle: 'body-sm', color: t.color.inkMuted },
+    // Why this person is near the top: you follow them on Bluesky.
+    following: { textStyle: 'label', color: t.color.summit },
     main: { flexDirection: 'row', gap: t.space[3] },
     body: { flex: 1, gap: t.space[2] },
     titles: { gap: t.space[1] },

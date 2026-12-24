@@ -140,8 +140,8 @@ export function createClient({ baseUrl, token }: ClientOptions) {
      * One page of the feed. `before` is the `next` of the page above it.
      * `fresh` is passed after the person changed something, so they are not shown a cached copy without it.
      */
-    async feed(opts: { media?: 'anime' | 'manga'; fresh?: number; before?: string } = {}): Promise<{ items: Activity[]; next: string | null }> {
-      const query = [opts.media ? `media=${opts.media}` : '', opts.before ? `before=${encodeURIComponent(opts.before)}` : '', opts.fresh ? `fresh=${opts.fresh}` : ''].filter(Boolean).join('&');
+    async feed(opts: { media?: 'anime' | 'manga'; fresh?: number; before?: string; /** Signed in: `ranked` moves people you follow on Bluesky up, `following` shows only them. */ mine?: 'ranked' | 'following' } = {}): Promise<{ items: Activity[]; next: string | null }> {
+      const query = [opts.mine ? `mine=${opts.mine === 'following' ? 'following' : '1'}` : '', opts.media ? `media=${opts.media}` : '', opts.before ? `before=${encodeURIComponent(opts.before)}` : '', opts.fresh ? `fresh=${opts.fresh}` : ''].filter(Boolean).join('&');
       return obj({ items: arr(activity), next: nullable(str) })(await call(`/api/feed${query ? `?${query}` : ''}`));
     },
     async discover(fresh?: number): Promise<{ popular: RankedTitle[]; peak: RankedTitle[]; season: { label: string; titles: TitleSummary[] } }> {

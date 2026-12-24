@@ -31,12 +31,16 @@ export type FeedItemProps = { /** Link to the person's picture, when they have o
   whoHref?: string;
   /** A bigger cover, for wide screens where the feed has room. */
   large?: boolean;
+  /** The reader follows this person on Bluesky. */
+  following?: boolean;
+  /** Inside a list that is not a `ul`: the row says it is a list item itself. */
+  row?: boolean;
 };
 
-export function FeedItem({ cover, avatar, id, who, did, when, title, nativeTitle, meta, score, excerpt, inLibrary, added, onAdd, last, href, whoHref, large }: FeedItemProps) {
+export function FeedItem({ cover, avatar, id, who, did, when, title, nativeTitle, meta, score, excerpt, inLibrary, added, onAdd, last, href, whoHref, large, following, row }: FeedItemProps) {
   const s = useStyles(styles, { last: Boolean(last) });
   return (
-    <Box as="li" style={s.root} testID={`feed-${id}`}>
+    <Box as={row ? 'div' : 'li'} role={row ? 'listitem' : undefined} style={s.root} testID={`feed-${id}`}>
       <Box style={s.head}>
         {whoHref ? (
           <Pressable style={s.person} href={whoHref} label={`${who}, profile`} testID={`who-${id}`}>
@@ -55,6 +59,7 @@ export function FeedItem({ cover, avatar, id, who, did, when, title, nativeTitle
             </Text>
           </Box>
         )}
+        {following ? <Text style={s.following} testID={`following-${id}`}>Following</Text> : null}
         <Text style={s.when}>{when}</Text>
       </Box>
       <Box style={s.main}>

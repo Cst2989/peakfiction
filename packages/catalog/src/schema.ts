@@ -1,4 +1,5 @@
 import { bigint, bigserial, boolean, index, integer, jsonb, pgEnum, pgTable, primaryKey, real, smallint, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 
 export const media = pgEnum('media', ['anime', 'manga']);
 
@@ -152,9 +153,45 @@ export const entry = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
     cid: text('cid'),
     indexedAt: timestamp('indexed_at', { withTimezone: true }).notNull().defaultNow(),
+    /**
+     * Where this sits in the feed: when it happened, in milliseconds, plus a head start for
+     * what kind of activity it is. Worked out when the entry is saved, so reading the feed
+     * is a walk down one index however many entries there are.
+     */
+    feedRank: bigint('feed_rank', { mode: 'number' }).notNull().default(0),
+    /** Part of an import burst, and not one of the three of it the feed shows. */
+    feedHidden: boolean('feed_hidden').notNull().default(false),
   },
-  (t) => [primaryKey({ columns: [t.did, t.rkey] }), index('entry_title').on(t.titleId), index('entry_updated').on(t.updatedAt), index('entry_did_updated').on(t.did, t.updatedAt)],
+  (t) => [
+    primaryKey({ columns: [t.did, t.rkey] }),
+    index('entry_title').on(t.titleId),
+    index('entry_updated').on(t.updatedAt),
+    index('entry_did_updated').on(t.did, t.updatedAt),
+    // Keys compared byte by byte, so the database and the server agree on the order of two entries with the same rank.
+    index('entry_feed').on(t.feedRank, sql`did collate "C"`, sql`rkey collate "C"`).where(sql`not feed_hidden`),
+    index('entry_did_feed').on(t.did, t.feedRank, sql`rkey collate "C"`).where(sql`not feed_hidden`),
+  ],
 );
+
+/**
+ * Who a person follows on Bluesky, copied from their own repository. We keep no follows of
+ * our own: this only decides whose activity comes first in that person's feed.
+ */
+export const follow = pgTable(
+  'follow',
+  {
+    did: text('did').notNull(),
+    subject: text('subject').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.did, t.subject] })],
+);
+
+/** When a person's Bluesky follows were last copied. */
+export const followSync = pgTable('follow_sync', {
+  did: text('did').primaryKey(),
+  syncedAt: timestamp('synced_at', { withTimezone: true }).notNull(),
+  count: integer('count').notNull().default(0),
+});
 
 /** OAuth: a sign-in that has started and not finished. Short lived. */
 export const oauthState = pgTable('oauth_state', {

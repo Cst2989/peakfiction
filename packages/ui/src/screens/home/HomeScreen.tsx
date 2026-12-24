@@ -1,9 +1,10 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '../../components/Button/Button';
 import { ChallengeSummary } from '../../components/Challenge/Challenge';
 import { EmptyState } from '../../components/EmptyState/EmptyState';
 import { FeedItem } from '../../components/FeedItem/FeedItem';
+import { FeedList } from '../../components/FeedList/FeedList';
 import { LibraryRow } from '../../components/LibraryRow/LibraryRow';
 import { Page } from '../../components/Page/Page';
 import { Panel } from '../../components/Panel/Panel';
@@ -12,12 +13,13 @@ import { Section } from '../../components/Section/Section';
 import { Skeleton } from '../../components/Skeleton/Skeleton';
 import { Tabs } from '../../components/Tabs/Tabs';
 import { useAppData, useLoad, useMyLibrary } from '../../data/AppData';
+import { useFeed } from '../../data/useFeed';
+import type { FeedScope } from '../../data/useFeed';
 import { activityVerb, ago, profileHref, titleHref, titleMeta, unitOf } from '../../data/format';
 import type { Activity, LibraryItem } from '../../data/types';
 import { useBreakpoint } from '../../engine/useBreakpoint';
 import { useStyles } from '../../engine/useStyles';
 import { Box } from '../../primitives/Box';
-import { EndReached } from '../../primitives/EndReached';
 import { Text } from '../../primitives/Text';
 import { styles } from './HomeScreen.styles';
 
@@ -69,38 +71,31 @@ function InProgress({ items }: { items: LibraryItem[] }) {
 }
 
 type FeedFilter = 'all' | 'anime' | 'manga';
+const FEED_SCOPES: ReadonlyArray<{ key: FeedScope; label: string }> = [{ key: 'everyone', label: 'Everyone' }, { key: 'following', label: 'Following' }];
+// What the reader last chose, so the feed they come back to is the one they left.
+const lastPick: { filter: FeedFilter; scope: FeedScope } = { filter: 'all', scope: 'everyone' };
 const FEED_FILTERS: ReadonlyArray<{ key: FeedFilter; label: string }> = [{ key: 'all', label: 'All' }, { key: 'anime', label: 'Anime' }, { key: 'manga', label: 'Manga' }];
 
 export function HomeScreen({ topInset }: { topInset?: number }) {
   const s = useStyles(styles);
   const { client, viewer, libraryVersion } = useAppData();
   // Wide screens have room for bigger covers in the feed.
-  const wide = useBreakpoint() === 'lg';
-  const [filter, setFilter] = useState<FeedFilter>('all');
+  const breakpoint = useBreakpoint();
+  const wide = breakpoint === 'lg';
+  const [filter, setFilter] = useState<FeedFilter>(lastPick.filter);
+  const [scope, setScope] = useState<FeedScope>(lastPick.scope);
   const fresh = libraryVersion || undefined;
   const library = useMyLibrary();
-  const feed = useLoad(() => client.feed({ media: filter === 'all' ? undefined : filter, fresh }), [libraryVersion], `feed:${filter}`);
-  // Pages after the first, for the filter and library state they were loaded under.
-  const feedKey = `${filter}:${libraryVersion}`;
-  const [older, setOlder] = useState<{ key: string; items: Activity[]; next: string | null; failed: boolean } | null>(null);
-  const loadingMore = useRef<string | null>(null);
-  const [moreBusy, setMoreBusy] = useState(false);
-  const extra = older?.key === feedKey ? older : null;
-  const firstItems = feed.state === 'done' ? feed.data.items : [];
-  const seenIds = new Set(firstItems.map((a) => `${a.actor.did}-${a.title.id}`));
-  const feedItems = [...firstItems, ...(extra?.items ?? []).filter((a) => !seenIds.has(`${a.actor.did}-${a.title.id}`))];
-  const nextPage = feed.state === 'done' ? (extra ? extra.next : feed.data.next) : null;
-  const loadMore = () => {
-    if (!nextPage || loadingMore.current !== null || extra?.failed) return;
-    loadingMore.current = feedKey;
-    setMoreBusy(true);
-    const key = feedKey;
-    const had = extra?.items ?? [];
-    client.feed({ media: filter === 'all' ? undefined : filter, before: nextPage }).then(
-      (page) => setOlder({ key, items: [...had, ...page.items], next: page.next, failed: false }),
-      () => setOlder({ key, items: had, next: nextPage, failed: true }),
-    ).finally(() => { loadingMore.current = null; setMoreBusy(false); });
-  };
+  const pickScope = (next: FeedScope) => { lastPick.scope = next; setScope(next); };
+  const pickFilter = (next: FeedFilter) => { lastPick.filter = next; setFilter(next); };
+  const feed = useFeed({ media: filter === 'all' ? undefined : filter, scope: viewer ? scope : 'everyone' });
+  const feedItems = feed.items;
+  // New activity is swapped in only while the reader is at the top, so nothing moves under them.
+  const [atTop, setAtTop] = useState(true);
+  const { hasNew, applyNew } = feed;
+  useEffect(() => {
+    if (hasNew && atTop) applyNew();
+  }, [hasNew, atTop, applyNew]);
   const discover = useLoad(() => client.discover(fresh), [libraryVersion], 'discover');
   const mine = library.state === 'done' ? library.data : [];
   const inProgress = mine.filter((i) => i.entry.status === 'inProgress').slice(0, 5);
@@ -144,20 +139,35 @@ export function HomeScreen({ topInset }: { topInset?: number }) {
         <Box style={s.rail}>{yours}<ChallengeSummary /></Box>
 
         <Box style={s.main}>
-          <Section title="Latest from everyone">
-            <Tabs items={FEED_FILTERS} selected={filter} onSelect={setFilter} label="Show anime, manga or both" />
+          <Section title={viewer && scope === 'following' ? 'From people you follow' : 'Latest from everyone'}>
+            <Box style={s.feedPicks}>
+              <Tabs items={FEED_FILTERS} selected={filter} onSelect={pickFilter} label="Show anime, manga or both" />
+              {viewer ? <Tabs items={FEED_SCOPES} selected={scope} onSelect={pickScope} label="Show everyone, or only people you follow on Bluesky" /> : null}
+            </Box>
             {feed.state === 'loading' ? <Skeleton kind="feed" count={4} cover={wide ? 'md' : 'feed'} label="Loading the latest activity" testID="feed-loading" /> : null}
             {feed.state === 'error' ? <Text as="p" style={s.note}>{feed.message}</Text> : null}
             {feed.state === 'done' && feedItems.length === 0 ? (
-              filter === 'all'
-                ? <EmptyState testID="feed-empty" title="No activity yet" body="When someone adds, finishes or reviews a title, it shows up here. Yours can be the first." />
-                : <Text as="p" style={s.note} testID="feed-empty-filter">{`Nobody has added any ${filterWord} yet.`}</Text>
+              viewer && scope === 'following'
+                ? <EmptyState testID="feed-empty-following" title="Nobody you follow is here yet" body="This shows what the people you follow on Bluesky watch and read. When one of them joins Peak Fiction, they show up here, and first in the feed for everyone." />
+                : filter === 'all'
+                  ? <EmptyState testID="feed-empty" title="No activity yet" body="When someone adds, finishes or reviews a title, it shows up here. Yours can be the first." />
+                  : <Text as="p" style={s.note} testID="feed-empty-filter">{`Nobody has added any ${filterWord} yet.`}</Text>
             ) : null}
-            {feed.state === 'done' && feedItems.length > 0 ? (
-              <Box as="ul" style={s.list} testID="home-feed">
-                {feedItems.map((a, i) => (
+            {/* Not before the screen width is known: rows drawn at the wrong size would throw off where the reader was. */}
+            {feed.state === 'done' && feedItems.length > 0 && breakpoint !== null ? (
+              <FeedList
+                key={feed.id}
+                restoreKey={feed.id}
+                items={feedItems}
+                keyOf={(a) => `${a.actor.did}-${a.title.id}`}
+                estimate={wide ? 260 : 200}
+                onEnd={feed.loadMore}
+                onAtTop={setAtTop}
+                label="Activity"
+                testID="home-feed"
+                render={(a, i) => (
                   <FeedItem
-                    key={`${a.actor.did}-${a.title.id}`}
+                    row
                     id={`${a.actor.did}-${a.title.id}`}
                     who={a.actor.handle ?? 'someone'}
                     did={activityVerb(a.entry.status, a.title.media)}
@@ -171,23 +181,23 @@ export function HomeScreen({ topInset }: { topInset?: number }) {
                     excerpt={a.entry.review ?? undefined}
                     href={titleHref(a.title.id)}
                     whoHref={profileHref(a.actor)}
+                    following={a.following && scope !== 'following'}
                     // Adding happens on the title's page, where you choose the status.
                     inLibrary
                     large={wide}
-                    last={i === feedItems.length - 1 && !nextPage}
+                    last={i === feedItems.length - 1 && !feed.hasMore}
                   />
-                ))}
-              </Box>
+                )}
+              />
             ) : null}
-            {moreBusy ? <Skeleton kind="feed" count={2} cover={wide ? 'md' : 'feed'} label="Loading more" testID="feed-more-loading" /> : null}
-            {extra?.failed ? (
+            {feed.loadingMore ? <Skeleton kind="feed" count={2} cover={wide ? 'md' : 'feed'} label="Loading more" testID="feed-more-loading" /> : null}
+            {feed.moreFailed ? (
               <Box style={s.more}>
                 <Text as="p" style={s.note}>More did not load.</Text>
-                <Button size="sm" variant="secondary" onPress={() => setOlder({ ...extra, failed: false })} testID="feed-retry">Try again</Button>
+                <Button size="sm" variant="secondary" onPress={feed.retryMore} testID="feed-retry">Try again</Button>
               </Box>
             ) : null}
-            {nextPage && !moreBusy && !extra?.failed ? <EndReached key={`${feedKey}:${feedItems.length}`} onReach={loadMore} testID="feed-end" /> : null}
-            {feed.state === 'done' && feedItems.length > 20 && !nextPage ? <Text as="p" style={s.note} testID="feed-done">That is everything so far.</Text> : null}
+            {feed.state === 'done' && feedItems.length > 20 && !feed.hasMore ? <Text as="p" style={s.note} testID="feed-done">That is everything so far.</Text> : null}
           </Section>
         </Box>
 

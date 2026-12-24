@@ -1,4 +1,5 @@
 'use client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { currentOrigin } from '../primitives/share';
@@ -37,6 +38,8 @@ export type AppDataProviderProps = {
 export function AppDataProvider({ client, signIn, onSignedOut, siteUrl, children }: AppDataProviderProps) {
   const [viewer, setViewer] = useState<Viewer | null | undefined>(undefined);
   const [libraryVersion, setLibraryVersion] = useState(0);
+  // One store of fetched pages for the whole app, so a list is still there when the reader comes back to it.
+  const [queries] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: 1 } } }));
   const refreshViewer = useCallback(async () => {
     try {
       setViewer(await client.me());
@@ -63,14 +66,15 @@ export function AppDataProvider({ client, signIn, onSignedOut, siteUrl, children
         } finally {
           await onSignedOut?.();
           forgetLoaded();
+          queries.clear();
           setViewer(null);
           setLibraryVersion((n) => Math.max(Date.now(), n + 1));
         }
       },
     }),
-    [client, viewer, signIn, refreshViewer, libraryVersion, onSignedOut, siteUrl],
+    [client, viewer, signIn, refreshViewer, libraryVersion, onSignedOut, siteUrl, queries],
   );
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return <QueryClientProvider client={queries}><Ctx.Provider value={value}>{children}</Ctx.Provider></QueryClientProvider>;
 }
 
 export function useAppData(): AppData {

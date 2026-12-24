@@ -13,6 +13,7 @@ export const styles = defineStyles('HomeScreen', {
     more: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingBlock: t.space[3] },
     main: { gap: t.space[6] },
     list: {},
+    feedPicks: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: t.space[3] },
     note: { textStyle: 'body-sm', color: t.color.inkMuted },
   },
   media: {

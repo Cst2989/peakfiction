@@ -260,3 +260,15 @@ Entries with no finish date, which is most imported ones, count for no year.
 
 `GET /api/challenge` returns the signed-in person's goal and progress and everyone else's, furthest along first.
 Goals are public, like everything else in a repository.
+
+## The feed
+
+The feed is the entry index read in a ranked order. No separate copy of activity is kept.
+
+- **Rank.** Each entry carries `feed_rank`: when it happened, in milliseconds, plus a head start in hours for what it is (`FEED_WEIGHTS` in `packages/server/src/feed-rank.ts`: review 12, score 6, finished 4, started 1, dropped 1, progress 0, on hold -1, planned -2). It is worked out when the entry is saved. Because it is one number, the feed is a walk down one index (`entry_feed`) and stays fast however many entries there are. Dates in the future are clamped to now, since records come from the network.
+- **One row per person and title.** An entry is one record, so ten progress updates are one feed item that moves up, not ten items.
+- **Imports.** More than ten entries from one person inside one minute is an import: three stay visible (`feed_hidden`), decided at save time for that person's minute only.
+- **People you follow.** Peak Fiction has no follows of its own and never will. At sign-in, and again when the copy is older than six hours, we read the person's `app.bsky.graph.follow` records from their own repository into `follow`. In their feed those people get a 48 hour head start, read as a second stream (each followed person's newest few, from `entry_did_feed`) and merged with the shared stream in `mergeFeeds`. "Following" shows that stream alone.
+- **Paging.** The cursor is `rank|did|rkey`. Keys are compared byte by byte (`COLLATE "C"`) so Postgres and the server agree on ties. A page never shows anything below the point a stream with more to give has reached, so nothing is skipped; a page can therefore be short, and the client just asks for the next.
+- **Caching.** The shared stream is the same for everyone and cached for 20 seconds. `?mine=` answers are private and never cached between people.
+- **In the browser.** TanStack Query keeps the loaded pages while the reader is on another screen. TanStack Virtual draws only the rows on screen. Leaving and coming back restores the exact scroll position with the row heights already known. New activity is checked for quietly and swapped in only while the reader is at the top, so nothing moves under them. The phone app pages the same way but does not yet draw only the visible rows.

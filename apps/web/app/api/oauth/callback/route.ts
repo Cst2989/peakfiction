@@ -1,4 +1,4 @@
-import { createAppSession, createLoginCode, handleOf, isAllowedAppRedirect, refreshProfile, syncRepo, upsertActor } from '@peakfiction/server';
+import { createAppSession, createLoginCode, handleOf, isAllowedAppRedirect, refreshProfile, syncFollows, syncRepo, upsertActor } from '@peakfiction/server';
 import { SESSION_COOKIE, app } from '../../../../lib/server';
 
 export const dynamic = 'force-dynamic';
@@ -28,6 +28,8 @@ export async function GET(request: Request): Promise<Response> {
     await refreshProfile(db, session.did, { force: true }).catch(() => {});
     // Bring in what they already have. Sign-in still succeeds if this fails; the indexer catches up.
     await syncRepo(db, session).catch((error: unknown) => console.error('could not read existing entries', error));
+    // Who they follow on Bluesky, to order their feed. The feed still works without it.
+    await syncFollows(db, session).catch((error: unknown) => console.error('could not read follows', error));
 
     if (appRedirect) {
       const back = new URL(appRedirect);
