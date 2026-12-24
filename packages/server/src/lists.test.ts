@@ -67,3 +67,10 @@ test('title links: the name in the address is plain, short and prefers English',
   assert.equal(titlePath(7, 'a-silent-voice'), '/title/7-a-silent-voice');
   assert.equal(titlePath(7, ''), '/title/7');
 });
+
+test('news: the words say where the reader is', async () => {
+  const { chapterNews } = await import('./news');
+  assert.deepEqual(chapterNews(372, 365), { headline: 'Chapter 372 is out', detail: '7 new since chapter 365, where you are' });
+  assert.equal(chapterNews(1202, 1201).detail, 'Next after chapter 1201, where you are');
+  assert.equal(chapterNews(5, 0).detail, 'You have not started it yet');
+});

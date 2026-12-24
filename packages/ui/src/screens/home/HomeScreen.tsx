@@ -5,6 +5,7 @@ import { ChallengeSummary } from '../../components/Challenge/Challenge';
 import { EmptyState } from '../../components/EmptyState/EmptyState';
 import { FeedItem } from '../../components/FeedItem/FeedItem';
 import { FeedListItem } from '../../components/FeedItem/FeedListItem';
+import { NewsRow } from '../../components/NewsRow/NewsRow';
 import { FeedList } from '../../components/FeedList/FeedList';
 import { LibraryRow } from '../../components/LibraryRow/LibraryRow';
 import { GridTeaser } from '../../components/GridTeaser/GridTeaser';
@@ -19,7 +20,7 @@ import { mixIn, rowKey } from '../../data/mixIn';
 import { useFeed } from '../../data/useFeed';
 import type { FeedScope } from '../../data/useFeed';
 import { activityVerb, ago, listHref, profileHref, titleHref, titleMeta, unitOf } from '../../data/format';
-import type { Activity, FeedList as ListInFeed, LibraryItem } from '../../data/types';
+import type { Activity, FeedList as ListInFeed, LibraryItem, NewsItem } from '../../data/types';
 import { useBreakpoint } from '../../engine/useBreakpoint';
 import { useStyles } from '../../engine/useStyles';
 import { Box } from '../../primitives/Box';
@@ -69,6 +70,26 @@ function InProgress({ items }: { items: LibraryItem[] }) {
         </Box>
       )}
       {problem ? <Text style={s.note} live="assertive">{problem}</Text> : null}
+    </Section>
+  );
+}
+
+const NEWS_SHOWN = 4;
+
+/** News about what the reader follows: new chapters, anime that started. Nothing is drawn when there is none. */
+function ForYou() {
+  const s = useStyles(styles);
+  const { client, viewer, libraryVersion } = useAppData();
+  const loaded = useLoad(() => (viewer ? client.news() : Promise.resolve<NewsItem[]>([])), [viewer?.did ?? null, libraryVersion], `news:${viewer?.did ?? ''}`);
+  const [all, setAll] = useState(false);
+  if (loaded.state !== 'done' || loaded.data.length === 0) return null;
+  const items = all ? loaded.data : loaded.data.slice(0, NEWS_SHOWN);
+  return (
+    <Section title="For you">
+      <Box as="ul" style={s.list} testID="home-news">
+        {items.map((item, i) => <NewsRow key={`${item.kind}-${item.title.id}`} item={item} last={i === items.length - 1} />)}
+      </Box>
+      {loaded.data.length > NEWS_SHOWN && !all ? <Box style={s.more}><Button size="sm" variant="ghost" onPress={() => setAll(true)} testID="home-news-more">{`Show all ${loaded.data.length}`}</Button></Box> : null}
     </Section>
   );
 }
@@ -142,9 +163,11 @@ export function HomeScreen({ topInset }: { topInset?: number }) {
         <Text as="h1" style={s.brandText}>Peak Fiction</Text>
       </Box>
       <Box style={s.columns}>
-        <Box style={s.rail}>{yours}<GridTeaser stacked testID="home-grid-teaser" /><ChallengeSummary /></Box>
+        {/* News leads on a phone, where the columns stack. On wide screens it heads the middle column. */}
+        <Box style={s.rail}>{viewer && !wide ? <ForYou /> : null}{yours}<GridTeaser stacked testID="home-grid-teaser" /><ChallengeSummary /></Box>
 
         <Box style={s.main}>
+          {viewer && wide ? <ForYou /> : null}
           <Section title={viewer && scope === 'following' ? 'From people you follow' : 'Latest from everyone'}>
             <Box style={s.feedPicks}>
               <Tabs items={FEED_FILTERS} selected={filter} onSelect={pickFilter} label="Show anime, manga or both" />

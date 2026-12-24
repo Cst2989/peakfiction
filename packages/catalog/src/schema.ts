@@ -334,3 +334,23 @@ export const aiUse = pgTable('ai_use', {
   day: text('day').notNull(),
   count: integer('count').notNull().default(0),
 }, (t) => [primaryKey({ columns: [t.did, t.day] })]);
+
+/**
+ * News the imports notice: a manga whose chapter count went up, an anime that started airing.
+ * Home turns these into "new chapter is out" for the people who follow the title.
+ * Written only when an import changes a title it already knew, so a first import makes none.
+ */
+export const releaseEvent = pgTable(
+  'release_event',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    titleId: bigint('title_id', { mode: 'number' }).notNull().references(() => title.id, { onDelete: 'cascade' }),
+    kind: text('kind', { enum: ['chapters', 'airing'] }).notNull(),
+    /** For chapters: the count before and after. */
+    fromCount: integer('from_count'),
+    toCount: integer('to_count'),
+    at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('release_event_title_at').on(t.titleId, t.at), index('release_event_at').on(t.at)],
+);
+

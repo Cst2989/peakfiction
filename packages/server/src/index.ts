@@ -5,6 +5,7 @@ export * from './entries';
 export * from './feed';
 export * from './recommend';
 export * from './rerank';
+export * from './news';
 export * from './synopsis';
 export * from './feed-rank';
 export * from './lexicon';

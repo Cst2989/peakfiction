@@ -5,7 +5,8 @@ import type { SearchGroup } from '../screens/search/types';
 import { STATUSES } from '../components/Status/status';
 import type { Status } from '../components/Status/status';
 import { arr, bool, nullable, num, obj, str } from './check';
-import { challenge, pastChallenge, browsePage, recommendations, gridAnswer, aiUse, feedList, pickedTitle } from './types';
+import { challenge, pastChallenge, browsePage, recommendations, gridAnswer, aiUse, feedList, newsItem, pickedTitle } from './types';
+import type { NewsItem } from './types';
 import type { Challenge, PastChallenge, BrowsePage, Recommendations, GridAnswer, AiUse, FeedList, PickedTitle } from './types';
 import { activity, community, dataSource, entry, libraryItem, listDetail, listSummary, rankedTitle, sharedEntry, titleDetail, titleSummary, viewer } from './types';
 import type { Community, ListDetail, ListPatch, ListSummary, SharedEntry } from './types';
@@ -102,6 +103,10 @@ export function createClient({ baseUrl, token }: ClientOptions) {
     /** Public lists made lately, for the feed. */
     async feedLists(mine?: 'ranked' | 'following'): Promise<FeedList[]> {
       return obj({ lists: arr(feedList) })(await call(`/api/feed/lists${mine ? `?mine=${mine === 'following' ? 'following' : '1'}` : ''}`)).lists;
+    },
+    /** What came out for the titles the signed-in person follows. */
+    async news(): Promise<NewsItem[]> {
+      return obj({ items: arr(newsItem) })(await call('/api/news')).items;
     },
     async createList(input: { name: string; description?: string | null; hidden?: boolean; titleIds?: number[] }): Promise<ListDetail> {
       return obj({ list: listDetail })(await call('/api/lists', { method: 'POST', body: input })).list;

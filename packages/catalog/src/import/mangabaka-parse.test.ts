@@ -50,3 +50,15 @@ test('adult ratings are flagged, and a series with no title is skipped', () => {
   assert.equal(seriesToIncoming({ ...series, content_rating: 'pornographic' }, titles, [], [])?.title.nsfw, true);
   assert.equal(seriesToIncoming(series, [t(0, 'en', [], '   ')], [], []), null);
 });
+
+test('news: a few new chapters are news, a correction of the count is not', async () => {
+  const { newsOf } = await import('./write');
+  const known = { id: 7, chapters: 370, status: 'releasing' };
+  assert.deepEqual(newsOf(known, { chapters: 372, status: 'releasing' }), [{ titleId: 7, kind: 'chapters', fromCount: 370, toCount: 372 }]);
+  assert.deepEqual(newsOf(known, { chapters: 370, status: 'releasing' }), []);
+  assert.deepEqual(newsOf(known, { chapters: 369, status: 'releasing' }), []);
+  assert.deepEqual(newsOf(known, { chapters: 900, status: 'releasing' }), []);
+  assert.deepEqual(newsOf({ id: 7, chapters: null, status: 'releasing' }, { chapters: 12, status: 'releasing' }), []);
+  assert.deepEqual(newsOf({ id: 9, chapters: null, status: 'upcoming' }, { chapters: null, status: 'ongoing' }), [{ titleId: 9, kind: 'airing', fromCount: null, toCount: null }]);
+  assert.deepEqual(newsOf({ id: 9, chapters: null, status: 'ongoing' }, { chapters: null, status: 'ongoing' }), []);
+});

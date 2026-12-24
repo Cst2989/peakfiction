@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
 import type { Db } from '../db';
-import { dataSource, importRun, title, titleCredit, titleExternalId, titleName, titleTag } from '../schema';
+import { dataSource, importRun, releaseEvent, title, titleCredit, titleExternalId, titleName, titleTag } from '../schema';
 
 export type SourceDef = typeof dataSource.$inferInsert;
 export type TitleRow = Omit<typeof title.$inferInsert, 'id' | 'firstSeenAt' | 'lastSeenAt' | 'removedAt'>;
@@ -11,6 +11,23 @@ export type CreditRow = Omit<typeof titleCredit.$inferInsert, 'titleId' | 'sourc
 
 /** One catalog record, as an importer hands it over. */
 export type Incoming = { title: TitleRow; names: NameRow[]; externalIds: ExternalIdRow[]; tags: TagRow[]; credits: CreditRow[] };
+
+type Known = { id: number; chapters: number | null; status: string };
+type Fresh = { chapters?: number | null; status: string };
+export type News = { titleId: number; kind: 'chapters' | 'airing'; fromCount: number | null; toCount: number | null };
+
+/**
+ * What changed about a title that its followers would want to hear.
+ * A chapter count that grew by a huge step is a correction of the data, not a release, so it is left out.
+ */
+export function newsOf(before: Known, after: Fresh): News[] {
+  const out: News[] = [];
+  const was = before.chapters;
+  const now = after.chapters ?? null;
+  if (was !== null && now !== null && now > was && now - was <= 30) out.push({ titleId: before.id, kind: 'chapters', fromCount: was, toCount: now });
+  if (before.status === 'upcoming' && after.status === 'ongoing') out.push({ titleId: before.id, kind: 'airing', fromCount: null, toCount: null });
+  return out;
+}
 
 export function chunk<T>(items: readonly T[], size: number): T[][] {
   const out: T[][] = [];
@@ -36,6 +53,15 @@ export async function startRun(db: Db, source: string, version: string): Promise
 export async function writeBatch(db: Db, source: string, batch: readonly Incoming[]): Promise<void> {
   if (batch.length === 0) return;
   await db.transaction(async (tx) => {
+    // What the catalog said before this batch, to notice new chapters and anime that started airing.
+    const before = await tx.select({ id: title.id, sourceKey: title.sourceKey, chapters: title.chapters, status: title.status }).from(title)
+      .where(and(eq(title.primarySource, source), inArray(title.sourceKey, batch.map((b) => b.title.sourceKey))));
+    const known = new Map(before.map((r) => [r.sourceKey, r]));
+    const news = batch.flatMap((b) => {
+      const was = known.get(b.title.sourceKey);
+      return was ? newsOf(was, { chapters: b.title.chapters, status: b.title.status }) : [];
+    });
+    if (news.length > 0) await tx.insert(releaseEvent).values(news);
     const saved = await tx
       .insert(title)
       .values(batch.map((b) => b.title))
@@ -57,8 +83,9 @@ export async function writeBatch(db: Db, source: string, batch: readonly Incomin
           contentRating: sql`excluded.content_rating`,
           nsfw: sql`excluded.nsfw`,
           coverUrl: sql`excluded.cover_url`,
-          synopsis: sql`excluded.synopsis`,
-          synopsisRights: sql`excluded.synopsis_rights`,
+          // A source with no description must not wipe one that was looked up elsewhere.
+          synopsis: sql`coalesce(excluded.synopsis, ${title.synopsis})`,
+          synopsisRights: sql`case when excluded.synopsis is null then ${title.synopsisRights} else excluded.synopsis_rights end`,
           lastSeenAt: sql`now()`,
           removedAt: sql`null`,
         },
@@ -89,8 +116,8 @@ export async function writeBatch(db: Db, source: string, batch: readonly Incomin
 }
 
 /** Marks what the source stopped listing, and closes the run. Nothing is deleted. */
-export async function finishRun(db: Db, run: { id: number; startedAt: Date }, source: string, counts: { seen: number; skipped: number }): Promise<number> {
-  const gone = await db
+export async function finishRun(db: Db, run: { id: number; startedAt: Date }, source: string, counts: { seen: number; skipped: number }, opts: { /** The run read only part of the source, so a title it did not see is not gone. */ partial?: boolean } = {}): Promise<number> {
+  const gone = opts.partial ? [] : await db
     .update(title)
     .set({ removedAt: sql`now()` })
     .where(and(eq(title.primarySource, source), lt(title.lastSeenAt, run.startedAt), isNull(title.removedAt)))

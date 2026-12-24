@@ -142,3 +142,8 @@ export const aiUse: Check<AiUse> = obj<AiUse>({ enabled: bool, used: num, limit:
 export const gridAnswer: Check<GridAnswer> = obj<GridAnswer>({ pick: nullable(pick), model: str, ai: aiUse });
 export const feedList: Check<FeedList> = obj<FeedList>({ owner: viewer, list: listSummary, following: bool });
 export const pickedTitle = pick;
+
+/** Something that came out for a title the reader follows. */
+export type NewsItem = { kind: 'chapters' | 'airing' | 'season'; title: TitleSummary; headline: string; detail: string; at: string | null };
+export const newsItem: Check<NewsItem> = obj<NewsItem>({ kind: oneOf(['chapters', 'airing', 'season'] as const), title: titleSummary, headline: str, detail: str, at: nullable(str) });
+

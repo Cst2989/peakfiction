@@ -331,3 +331,21 @@ suggestions) `fillSynopses` asks Kitsu's public API for the titles on screen, at
 text with `synopsis_rights = 'kitsu'`, shown as "Description from Kitsu". An anime Kitsu has nothing for borrows the
 description of the manga it was made from. This is on-demand lookup of what a reader opens, never a crawl.
 
+
+## News: "new chapter is out" and anime that started ("For you" on Home)
+
+The imports notice change. When one rewrites a title it already knew, `newsOf` compares before and after and
+writes a `release_event`: `chapters` when a manga's chapter count grew (by 30 at most, since a bigger jump is a
+correction of the data), `airing` when an anime went from upcoming to ongoing. A first import writes none.
+
+`newsFor` (`/api/news`) turns these into news for one person: new chapters of manga they are reading or have on
+hold, past where they are; planned anime that started airing; and, read straight from the catalog, anime airing
+now that are related to a series they watched and are not in their library. Home shows it as "For you": first on a
+phone, at the head of the middle column on wide screens, and not at all when there is nothing.
+
+The news is as fresh as the catalog. `.github/workflows/daily-catalog.yml` runs `scripts/daily-catalog.sh` once a
+day: it downloads the day's MangaBaka file (checksum checked) and the anime file, loads the manga series changed
+in the last three days (`--since`, which never marks a title removed), loads the anime, and prunes news older than
+60 days. It needs the `DATABASE_URL` repository secret and skips itself without it. Limits worth knowing: only
+about 6 in 10 ongoing manga carry a chapter count in the source, and the anime source has no per-episode data, so
+there is no "new episode" news.

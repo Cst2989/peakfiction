@@ -10,7 +10,7 @@ export function PUT(request: Request, { params }: Ctx): Promise<Response> {
     const id = idParam((await params).id);
     const input = parseEntryInput(await bodyOf(request));
     const entry = await saveEntry(db(), await repoSession(did), id, input);
-    forget('feed:', 'discover:popular', 'discover:peak', `community:${id}`, 'review:', 'person:', 'challenge:', `rec:${did}:`);
+    forget('feed:', 'discover:popular', 'discover:peak', `community:${id}`, 'review:', 'person:', 'challenge:', `rec:${did}:`, `news:${did}`);
     return json({ entry });
   });
 }
@@ -20,7 +20,7 @@ export function DELETE(request: Request, { params }: Ctx): Promise<Response> {
   return handle(async () => {
     const did = await requireViewer(request);
     await removeEntry(db(), await repoSession(did), idParam((await params).id));
-    forget('feed:', 'discover:popular', `rec:${did}:`);
+    forget('feed:', 'discover:popular', `rec:${did}:`, `news:${did}`);
     return json({ ok: true });
   });
 }
