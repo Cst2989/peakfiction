@@ -39,12 +39,14 @@ export async function browseTitles(db: Db, by: BrowseBy, opts: { media: Media; o
   const term = ('tag' in by ? by.tag : by.creator).toLowerCase();
   const table = 'tag' in by ? sql`title_tag` : sql`title_credit`;
   const column = 'tag' in by ? sql`tag` : sql`name`;
+  // count(*), not count(distinct title_id): a title has a tag once per source, and only this form can be
+  // answered without opening the table.
   // Counted from the index alone, by which catalog source the row came from: one source is all anime, the other all manga.
   // It includes the few adult titles the list itself leaves out, so it can be slightly high.
   const [head] = (await db.execute(sql`
     select (select m.${column} from ${table} m where lower(m.${column}) = ${term} order by m.${column} limit 1) as name,
-      (select count(distinct m.title_id)::int from ${table} m where lower(m.${column}) = ${term} and m.source = 'aod') as anime,
-      (select count(distinct m.title_id)::int from ${table} m where lower(m.${column}) = ${term} and m.source <> 'aod') as manga`)) as unknown as Array<{ name: string | null; anime: number; manga: number }>;
+      (select count(*)::int from ${table} m where lower(m.${column}) = ${term} and m.source = 'aod') as anime,
+      (select count(*)::int from ${table} m where lower(m.${column}) = ${term} and m.source <> 'aod') as manga`)) as unknown as Array<{ name: string | null; anime: number; manga: number }>;
   const size = (head?.anime ?? 0) + (head?.manga ?? 0);
   // Two ways to the same page, because one query shape cannot be fast at both ends:
   // - a rare tag or name: fetch its few titles by index, then sort them;
