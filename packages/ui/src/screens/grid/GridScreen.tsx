@@ -9,9 +9,9 @@ import { SearchField } from '../../components/SearchField/SearchField';
 import { Section } from '../../components/Section/Section';
 import { Skeleton } from '../../components/Skeleton/Skeleton';
 import { Tabs } from '../../components/Tabs/Tabs';
-import { useAppData, useMyLibrary } from '../../data/AppData';
+import { useAppData, useLoad, useMyLibrary } from '../../data/AppData';
 import { ApiError } from '../../data/client';
-import type { GridAnswer, LibraryItem } from '../../data/types';
+import type { AiUse, GridAnswer, LibraryItem } from '../../data/types';
 import { useStyles } from '../../engine/useStyles';
 import { Box } from '../../primitives/Box';
 import { Pressable } from '../../primitives/Pressable';
@@ -42,6 +42,15 @@ function Option({ item, picked, full, onPress }: { item: LibraryItem; picked: bo
   );
 }
 
+/** Says who chooses and how many AI picks are left, before anyone runs into the limit. */
+function aiNote(ai: AiUse): string | null {
+  if (!ai.enabled) return null;
+  if (ai.limit === null) return 'An AI model makes the final choice from Peak Fiction\u2019s shortlist. It sees the names of your nine, nothing about you.';
+  const left = Math.max(0, ai.limit - ai.used);
+  if (left === 0) return `You have used today\u2019s ${ai.limit} AI picks. You can keep going: picks now come from Peak Fiction\u2019s own model, and AI picks are back tomorrow.`;
+  return `${left} of ${ai.limit} AI picks left today. After that you can keep going with Peak Fiction\u2019s own model. The AI sees the names of your nine, nothing about you.`;
+}
+
 /**
  * My 3x3: put nine anime or nine manga from your own library on a board and get one title
  * to try next. Asking again gives another.
@@ -58,6 +67,10 @@ export function GridScreen({ topInset, onBack }: { topInset?: number; /** Phone 
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const noun = media === 'anime' ? 'anime' : 'manga';
+  const aiLoaded = useLoad(() => (viewer ? client.gridAi() : Promise.resolve<AiUse>({ enabled: false, used: 0, limit: null })), [viewer?.did ?? null]);
+  // The latest answer carries the freshest count.
+  const ai = answer?.ai ?? (aiLoaded.state === 'done' ? aiLoaded.data : null);
+  const note = ai ? aiNote(ai) : null;
 
   const reset = () => { setAnswer(null); setSeen([]); setProblem(null); };
   const change = (next: number[]) => { kept.chosen[media] = next; setChosen(next); reset(); };
@@ -137,6 +150,7 @@ export function GridScreen({ topInset, onBack }: { topInset?: number; /** Phone 
                     </Box>
                   ))}
                 </Box>
+                {note ? <Text as="p" style={s.note} testID="grid-ai">{note}</Text> : null}
                 {mine.length < SIZE ? (
                   <Text as="p" style={s.note} testID="grid-too-few">{`A 3x3 needs nine ${noun} you have finished or are on now. You have ${mine.length}. Add a few more from Search and come back.`}</Text>
                 ) : null}
@@ -146,7 +160,7 @@ export function GridScreen({ topInset, onBack }: { topInset?: number; /** Phone 
                     <Box style={s.answer} testID="grid-answer">
                       <Text style={s.answerLabel}>{media === 'anime' ? 'Watch this next' : 'Read this next'}</Text>
                       <PickRow as="div" pick={answer.pick} cover="md" last />
-                      {answer.model !== 'peak' ? <Text style={s.count} testID="grid-model">Chosen by an AI model from Peak Fiction's shortlist. It saw the names of your nine, nothing about you.</Text> : null}
+                      <Text style={s.count} testID="grid-model">{answer.model !== 'peak' ? 'Chosen by AI' : 'Chosen by Peak Fiction\u2019s own model'}</Text>
                     </Box>
                   ) : (
                     <Text as="p" style={s.note} testID="grid-none">That is everything close to these nine. Swap a few and ask again.</Text>

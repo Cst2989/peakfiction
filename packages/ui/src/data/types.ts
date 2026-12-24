@@ -122,7 +122,10 @@ export type PickedTitle = { title: TitleSummary; /** What other sites' users sco
 /** start: too little to go on, well-loved titles only. warming: a mix. tuned: all from the reader's taste. */
 export type Recommendations = { stage: 'start' | 'warming' | 'tuned'; signals: number; needed: number; picks: PickedTitle[] };
 /** The answer to a 3x3. `model` is "peak" for our own model, otherwise the name of the outside one that chose. */
-export type GridAnswer = { pick: PickedTitle | null; model: string };
+/** The AI pick: whether it is on, how many the reader has used today, and the daily limit (null when there is none). */
+export type AiUse = { enabled: boolean; used: number; limit: number | null };
+export type GridAnswer = { pick: PickedTitle | null; model: string; ai: AiUse };
 const pick: Check<PickedTitle> = obj<PickedTitle>({ title: titleSummary, outside: nullable(num), reason: str, shared: arr(str), kind: oneOf<PickedTitle["kind"]>(['taste', 'series', 'must']) });
 export const recommendations: Check<Recommendations> = obj<Recommendations>({ stage: oneOf<Recommendations['stage']>(['start', 'warming', 'tuned']), signals: num, needed: num, picks: arr(pick) });
-export const gridAnswer: Check<GridAnswer> = obj<GridAnswer>({ pick: nullable(pick), model: str });
+export const aiUse: Check<AiUse> = obj<AiUse>({ enabled: bool, used: num, limit: nullable(num) });
+export const gridAnswer: Check<GridAnswer> = obj<GridAnswer>({ pick: nullable(pick), model: str, ai: aiUse });

@@ -5,8 +5,8 @@ import type { SearchGroup } from '../screens/search/types';
 import { STATUSES } from '../components/Status/status';
 import type { Status } from '../components/Status/status';
 import { arr, bool, nullable, num, obj, str } from './check';
-import { challenge, pastChallenge, browsePage, recommendations, gridAnswer } from './types';
-import type { Challenge, PastChallenge, BrowsePage, Recommendations, GridAnswer } from './types';
+import { challenge, pastChallenge, browsePage, recommendations, gridAnswer, aiUse } from './types';
+import type { Challenge, PastChallenge, BrowsePage, Recommendations, GridAnswer, AiUse } from './types';
 import { activity, community, dataSource, entry, libraryItem, listDetail, listSummary, rankedTitle, sharedEntry, titleDetail, titleSummary, viewer } from './types';
 import type { Community, ListDetail, ListPatch, ListSummary, SharedEntry } from './types';
 import type { Activity, DataSource, Entry, EntryInput, ImportResult, LibraryItem, RankedTitle, TitleDetail, TitleSummary, Viewer } from './types';
@@ -156,6 +156,10 @@ export function createClient({ baseUrl, token }: ClientOptions) {
     /** One pick from nine of the reader's own titles. `seen` are picks already shown for these nine. */
     async grid(media: 'anime' | 'manga', titles: number[], seen: number[]): Promise<GridAnswer> {
       return gridAnswer(await call('/api/grid', { method: 'POST', body: { media, titles, seen } }));
+    },
+    /** Whether the 3x3's AI pick is on, and how many of today's the reader has used. */
+    async gridAi(): Promise<AiUse> {
+      return obj({ ai: aiUse })(await call('/api/grid')).ai;
     },
     async discover(fresh?: number): Promise<{ popular: RankedTitle[]; peak: RankedTitle[]; season: { label: string; titles: TitleSummary[] } }> {
       return obj({ popular: arr(rankedTitle), peak: arr(rankedTitle), season: obj({ label: str, titles: arr(titleSummary) }) })(await call(`/api/discover${fresh ? `?fresh=${fresh}` : ''}`));

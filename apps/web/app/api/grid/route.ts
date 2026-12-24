@@ -1,4 +1,4 @@
-import { GridError, claudeReranker, loadTagCounts, recommendFromGrid, takeAiTurn } from '@peakfiction/server';
+import { GridError, aiSettings, aiUsedToday, claudeReranker, loadTagCounts, recommendFromGrid, takeAiTurn } from '@peakfiction/server';
 import { HttpError, bodyOf, cached, db, handle, json, requireViewer } from '../../../lib/server';
 
 export const dynamic = 'force-dynamic';
@@ -6,8 +6,17 @@ export const dynamic = 'force-dynamic';
 const ids = (value: unknown, max: number): number[] =>
   Array.isArray(value) ? value.filter((v): v is number => typeof v === 'number' && Number.isInteger(v) && v > 0).slice(0, max) : [];
 
+/** GET → { ai: { enabled, used, limit } }: whether the AI pick is on, and how many of today's the reader has used. */
+export function GET(request: Request): Promise<Response> {
+  return handle(async () => {
+    const did = await requireViewer(request);
+    const ai = aiSettings(process.env);
+    return json({ ai: { enabled: ai.enabled, used: ai.enabled ? await aiUsedToday(db(), did) : 0, limit: ai.limit } });
+  });
+}
+
 /**
- * POST { media, titles: nine ids, seen?: ids already shown } → { pick, model }: one recommendation
+ * POST { media, titles: nine ids, seen?: ids already shown } → { pick, model, ai }: one recommendation
  * from nine titles out of the reader's own library. `model` says who chose: "peak" is our own.
  */
 export function POST(request: Request): Promise<Response> {
@@ -18,13 +27,15 @@ export function POST(request: Request): Promise<Response> {
     const media = 'media' in body && body.media === 'manga' ? 'manga' as const : 'anime' as const;
     const titles = ids('titles' in body ? body.titles : null, 9);
     const seen = ids('seen' in body ? body.seen : null, 200);
+    if (new Set(titles).size !== 9) throw new HttpError(400, 'Pick 9 different titles.');
     const counts = await cached('tagcounts', 3600, () => loadTagCounts(db()));
-    const apiKey = process.env.ANTHROPIC_API_KEY;
-    const limit = Number(process.env.GRID_AI_DAILY_LIMIT ?? 20) || 0;
+    const ai = aiSettings(process.env);
     // The paid model only when a key is set and the reader still has picks left today.
-    const rerank = apiKey && (await takeAiTurn(db(), did, limit)) ? claudeReranker({ apiKey, model: process.env.GRID_AI_MODEL || 'claude-haiku-5-5' }) : undefined;
+    const turn = ai.apiKey ? await takeAiTurn(db(), did, ai.limit) : { allowed: false, used: 0 };
+    const rerank = ai.apiKey && turn.allowed ? claudeReranker({ apiKey: ai.apiKey, model: ai.model }) : undefined;
     try {
-      return json(await recommendFromGrid(db(), did, media, titles, counts, { seen, rerank }));
+      const answer = await recommendFromGrid(db(), did, media, titles, counts, { seen, rerank });
+      return json({ ...answer, ai: { enabled: ai.enabled, used: turn.used, limit: ai.limit } });
     } catch (error) {
       if (error instanceof GridError) throw new HttpError(400, error.message);
       throw error;
