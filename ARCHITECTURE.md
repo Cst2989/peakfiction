@@ -272,3 +272,13 @@ The feed is the entry index read in a ranked order. No separate copy of activity
 - **Paging.** The cursor is `rank|did|rkey`. Keys are compared byte by byte (`COLLATE "C"`) so Postgres and the server agree on ties. A page never shows anything below the point a stream with more to give has reached, so nothing is skipped; a page can therefore be short, and the client just asks for the next.
 - **Caching.** The shared stream is the same for everyone and cached for 20 seconds. `?mine=` answers are private and never cached between people.
 - **In the browser.** TanStack Query keeps the loaded pages while the reader is on another screen. TanStack Virtual draws only the rows on screen. Leaving and coming back restores the exact scroll position with the row heights already known. New activity is checked for quietly and swapped in only while the reader is at the top, so nothing moves under them. The phone app pages the same way but does not yet draw only the visible rows.
+
+## Related titles
+
+`title_relation` holds how titles connect, loaded by `pnpm --filter @peakfiction/catalog import:relations` from the dumps already on disk.
+
+- **Manga to manga** comes typed from MangaBaka (sequel, prequel, side story, spin-off, alternative version, adaptation, original). Parodies, cameos and crossovers are left out: they are mostly fan works.
+- **Anime to anime** comes from the anime-offline-database, which says two anime are related but not how. They show without a label, series and films first, then by year.
+- **Manga to anime** is in neither dump. MangaBaka flags the manga that have an anime; for those we pair the two when a name matches exactly. It is a guess and can be wrong for two works with the same name.
+
+The title page follows relations up to three steps (`listRelated`), so season one reaches season three. It only steps through a series or a film: specials such as music videos are linked to unrelated shows and would drag those in.

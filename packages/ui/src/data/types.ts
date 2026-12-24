@@ -31,6 +31,7 @@ export type TitleDetail = TitleSummary & {
   adult: boolean;
   description: string | null;
   coverLarge: string | null;
+  related: Array<{ title: TitleSummary; relation: string | null }>;
   ratings: Array<{ site: string; score: number; votes: number | null }>;
   source: { name: string; url: string; licence: string; attribution: string };
 };
@@ -67,6 +68,7 @@ export const titleDetail: Check<TitleDetail> = obj<TitleDetail>({
   adult: bool,
   description: nullable(str),
   coverLarge: nullable(str),
+  related: arr(obj({ title: titleSummary, relation: nullable(str) })),
   ratings: arr(obj({ site: str, score: num, votes: nullable(num) })),
   source: obj({ name: str, url: str, licence: str, attribution: str }),
 });

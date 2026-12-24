@@ -219,6 +219,48 @@ function RatingLine({ community }: { community: Community }) {
   );
 }
 
+const RELATED_SHOWN = 6;
+
+/** One row of related titles of one kind. Long rows start with the first few. */
+function RelatedRow({ name, items, testID }: { name: string; items: TitleDetail['related']; testID: string }) {
+  const s = useStyles(styles);
+  const [all, setAll] = useState(false);
+  if (items.length === 0) return null;
+  const shown = all ? items : items.slice(0, RELATED_SHOWN);
+  return (
+    <Box style={s.fact}>
+      <Text style={s.factLabel}>{name}</Text>
+      <PosterGrid testID={testID}>
+        {shown.map(({ title: t, relation }) => (
+          <Poster key={t.id} title={t.title} meta={relation ? `${relation} · ${titleMeta(t)}` : titleMeta(t)} cover={t.cover} href={titleHref(t.id)} />
+        ))}
+      </PosterGrid>
+      {items.length > RELATED_SHOWN ? (
+        <Box style={s.back}>
+          <Button size="sm" variant="ghost" onPress={() => setAll((v) => !v)} testID={`${testID}-more`}>{all ? 'Show fewer' : `Show all ${items.length}`}</Button>
+        </Box>
+      ) : null}
+    </Box>
+  );
+}
+
+/** Sequels, prequels, side stories and the manga or anime version, so the reader can jump between them. */
+function Related({ title }: { title: TitleDetail }) {
+  const s = useStyles(styles);
+  if (title.related.length === 0) return null;
+  const anime = title.related.filter((r) => r.title.media === 'anime');
+  const manga = title.related.filter((r) => r.title.media === 'manga');
+  // The other medium first: it is the jump people most often want.
+  const rows = title.media === 'anime'
+    ? [<RelatedRow key="m" name="Manga" items={manga} testID="related-manga" />, <RelatedRow key="a" name="Anime" items={anime} testID="related-anime" />]
+    : [<RelatedRow key="a" name="Anime" items={anime} testID="related-anime" />, <RelatedRow key="m" name="Manga" items={manga} testID="related-manga" />];
+  return (
+    <Section title="Related">
+      <Box style={s.relatedRows} testID="title-related">{rows}</Box>
+    </Section>
+  );
+}
+
 /** What the title is about. Long ones start folded. */
 function About({ title }: { title: TitleDetail }) {
   const s = useStyles(styles);
@@ -425,6 +467,7 @@ export function TitleScreen({ id, topInset, onBack }: { id: number; topInset?: n
                 </Box> : null}
               <About title={loaded.data.title} />
               <Facts title={loaded.data.title} />
+              <Related title={loaded.data.title} />
               {community.state === 'loading' ? <CommunitySkeleton /> : null}
               {community.state === 'done' ? <CommunitySection title={loaded.data.title} community={community.data} /> : null}
             </Box>

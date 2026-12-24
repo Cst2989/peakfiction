@@ -620,6 +620,7 @@ body { display: flex; flex-direction: column; }
 .TitleScreen_names { flex: 1 1 0%; gap: var(--space-3); }
 .TitleScreen_titleBlock { gap: var(--space-1); }
 .TitleScreen_stack { gap: var(--space-3); }
+.TitleScreen_relatedRows { gap: var(--space-5); }
 .TitleScreen_title { font-family: var(--font-display); font-size: 1.25rem; line-height: 1.3; font-weight: 700; letter-spacing: normal; color: var(--ink); }
 .TitleScreen_native { font-family: var(--font-sans); font-size: 0.9375rem; line-height: 1.4666666666666666; font-weight: 500; letter-spacing: normal; color: var(--ink-muted); }
 .TitleScreen_meta { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink-muted); }

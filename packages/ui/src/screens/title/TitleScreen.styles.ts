@@ -16,6 +16,7 @@ export const styles = defineStyles('TitleScreen', {
     names: { flex: 1, gap: t.space[3] },
     titleBlock: { gap: t.space[1] },
     stack: { gap: t.space[3] },
+    relatedRows: { gap: t.space[5] },
     title: { textStyle: 'title', color: t.color.ink },
     native: { textStyle: 'body', color: t.color.inkMuted },
     meta: { textStyle: 'body-sm', color: t.color.inkMuted },

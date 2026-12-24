@@ -294,3 +294,18 @@ export const listItem = pgTable(
   },
   (t) => [primaryKey({ columns: [t.did, t.rkey, t.position] }), index('list_item_title').on(t.titleId)],
 );
+
+/**
+ * How one title relates to another, as the open dumps we load say: a sequel, a side story,
+ * the anime of a manga. One row per direction. `kind` describes `relatedId` as seen from
+ * `titleId`: "sequel" means the related title is the sequel.
+ */
+export const titleRelation = pgTable(
+  'title_relation',
+  {
+    titleId: bigint('title_id', { mode: 'number' }).notNull().references(() => title.id),
+    relatedId: bigint('related_id', { mode: 'number' }).notNull().references(() => title.id),
+    kind: text('kind').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.titleId, t.relatedId] })],
+);

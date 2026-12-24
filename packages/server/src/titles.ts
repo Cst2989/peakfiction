@@ -35,6 +35,8 @@ export type TitleDetail = TitleSummary & {
   coverLarge: string | null;
   /** What other sites' users scored it, out of 10. `combined` is the source's own average across sites. */
   ratings: Array<{ site: string; score: number; votes: number | null }>;
+  /** Sequels, prequels, side stories and the manga or anime version, nearest first. */
+  related: RelatedTitle[];
   source: { name: string; url: string; licence: string; attribution: string };
 };
 
@@ -93,6 +95,52 @@ export async function getTitleRow(db: Db, id: number): Promise<TitleRow | null> 
 export async function externalIdsOf(db: Db, id: number): Promise<Array<{ site: string; id: string }>> {
   const rows = await db.select({ site: titleExternalId.site, id: titleExternalId.externalId }).from(titleExternalId).where(eq(titleExternalId.titleId, id)).orderBy(asc(titleExternalId.site));
   return rows;
+}
+
+export type RelatedTitle = { title: TitleSummary; /** How it relates, in words, when the source says: "Sequel", "Side story". Null when it only says they are related. */ relation: string | null };
+
+const RELATION_WORDS: Readonly<Record<string, string>> = {
+  sequel: 'Sequel', prequel: 'Prequel', side_story: 'Side story', spin_off: 'Spin-off', alternative: 'Alternative version',
+  adaptation: 'Adaptation', source: 'Original', parent: 'Main story', remake: 'Remake',
+};
+// Full works before extras, so a season or a film is not buried under its specials.
+const FORMAT_ORDER: Readonly<Record<string, number>> = { tv: 0, movie: 1, ona: 2, ova: 3, special: 4 };
+
+/**
+ * Titles connected to this one, following relations up to three steps: season one reaches
+ * season three through season two, and the manga through whichever season is linked to it.
+ * Only a series or a film is stepped through: specials such as music videos are linked to
+ * several unrelated shows at once and would pull those in.
+ * Titles one step away come first. Adult titles only show on an adult title's page.
+ */
+export async function listRelated(db: Db, row: TitleRow, limit = 60): Promise<RelatedTitle[]> {
+  const found = (await db.execute(sql`
+    with recursive walk(id, depth) as (
+      select r.related_id, 1 from title_relation r where r.title_id = ${row.id}
+      union
+      select r.related_id, w.depth + 1 from walk w
+      join title via on via.id = w.id and (via.media = 'manga' or via.format in ('tv', 'movie'))
+      join title_relation r on r.title_id = w.id where w.depth < 3 and r.related_id <> ${row.id}
+    ),
+    nearest as (select id, min(depth) as depth from walk where id <> ${row.id} group by id)
+    select n.id, n.depth, d.kind
+    from nearest n
+    join title t on t.id = n.id and t.removed_at is null and (${row.nsfw} or not t.nsfw)
+    left join title_relation d on d.title_id = ${row.id} and d.related_id = n.id
+    order by n.depth, t.year nulls last, t.id
+    limit ${limit}`)) as unknown as Array<{ id: number | string; depth: number; kind: string | null }>;
+  if (found.length === 0) return [];
+  const ids = found.map((f) => Number(f.id));
+  const rows = await db.select().from(title).where(sql`${title.id} in (${sql.join(ids.map((i) => sql`${i}`), sql`, `)})`);
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const out: Array<RelatedTitle & { depth: number; row: TitleRow }> = [];
+  for (const f of found) {
+    const r = byId.get(Number(f.id));
+    if (r) out.push({ title: summarize(r, []), relation: f.kind ? RELATION_WORDS[f.kind] ?? null : null, depth: f.depth, row: r });
+  }
+  const order = (r: TitleRow) => FORMAT_ORDER[r.format] ?? 2;
+  out.sort((a, b) => order(a.row) - order(b.row) || (a.row.year ?? 9999) - (b.row.year ?? 9999) || a.row.id - b.row.id);
+  return out.map(({ title: t, relation }) => ({ title: t, relation }));
 }
 
 /**
@@ -160,6 +208,7 @@ export async function getTitleDetail(db: Db, id: number): Promise<TitleDetail | 
     description: cleanDescription(row.synopsis),
     coverLarge: coverSrcLarge(row.coverUrl),
     ratings,
+    related: await listRelated(db, row),
     source,
   };
 }
