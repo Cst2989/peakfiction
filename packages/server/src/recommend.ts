@@ -178,6 +178,10 @@ export async function loadTagCounts(db: Db): Promise<TagCounts> {
 }
 
 const listOf = (values: Array<string | number>) => sql.join(values.map((v) => sql`${v}`), sql`, `);
+/** Not a sequel, film or spin-off of anything in the person's library, whichever way round the catalog links them. */
+const notRelated = (did: string, id: ReturnType<typeof sql>) => sql`
+  and not exists (select 1 from title_relation r join entry e on e.title_id = r.title_id where e.did = ${did} and r.related_id = ${id})
+  and not exists (select 1 from title_relation r join entry e on e.title_id = r.related_id where e.did = ${did} and r.title_id = ${id})`;
 const IN_GENRE = 500;
 const PER_TAG = 70;
 
@@ -197,12 +201,12 @@ export async function likedOf(db: Db, did: string, only?: number[]): Promise<Lik
  * Titles worth scoring for a taste: the best known ones for each of its strongest tags,
  * and whatever is related to the titles behind it. Nothing the person already has.
  */
-export async function candidatesFor(db: Db, taste: Taste, counts: TagCounts, filter: PickFilter, did: string | null): Promise<Candidate[]> {
+export async function candidatesFor(db: Db, taste: Taste, counts: TagCounts, filter: PickFilter, did: string | null, opts: { /** Leave out sequels, films and spin-offs of what the person already has. */ unknownOnly?: boolean } = {}): Promise<Candidate[]> {
   const of = (tag: string) => counts.get(tag)?.[filter.media] ?? 0;
   const strongest = [...taste.weights].filter(([tag, w]) => w > 0 && of(tag) > 0).sort((a, b) => b[1] - a[1]).slice(0, 16).map(([tag]) => tag);
   if (strongest.length === 0) return [];
   // tag_title holds each tag's titles best known first, without adult or removed ones: a short read of one index.
-  const notMine = (id: ReturnType<typeof sql>) => did ? sql`and not exists (select 1 from entry e where e.did = ${did} and e.title_id = ${id})` : sql``;
+  const notMine = (id: ReturnType<typeof sql>) => did ? sql`and not exists (select 1 from entry e where e.did = ${did} and e.title_id = ${id}) ${opts.unknownOnly ? notRelated(did, id) : sql``}` : sql``;
   const done = filter.finished ? sql`and x.finished` : sql``;
   const parts = [];
   if (filter.genre) {
@@ -221,7 +225,7 @@ export async function candidatesFor(db: Db, taste: Taste, counts: TagCounts, fil
   const genre = filter.genre ? sql`and (select true from title_tag f where f.title_id = t.id and lower(f.tag) = ${filter.genre} limit 1)` : sql``;
   const ok = sql`t.media = ${filter.media} and not t.nsfw and t.removed_at is null ${notMine(sql`t.id`)} ${finished} ${genre}`;
   const loved = taste.liked.filter((l) => l.weight >= 1).slice(0, 25).map((l) => l.id);
-  if (loved.length) parts.push(sql`select t.id, true as related from title_relation r join title t on t.id = r.related_id where r.title_id in (${listOf(loved)}) and ${ok}`);
+  if (loved.length && !opts.unknownOnly) parts.push(sql`select t.id, true as related from title_relation r join title t on t.id = r.related_id where r.title_id in (${listOf(loved)}) and ${ok}`);
   const rows = (await db.execute(sql`
     with found as (${sql.join(parts, sql` union all `)}),
     ids as (select id, bool_or(related) as related from found group by id)
@@ -263,8 +267,9 @@ const told = (t: Described): { title: TitleSummary; description: string | null }
  * rated on other sites. For manga the rating is pulled toward the middle when few people
  * voted, so a title with a hundred perfect scores does not beat one with a hundred thousand good ones.
  */
-export async function mustSeeOrder(db: Db, filter: PickFilter, did: string | null, limit = 30): Promise<Slot[]> {
-  const mine = did ? sql`and not exists (select 1 from entry e where e.did = ${did} and e.title_id = t.id)` : sql``;
+export async function mustSeeOrder(db: Db, filter: PickFilter, did: string | null, limit = 30, known: string[] = []): Promise<Slot[]> {
+  // Nothing the person has, and nothing from a series they already know.
+  const mine = did ? sql`and not exists (select 1 from entry e where e.did = ${did} and e.title_id = t.id) ${notRelated(did, sql`t.id`)}` : sql``;
   const status = filter.finished ? sql`and t.status in ('finished', 'completed')` : sql`and t.status in ('finished', 'ongoing', 'completed', 'releasing', 'hiatus')`;
   const rating = sql`(select r.score from title_rating r where r.title_id = t.id and r.site = 'combined') as outside`;
   // With a genre, its ready-ordered list is read; without, titles themselves in order.
@@ -287,7 +292,7 @@ export async function mustSeeOrder(db: Db, filter: PickFilter, did: string | nul
       return { id: Number(r.id), name: r.name, outside, value };
     })
     .sort((a, b) => b.value - a.value || a.id - b.id);
-  const perSeries = new Map<string, number>();
+  const perSeries = new Map<string, number>(known.map((name) => [seriesKey(name), 1]));
   const kept = scored.filter((r) => {
     const key = seriesKey(r.name);
     const n = perSeries.get(key) ?? 0;
@@ -335,23 +340,27 @@ export const PICKS_PAGE = 10;
 
 /**
  * What to watch or read next, as an ordered list of ids with reasons. Cheap to keep; pages are cut from it.
+ * Only titles the person does not know: nothing in their library, and no sequel, film or spin-off of anything in it.
  * - start (under 3 signals, or signed out): well-loved titles only.
  * - warming (3 to 9): taste picks and well-loved titles, turn about.
  * - tuned (10 or more): taste picks.
  */
 export async function recommendOrder(db: Db, did: string | null, filter: PickFilter, counts: TagCounts, limit = 30): Promise<PickOrder> {
-  const taste = did ? tasteOf(await likedOf(db, did), counts) : tasteOf([], counts);
+  const library = did ? await likedOf(db, did) : [];
+  const taste = tasteOf(library, counts);
+  // Discover is for finding something new: nothing from a series already in the library, whatever its status there.
+  const known = library.map((l) => l.name);
   const stage = stageOf(taste.signals);
   const base = { stage, signals: taste.signals, needed: SIGNALS_TO_TUNE };
-  if (stage === 'start') return { ...base, order: await mustSeeOrder(db, filter, did, limit) };
-  const ranked = rank(taste, await candidatesFor(db, taste, counts, filter, did), counts, filter.media).slice(0, limit);
+  if (stage === 'start') return { ...base, order: await mustSeeOrder(db, filter, did, limit, known) };
+  const ranked = rank(taste, await candidatesFor(db, taste, counts, filter, did, { unknownOnly: true }), counts, filter.media, { avoid: known, newOnly: true }).slice(0, limit);
   const mine: Slot[] = ranked.map((r) => {
     const why = reasonFor(taste, r.candidate, counts);
     return { id: r.candidate.id, outside: r.candidate.outside, reason: why.reason, shared: why.shared, kind: r.candidate.related ? 'series' : 'taste' };
   });
   if (stage === 'tuned' && mine.length >= 6) return { ...base, order: mine };
   // Not enough to go on, or a filter left too few: fill with well-loved titles, turn about.
-  const loved = (await mustSeeOrder(db, filter, did, limit)).filter((m) => !mine.some((p) => p.id === m.id));
+  const loved = (await mustSeeOrder(db, filter, did, limit, known)).filter((m) => !mine.some((p) => p.id === m.id));
   const order: Slot[] = [];
   for (let i = 0; order.length < limit && (i < mine.length || i < loved.length); i++) {
     const a = mine[i];
