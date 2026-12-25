@@ -49,22 +49,25 @@ export async function fillSynopses(db: Db, titleIds: number[]): Promise<void> {
     if (rows.length === 0) return;
     const groups: Array<typeof rows> = [];
     for (let i = 0; i < rows.length; i += PER_REQUEST) groups.push(rows.slice(i, i + PER_REQUEST));
-    await Promise.all(groups.map(async (group) => {
-      const found = await ask(group.map((r) => r.kitsu));
-      for (const r of group) {
-        // Only what Kitsu answered about: a title it skipped is asked for again another time.
-        const got = found.get(r.kitsu);
-        if (got === undefined) continue;
-        await db.execute(sql`update title set synopsis = ${got.synopsis}, synopsis_rights = ${KITSU_RIGHTS} where id = ${Number(r.id)} and synopsis is null`);
-        // The English name, so links and share cards can use the name most readers know.
-        if (got.english) {
-          await db.execute(sql`insert into data_source (id, name, url, licence, licence_url, attribution, notes)
-            values ('kitsu', 'Kitsu', 'https://kitsu.app', 'Kitsu API terms', 'https://kitsu.docs.apiary.io', 'Descriptions and English names from Kitsu.', 'Looked up one title at a time, when a reader opens it.')
-            on conflict (id) do nothing`);
-          await db.execute(sql`insert into title_name (title_id, source, position, text, lang, kind) values (${Number(r.id)}, 'kitsu', 0, ${got.english}, 'en', 'official') on conflict do nothing`);
-        }
-      }
-    }));
+    const answers = await Promise.all(groups.map((group) => ask(group.map((r) => r.kitsu))));
+    // Only what Kitsu answered about: a title it skipped is asked for again another time.
+    const got = rows.flatMap((r, i) => {
+      const found = answers[Math.floor(i / PER_REQUEST)]?.get(r.kitsu);
+      return found ? [{ id: Number(r.id), ...found }] : [];
+    });
+    if (got.length === 0) return;
+    // All of it in three statements, not three per title: each one is a trip to the database.
+    await db.execute(sql`update title t set synopsis = v.synopsis, synopsis_rights = ${KITSU_RIGHTS}
+      from (values ${sql.join(got.map((g) => sql`(${g.id}::bigint, ${g.synopsis}::text)`), sql`, `)}) as v(id, synopsis)
+      where t.id = v.id and t.synopsis is null`);
+    // The English name, so links and share cards can use the name most readers know.
+    const named = got.flatMap((g) => (g.english ? [{ id: g.id, english: g.english }] : []));
+    if (named.length === 0) return;
+    await db.execute(sql`insert into data_source (id, name, url, licence, licence_url, attribution, notes)
+      values ('kitsu', 'Kitsu', 'https://kitsu.app', 'Kitsu API terms', 'https://kitsu.docs.apiary.io', 'Descriptions and English names from Kitsu.', 'Looked up one title at a time, when a reader opens it.')
+      on conflict (id) do nothing`);
+    await db.execute(sql`insert into title_name (title_id, source, position, text, lang, kind)
+      values ${sql.join(named.map((n) => sql`(${n.id}, 'kitsu', 0, ${n.english}, 'en', 'official')`), sql`, `)} on conflict do nothing`);
   } catch {
     // Kitsu slow or away: the page shows without a description and tries again next time.
   }

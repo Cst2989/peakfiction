@@ -1,8 +1,9 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '../../components/Button/Button';
 import { Challenge } from '../../components/Challenge/Challenge';
 import { Choice, ChoiceGroup } from '../../components/Choice/Choice';
+import { ErrorPanel } from '../../components/ErrorPanel/ErrorPanel';
 import { GridTeaser } from '../../components/GridTeaser/GridTeaser';
 import { Page } from '../../components/Page/Page';
 import { PickRow } from '../../components/PickRow/PickRow';
@@ -12,7 +13,7 @@ import { Skeleton } from '../../components/Skeleton/Skeleton';
 import { Tabs } from '../../components/Tabs/Tabs';
 import { useAppData, useLoad } from '../../data/AppData';
 import { titleHref, titleMeta } from '../../data/format';
-import type { Recommendations } from '../../data/types';
+import type { PickedTitle, Recommendations } from '../../data/types';
 import { useBreakpoint } from '../../engine/useBreakpoint';
 import { useStyles } from '../../engine/useStyles';
 import { Box } from '../../primitives/Box';
@@ -26,7 +27,6 @@ const GENRES: ReadonlyArray<{ key: string; label: string }> = [
   ['action', 'Action'], ['adventure', 'Adventure'], ['comedy', 'Comedy'], ['drama', 'Drama'], ['fantasy', 'Fantasy'], ['romance', 'Romance'], ['sci-fi', 'Sci-fi'], ['slice of life', 'Slice of life'],
   ['mystery', 'Mystery'], ['psychological', 'Psychological'], ['supernatural', 'Supernatural'], ['horror', 'Horror'], ['thriller', 'Thriller'], ['sports', 'Sports'], ['historical', 'Historical'], ['music', 'Music'],
 ].map(([key, label]) => ({ key: key as string, label: label as string }));
-const FIRST = 10;
 const SHORT = 6;
 // What the reader last chose, so coming back from a title shows the same list.
 const lastPick: { media: Media; genre: string | null; finished: boolean } = { media: 'anime', genre: null, finished: false };
@@ -47,7 +47,6 @@ function ForYou() {
   const [media, setMedia] = useState<Media>(lastPick.media);
   const [genre, setGenre] = useState<string | null>(lastPick.genre);
   const [finished, setFinished] = useState(lastPick.finished);
-  const [all, setAll] = useState(false);
   const [allGenres, setAllGenres] = useState(false);
   // The common ones first; the rest behind "More", unless one of them is the one chosen.
   const genres = allGenres || GENRES.slice(SHORT).some((g) => g.key === genre) ? GENRES : GENRES.slice(0, SHORT);
@@ -56,7 +55,6 @@ function ForYou() {
     setMedia(lastPick.media);
     setGenre(lastPick.genre);
     setFinished(lastPick.finished);
-    setAll(false);
   };
   const who = viewer === undefined ? 'unknown' : viewer ? viewer.did : 'nobody';
   const loaded = useLoad(
@@ -68,7 +66,22 @@ function ForYou() {
   const tuned = data?.stage === 'tuned';
   const heading = tuned || data?.stage === 'warming' ? 'For you' : media === 'anime' ? 'Must watch' : 'Must read';
   const note = data ? stageNote(data, media, Boolean(viewer)) : null;
-  const shown = data ? (all ? data.picks : data.picks.slice(0, FIRST)) : [];
+  const asked = `${who}:${media}:${genre ?? ''}:${finished}:${libraryVersion}`;
+  // Picks come ten at a time. The pages after the first are kept here, and dropped when the question changes.
+  const [extra, setExtra] = useState<{ asked: string; picks: PickedTitle[]; next: number | null; state: 'idle' | 'loading' | 'error' } | null>(null);
+  useEffect(() => { setExtra(null); }, [asked]);
+  const mine = extra && extra.asked === asked ? extra : null;
+  const shown = data ? [...data.picks, ...(mine?.picks ?? [])] : [];
+  const next = mine ? mine.next : data?.next ?? null;
+  const showMore = () => {
+    if (next === null || mine?.state === 'loading') return;
+    const had = mine?.picks ?? [];
+    setExtra({ asked, picks: had, next, state: 'loading' });
+    client.recommend({ media, genre, finished, offset: next }, libraryVersion || undefined).then(
+      (page) => setExtra((now) => (now && now.asked === asked ? { asked, picks: [...had, ...page.picks], next: page.next, state: 'idle' } : now)),
+      () => setExtra((now) => (now && now.asked === asked ? { ...now, state: 'error' } : now)),
+    );
+  };
   return (
     <Section title={heading}>
       <Box style={s.filters}>
@@ -84,15 +97,17 @@ function ForYou() {
       </Box>
       {note ? <Text as="p" style={s.note} testID="discover-stage">{note}</Text> : null}
       {loaded.state === 'loading' ? <Skeleton kind="feed" count={5} cover={wide ? 'md' : 'feed'} label="Finding titles for you" testID="discover-picks-loading" /> : null}
-      {loaded.state === 'error' ? <Text as="p" style={s.note} testID="discover-picks-error">{loaded.message}</Text> : null}
+      {loaded.state === 'error' ? <Box style={s.failed}><ErrorPanel title="The picks did not load" message={loaded.message} onRetry={loaded.reload} testID="discover-picks-error" /></Box> : null}
       {data && data.picks.length === 0 ? <Text as="p" style={s.note} testID="discover-picks-empty">Nothing fits these filters. Try another genre.</Text> : null}
       {shown.length > 0 ? (
         <Box as="ul" style={s.list} testID="discover-picks">
           {shown.map((p, i) => <PickRow key={p.title.id} pick={p} show="about" cover={wide ? 'md' : 'feed'} last={i === shown.length - 1} />)}
         </Box>
       ) : null}
-      {data && !all && data.picks.length > FIRST ? (
-        <Box style={s.more}><Button size="sm" variant="secondary" onPress={() => setAll(true)} testID="discover-more">{`Show ${data.picks.length - FIRST} more`}</Button></Box>
+      {mine?.state === 'loading' ? <Skeleton kind="feed" count={3} cover={wide ? 'md' : 'feed'} label="Finding more titles" testID="discover-more-loading" /> : null}
+      {mine?.state === 'error' ? <Text as="p" style={s.note} testID="discover-more-error">Could not load more. Try again.</Text> : null}
+      {data && next !== null && mine?.state !== 'loading' ? (
+        <Box style={s.more}><Button size="sm" variant="secondary" onPress={showMore} testID="discover-more">Show more</Button></Box>
       ) : null}
     </Section>
   );

@@ -328,6 +328,20 @@ export const tagStat = pgTable('tag_stat', {
   manga: integer('manga').notNull().default(0),
 });
 
+/**
+ * Every tag with the titles that carry it, ready ordered: "the best known sports manga" is then
+ * read straight off the index. Worked out from title_tag and title, which stay the truth.
+ * Adult and removed titles are left out. Rebuilt by `refreshTagTitles` after an import.
+ */
+export const tagTitle = pgTable('tag_title', {
+  media: media('media').notNull(),
+  /** In lower case. */
+  tag: text('tag').notNull(),
+  popularity: integer('popularity').notNull(),
+  titleId: bigint('title_id', { mode: 'number' }).notNull(),
+  finished: boolean('finished').notNull(),
+}, (t) => [uniqueIndex('tag_title_walk').on(t.media, t.tag, t.popularity.desc(), t.titleId)]);
+
 /** How many times a person used the paid model on a day (UTC, YYYY-MM-DD), so one person cannot run up the bill. */
 export const aiUse = pgTable('ai_use', {
   did: text('did').notNull(),

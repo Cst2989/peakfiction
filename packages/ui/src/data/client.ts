@@ -162,9 +162,9 @@ export function createClient({ baseUrl, token }: ClientOptions) {
       const what = 'tag' in by ? `tag=${encodeURIComponent(by.tag)}` : `creator=${encodeURIComponent(by.creator)}`;
       return browsePage(await call(`/api/browse?${what}&media=${opts.media}${opts.offset ? `&offset=${opts.offset}` : ''}`));
     },
-    /** What to watch or read next. `fresh` changes when the library does, so a stale copy is not reused. */
-    async recommend(opts: { media: 'anime' | 'manga'; genre?: string | null; finished?: boolean }, fresh?: number): Promise<Recommendations> {
-      return recommendations(await call(`/api/recommend?media=${opts.media}${opts.genre ? `&genre=${encodeURIComponent(opts.genre)}` : ''}${opts.finished ? '&finished=1' : ''}${fresh ? `&fresh=${fresh}` : ''}`));
+    /** What to watch or read next, ten at a time: pass the last answer's `next` as `offset` for more. `fresh` changes when the library does, so a stale copy is not reused. */
+    async recommend(opts: { media: 'anime' | 'manga'; genre?: string | null; finished?: boolean; offset?: number }, fresh?: number): Promise<Recommendations> {
+      return recommendations(await call(`/api/recommend?media=${opts.media}${opts.offset ? `&offset=${opts.offset}` : ''}${opts.genre ? `&genre=${encodeURIComponent(opts.genre)}` : ''}${opts.finished ? '&finished=1' : ''}${fresh ? `&fresh=${fresh}` : ''}`));
     },
     /** One pick from nine of the reader's own titles. `seen` are picks already shown for these nine. */
     async grid(media: 'anime' | 'manga', titles: number[], seen: number[]): Promise<GridAnswer> {

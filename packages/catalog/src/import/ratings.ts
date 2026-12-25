@@ -12,6 +12,7 @@ import { sql } from 'drizzle-orm';
 import { connect } from '../db';
 import type { Db } from '../db';
 import { externalIdFromUrl } from './aod-parse';
+import { refreshTagTitles } from '../tag-titles';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 const BATCH = 2000;
@@ -96,6 +97,7 @@ try {
   // Anime: released and listed on most sites first, then by score. An unreleased anime's score is a handful of hopeful votes.
   await db.execute(sql`update title t set popularity = (select case when count(*) >= 9 and t.status in ('finished', 'ongoing') then 2000 when count(*) >= 6 then 1000 else 0 end from title_external_id x where x.title_id = t.id) + coalesce((select round(r.score * 10)::int from title_rating r where r.title_id = t.id and r.site = 'combined'), 0) where t.media = 'anime'`);
   await db.execute(sql`insert into tag_stat (tag, anime, manga) select lower(g.tag), count(*) filter (where g.source = 'aod'), count(*) filter (where g.source <> 'aod') from title_tag g group by 1 on conflict (tag) do update set anime = excluded.anime, manga = excluded.manga`);
+  await refreshTagTitles(db);
   console.log('popularity and tag counts updated');
 } finally {
   await close();

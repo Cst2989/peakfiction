@@ -131,13 +131,13 @@ export const browsePage: Check<BrowsePage> = obj<BrowsePage>({ name: str, counts
 /** One recommended title, with why it is here. */
 export type PickedTitle = { title: TitleSummary; /** What other sites' users scored it, out of 10. */ outside: number | null; reason: string; /** What it is about, in a few sentences. */ description: string | null; /** Tags it shares with the reader's taste. */ shared: string[]; kind: 'taste' | 'series' | 'must' };
 /** start: too little to go on, well-loved titles only. warming: a mix. tuned: all from the reader's taste. */
-export type Recommendations = { stage: 'start' | 'warming' | 'tuned'; signals: number; needed: number; picks: PickedTitle[] };
+export type Recommendations = { stage: 'start' | 'warming' | 'tuned'; signals: number; needed: number; picks: PickedTitle[]; /** Where the next ten start. Null at the end. */ next: number | null };
 /** The answer to a 3x3. `model` is "peak" for our own model, otherwise the name of the outside one that chose. */
 /** The AI pick: whether it is on, how many the reader has used today, and the daily limit (null when there is none). */
 export type AiUse = { enabled: boolean; used: number; limit: number | null };
 export type GridAnswer = { pick: PickedTitle | null; model: string; ai: AiUse };
 const pick: Check<PickedTitle> = obj<PickedTitle>({ title: titleSummary, outside: nullable(num), reason: str, description: nullable(str), shared: arr(str), kind: oneOf<PickedTitle["kind"]>(['taste', 'series', 'must']) });
-export const recommendations: Check<Recommendations> = obj<Recommendations>({ stage: oneOf<Recommendations['stage']>(['start', 'warming', 'tuned']), signals: num, needed: num, picks: arr(pick) });
+export const recommendations: Check<Recommendations> = obj<Recommendations>({ stage: oneOf<Recommendations['stage']>(['start', 'warming', 'tuned']), signals: num, needed: num, picks: arr(pick), next: nullable(num) });
 export const aiUse: Check<AiUse> = obj<AiUse>({ enabled: bool, used: num, limit: nullable(num) });
 export const gridAnswer: Check<GridAnswer> = obj<GridAnswer>({ pick: nullable(pick), model: str, ai: aiUse });
 export const feedList: Check<FeedList> = obj<FeedList>({ owner: viewer, list: listSummary, following: bool });

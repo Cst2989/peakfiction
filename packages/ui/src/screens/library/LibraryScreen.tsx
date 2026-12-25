@@ -1,4 +1,5 @@
 'use client';
+import { ErrorPanel } from '../../components/ErrorPanel/ErrorPanel';
 import { Choice, ChoiceGroup } from '../../components/Choice/Choice';
 import { useEffect, useState } from 'react';
 import { Button } from '../../components/Button/Button';
@@ -115,7 +116,7 @@ export function LibraryScreen({ topInset, status }: { topInset?: number; /** Ope
       ) : (viewer === undefined && items.length === 0) || loaded.state === 'loading' ? (
         <Skeleton kind="rows" count={8} cover="sm" label="Loading your library" testID="library-loading" />
       ) : loaded.state === 'error' ? (
-        <Empty title="Your library did not load" text={loaded.message} />
+        <ErrorPanel title="Your library did not load" message={loaded.message} onRetry={loaded.reload} testID="library-error" />
       ) : items.length === 0 ? (
         <Empty title="Nothing here yet" text="Find an anime or manga and add it. It shows up here." action={{ label: 'Search titles', href: '/search', testID: 'library-search' }} />
       ) : (

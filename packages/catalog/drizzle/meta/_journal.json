@@ -127,6 +127,13 @@
       "when": 1798180000000,
       "tag": "0017_release_event",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798270000000,
+      "tag": "0018_tag_title",
+      "breakpoints": true
     }
   ]
 }

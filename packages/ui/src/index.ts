@@ -13,6 +13,7 @@ export { Page } from './components/Page/Page';
 export { Panel } from './components/Panel/Panel';
 export { Poster, PosterGrid } from './components/Poster/Poster';
 export { EmptyState } from './components/EmptyState/EmptyState';
+export { ErrorPanel } from './components/ErrorPanel/ErrorPanel';
 export { ProgressBar } from './components/ProgressBar/ProgressBar';
 export { RankRow } from './components/RankRow/RankRow';
 export { Score } from './components/Score/Score';

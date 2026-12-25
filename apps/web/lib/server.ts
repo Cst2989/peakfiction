@@ -117,7 +117,7 @@ export async function handle(run: () => Promise<Response>): Promise<Response> {
     if (error instanceof NotFoundError) return json({ error: error.message }, 404);
     if (error instanceof NeedsNewSignInError) return json({ error: error.message }, 403);
     console.error('request failed', error);
-    return json({ error: 'Something went wrong on our side' }, 500);
+    return json({ error: 'Something went wrong on our side. Try again in a moment.' }, 500);
   }
 }
 

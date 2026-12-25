@@ -30,15 +30,40 @@ export function browseTerm(raw: string | null | undefined): string | null {
   return term.length >= 1 && term.length <= 120 ? term : null;
 }
 
+/** A tag's page, read off the ready-ordered list (tag_title): the same cost for a rare tag as for "comedy". */
+async function tagPage(db: Db, tag: string, media: Media, offset: number): Promise<{ name: string | null; counts: { anime: number; manga: number }; ids: number[] }> {
+  const term = tag.toLowerCase();
+  const [head] = (await db.execute(sql`
+    select (select m.tag from title_tag m where lower(m.tag) = ${term} order by m.tag limit 1) as name,
+      (select count(*)::int from tag_title x where x.media = 'anime' and x.tag = ${term}) as anime,
+      (select count(*)::int from tag_title x where x.media = 'manga' and x.tag = ${term}) as manga`)) as unknown as Array<{ name: string | null; anime: number; manga: number }>;
+  const found = (await db.execute(sql`
+    select x.title_id as id from tag_title x where x.media = ${media} and x.tag = ${term}
+    order by x.popularity desc, x.title_id limit ${PAGE + 1} offset ${offset}`)) as unknown as Array<{ id: number | string }>;
+  return { name: head?.name ?? null, counts: { anime: head?.anime ?? 0, manga: head?.manga ?? 0 }, ids: found.map((f) => Number(f.id)) };
+}
+
+async function titlesIn(db: Db, order: number[]): Promise<TitleSummary[]> {
+  const loaded = order.length ? await db.select().from(title).where(sql`${title.id} in (${sql.join(order.map((i) => sql`${i}`), sql`, `)})`) : [];
+  const byId = new Map(loaded.map((r) => [r.id, r]));
+  return order.flatMap((id) => { const r = byId.get(id); return r ? [summarize(r, [])] : []; });
+}
+
 /**
  * Titles with a tag, or by a creator, the most widely known first. Case is ignored, since
  * the two catalog sources write the same tag differently. Adult titles are left out.
  */
 export async function browseTitles(db: Db, by: BrowseBy, opts: { media: Media; offset?: number }): Promise<BrowsePage> {
   const offset = Math.min(Math.max(Math.trunc(opts.offset ?? 0), 0), MAX_OFFSET);
-  const term = ('tag' in by ? by.tag : by.creator).toLowerCase();
-  const table = 'tag' in by ? sql`title_tag` : sql`title_credit`;
-  const column = 'tag' in by ? sql`tag` : sql`name`;
+  if ('tag' in by) {
+    const page = await tagPage(db, by.tag, opts.media, offset);
+    const items = await titlesIn(db, page.ids);
+    return { name: page.name ?? by.tag, counts: page.counts, items: items.slice(0, PAGE), next: page.ids.length > PAGE && offset + PAGE <= MAX_OFFSET ? offset + PAGE : null };
+  }
+  // A creator: far fewer rows than a tag, so no ready-ordered list is kept for them.
+  const term = by.creator.toLowerCase();
+  const table = sql`title_credit`;
+  const column = sql`name`;
   // count(*), not count(distinct title_id): a title has a tag once per source, and only this form can be
   // answered without opening the table.
   // Counted from the index alone, by which catalog source the row came from: one source is all anime, the other all manga.
@@ -76,7 +101,7 @@ export async function browseTitles(db: Db, by: BrowseBy, opts: { media: Media; o
   const rows = order.flatMap((id) => { const r = byId.get(id); return r ? [r] : []; });
   const more = rows.length > PAGE && offset + PAGE <= MAX_OFFSET;
   return {
-    name: head?.name ?? ('tag' in by ? by.tag : by.creator),
+    name: head?.name ?? by.creator,
     counts: exact ?? { anime: head?.anime ?? 0, manga: head?.manga ?? 0 },
     items: rows.slice(0, PAGE).map((r) => summarize(r, [])),
     next: more ? offset + PAGE : null,

@@ -103,6 +103,8 @@ export function useFeed({ media, scope }: { media?: 'anime' | 'manga'; scope: Fe
     moreFailed: isFetchNextPageError,
     loadMore,
     retryMore: () => void fetchNextPage(),
+    /** Asks again from the top, after a failure. */
+    reload: () => void feed.refetch(),
     hasNew: newer !== null,
     applyNew,
   };

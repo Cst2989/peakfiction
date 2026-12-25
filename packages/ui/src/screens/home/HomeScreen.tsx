@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '../../components/Button/Button';
 import { ChallengeSummary } from '../../components/Challenge/Challenge';
+import { ErrorPanel } from '../../components/ErrorPanel/ErrorPanel';
 import { EmptyState } from '../../components/EmptyState/EmptyState';
 import { FeedItem } from '../../components/FeedItem/FeedItem';
 import { FeedListItem } from '../../components/FeedItem/FeedListItem';
@@ -174,7 +175,7 @@ export function HomeScreen({ topInset }: { topInset?: number }) {
               {viewer ? <Tabs items={FEED_SCOPES} selected={scope} onSelect={pickScope} label="Show everyone, or only people you follow on Bluesky" /> : null}
             </Box>
             {feed.state === 'loading' ? <Skeleton kind="feed" count={4} cover={wide ? 'md' : 'feed'} label="Loading the latest activity" testID="feed-loading" /> : null}
-            {feed.state === 'error' ? <Box style={s.empty}><Text as="p" style={s.note}>{feed.message}</Text></Box> : null}
+            {feed.state === 'error' ? <Box style={s.empty}><ErrorPanel title="The feed did not load" message={feed.message} onRetry={feed.reload} testID="feed-error" /></Box> : null}
             {feed.state === 'done' && feedItems.length === 0 ? (
               <Box style={s.empty}>{viewer && scope === 'following'
                 ? <EmptyState testID="feed-empty-following" title="Nobody you follow is here yet" body="This shows what the people you follow on Bluesky watch and read. When one of them joins Peak Fiction, they show up here, and first in the feed for everyone." />

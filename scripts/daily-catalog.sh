@@ -26,4 +26,5 @@ cd packages/catalog
 npx tsx src/import/mangabaka.ts "../../$work/mangabaka/series.sqlite" "--since=$since"
 npx tsx src/import/aod.ts "../../$work/aod/anime-offline-database.jsonl"
 # News older than two months is of no use to anyone.
+npx tsx src/refresh-tags.ts
 npx tsx src/prune-news.ts

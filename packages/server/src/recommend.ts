@@ -31,7 +31,7 @@ export type Pick = {
   shared: string[];
   kind: 'taste' | 'series' | 'must';
 };
-export type Recommendations = { stage: TasteStage; /** Titles the taste is built from. */ signals: number; needed: number; picks: Pick[] };
+export type Recommendations = { stage: TasteStage; /** Titles the taste is built from. */ signals: number; needed: number; picks: Pick[]; /** Pass as `offset` for more. Null at the end. */ next: number | null };
 /** The genres the Discover filter offers, in lower case as the catalog has them. */
 export const PICK_GENRES = ['action', 'adventure', 'comedy', 'drama', 'fantasy', 'romance', 'sci-fi', 'slice of life', 'mystery', 'psychological', 'supernatural', 'horror', 'thriller', 'sports', 'historical', 'music'] as const;
 export type PickFilter = { media: Media; /** A genre, in lower case. */ genre?: string | null; finished?: boolean };
@@ -178,12 +178,6 @@ export async function loadTagCounts(db: Db): Promise<TagCounts> {
 }
 
 const listOf = (values: Array<string | number>) => sql.join(values.map((v) => sql`${v}`), sql`, `);
-/**
- * Above this many titles, a tag is found faster by walking titles from the best known down
- * than by fetching all of its titles and sorting them. Manga is eight times the size of anime,
- * so the walk only pays off for much bigger tags there.
- */
-const BIG_TAG: Record<Media, number> = { anime: 1500, manga: 5000 };
 const IN_GENRE = 500;
 const PER_TAG = 70;
 
@@ -207,34 +201,25 @@ export async function candidatesFor(db: Db, taste: Taste, counts: TagCounts, fil
   const of = (tag: string) => counts.get(tag)?.[filter.media] ?? 0;
   const strongest = [...taste.weights].filter(([tag, w]) => w > 0 && of(tag) > 0).sort((a, b) => b[1] - a[1]).slice(0, 16).map(([tag]) => tag);
   if (strongest.length === 0) return [];
-  // A common tag is found by walking titles from the best known down; a rare one by fetching its few titles. See browse.ts.
-  const cut = BIG_TAG[filter.media];
-  const mine = did ? sql`and not exists (select 1 from entry e where e.did = ${did} and e.title_id = t.id)` : sql``;
-  // The two catalog sources name a finished title differently.
-  const finished = filter.finished ? sql`and t.status in ('finished', 'completed')` : sql``;
-  const base = sql`t.media = ${filter.media} and not t.nsfw and t.removed_at is null ${mine} ${finished}`;
-  const genre = filter.genre ? sql`and (select true from title_tag f where f.title_id = t.id and lower(f.tag) = ${filter.genre} limit 1)` : sql``;
-  const ok = sql`${base} ${genre}`;
+  // tag_title holds each tag's titles best known first, without adult or removed ones: a short read of one index.
+  const notMine = (id: ReturnType<typeof sql>) => did ? sql`and not exists (select 1 from entry e where e.did = ${did} and e.title_id = ${id})` : sql``;
+  const done = filter.finished ? sql`and x.finished` : sql``;
   const parts = [];
   if (filter.genre) {
     // With a genre chosen, start from the genre: its best known titles, each then scored against the taste.
-    parts.push(of(filter.genre) > cut
-      ? sql`(select t.id, false as related from title t where ${ok} order by t.popularity desc limit ${IN_GENRE})`
-      : sql`(select t.id, false as related from title_tag m join title t on t.id = m.title_id where lower(m.tag) = ${filter.genre} and ${base} order by t.popularity desc limit ${IN_GENRE})`);
+    parts.push(sql`(select x.title_id as id, false as related from tag_title x
+      where x.media = ${filter.media} and x.tag = ${filter.genre} ${done} ${notMine(sql`x.title_id`)}
+      order by x.popularity desc, x.title_id limit ${IN_GENRE})`);
   } else {
-    const big = strongest.filter((tag) => of(tag) > cut);
-    const small = strongest.filter((tag) => of(tag) <= cut);
-    if (big.length) {
-      parts.push(sql`select c.id, false as related from unnest(array[${listOf(big)}]::text[]) as tg(tag) cross join lateral (
-        select t.id from title t where ${base} and (select true from title_tag m where m.title_id = t.id and lower(m.tag) = tg.tag limit 1)
-        order by t.popularity desc limit ${PER_TAG}) c`);
-    }
-    if (small.length) {
-      parts.push(sql`select c.id, false as related from unnest(array[${listOf(small)}]::text[]) as tg(tag) cross join lateral (
-        select t.id from title_tag m join title t on t.id = m.title_id where lower(m.tag) = tg.tag and ${base}
-        order by t.popularity desc limit ${PER_TAG}) c`);
-    }
+    parts.push(sql`select c.id, false as related from unnest(array[${listOf(strongest)}]::text[]) as tg(tag) cross join lateral (
+      select x.title_id as id from tag_title x
+      where x.media = ${filter.media} and x.tag = tg.tag ${done} ${notMine(sql`x.title_id`)}
+      order by x.popularity desc, x.title_id limit ${PER_TAG}) c`);
   }
+  // The two catalog sources name a finished title differently.
+  const finished = filter.finished ? sql`and t.status in ('finished', 'completed')` : sql``;
+  const genre = filter.genre ? sql`and (select true from title_tag f where f.title_id = t.id and lower(f.tag) = ${filter.genre} limit 1)` : sql``;
+  const ok = sql`t.media = ${filter.media} and not t.nsfw and t.removed_at is null ${notMine(sql`t.id`)} ${finished} ${genre}`;
   const loved = taste.liked.filter((l) => l.weight >= 1).slice(0, 25).map((l) => l.id);
   if (loved.length) parts.push(sql`select t.id, true as related from title_relation r join title t on t.id = r.related_id where r.title_id in (${listOf(loved)}) and ${ok}`);
   const rows = (await db.execute(sql`
@@ -243,7 +228,7 @@ export async function candidatesFor(db: Db, taste: Taste, counts: TagCounts, fil
     select t.id, t.title_main as name, t.popularity, ids.related,
       (select r.score from title_rating r where r.title_id = t.id and r.site = 'combined') as outside,
       (select coalesce(json_agg(distinct lower(g.tag)), '[]'::json) from title_tag g where g.title_id = t.id) as tags
-    from ids join title t on t.id = ids.id`)) as unknown as Array<{ id: number | string; name: string; popularity: number; related: boolean; outside: number | null; tags: string[] }>;
+    from ids join title t on t.id = ids.id where t.removed_at is null`)) as unknown as Array<{ id: number | string; name: string; popularity: number; related: boolean; outside: number | null; tags: string[] }>;
   return rows.map((r) => ({ id: Number(r.id), name: r.name, popularity: r.popularity, related: r.related, outside: r.outside, tags: r.tags }));
 }
 
@@ -278,15 +263,20 @@ const told = (t: Described): { title: TitleSummary; description: string | null }
  * rated on other sites. For manga the rating is pulled toward the middle when few people
  * voted, so a title with a hundred perfect scores does not beat one with a hundred thousand good ones.
  */
-export async function mustSee(db: Db, filter: PickFilter, did: string | null, limit = 30): Promise<Pick[]> {
+export async function mustSeeOrder(db: Db, filter: PickFilter, did: string | null, limit = 30): Promise<Slot[]> {
   const mine = did ? sql`and not exists (select 1 from entry e where e.did = ${did} and e.title_id = t.id)` : sql``;
-  const genre = filter.genre ? sql`and (select true from title_tag f where f.title_id = t.id and lower(f.tag) = ${filter.genre} limit 1)` : sql``;
   const status = filter.finished ? sql`and t.status in ('finished', 'completed')` : sql`and t.status in ('finished', 'ongoing', 'completed', 'releasing', 'hiatus')`;
-  const rows = (await db.execute(sql`
-    select t.id, t.title_main as name, t.popularity, (select r.score from title_rating r where r.title_id = t.id and r.site = 'combined') as outside
-    from title t
-    where t.media = ${filter.media} and not t.nsfw and t.removed_at is null ${status} ${mine} ${genre}
-    order by t.popularity desc limit 400`)) as unknown as Array<{ id: number | string; name: string; popularity: number; outside: number | null }>;
+  const rating = sql`(select r.score from title_rating r where r.title_id = t.id and r.site = 'combined') as outside`;
+  // With a genre, its ready-ordered list is read; without, titles themselves in order.
+  const rows = (await db.execute(filter.genre
+    ? sql`select t.id, t.title_main as name, t.popularity, ${rating}
+        from tag_title x join title t on t.id = x.title_id
+        where x.media = ${filter.media} and x.tag = ${filter.genre} and t.removed_at is null ${status} ${mine}
+        order by x.popularity desc, x.title_id limit 400`
+    : sql`select t.id, t.title_main as name, t.popularity, ${rating}
+        from title t
+        where t.media = ${filter.media} and not t.nsfw and t.removed_at is null ${status} ${mine}
+        order by t.popularity desc limit 400`)) as unknown as Array<{ id: number | string; name: string; popularity: number; outside: number | null }>;
   const PRIOR_VOTES = 5000;
   const PRIOR_SCORE = 7.5;
   const scored = rows
@@ -304,11 +294,25 @@ export async function mustSee(db: Db, filter: PickFilter, did: string | null, li
     perSeries.set(key, n + 1);
     return n < 1;
   }).slice(0, limit);
-  const found = await summaries(db, kept.map((k) => k.id));
   const word = filter.media === 'anime' ? 'Must watch' : 'Must read';
-  return kept.flatMap((k) => {
-    const t = found.get(k.id);
-    return t ? [{ ...told(t), outside: k.outside, reason: `${word}: rated ${k.outside.toFixed(1)} across other sites`, shared: [], kind: 'must' as const }] : [];
+  return kept.map((k) => ({ id: k.id, outside: k.outside, reason: `${word}: rated ${k.outside.toFixed(1)} across other sites`, shared: [], kind: 'must' as const }));
+}
+
+/** Well-loved titles, with what each is about. */
+export async function mustSee(db: Db, filter: PickFilter, did: string | null, limit = 30): Promise<Pick[]> {
+  return picksAt(db, await mustSeeOrder(db, filter, did, limit), 0, limit);
+}
+
+/**
+ * Turns part of an ordered list into full picks. Only this part's titles are read, and only
+ * these get a description fetched: a page of ten is quick however long the list is.
+ */
+export async function picksAt(db: Db, order: Slot[], offset: number, limit: number): Promise<Pick[]> {
+  const part = order.slice(offset, offset + limit);
+  const found = await summaries(db, part.map((p) => p.id));
+  return part.flatMap((p) => {
+    const t = found.get(p.id);
+    return t ? [{ ...told(t), outside: p.outside, reason: p.reason, shared: p.shared, kind: p.kind }] : [];
   });
 }
 
@@ -323,30 +327,45 @@ async function picksFrom(db: Db, taste: Taste, ranked: Ranked[], counts: TagCoun
   });
 }
 
+/** A pick before its title is read: enough to order a list and say why. */
+export type Slot = { id: number; outside: number | null; reason: string; shared: string[]; kind: Pick['kind'] };
+export type PickOrder = { stage: TasteStage; signals: number; needed: number; order: Slot[] };
+/** How many picks one request returns. */
+export const PICKS_PAGE = 10;
+
 /**
- * What to watch or read next.
+ * What to watch or read next, as an ordered list of ids with reasons. Cheap to keep; pages are cut from it.
  * - start (under 3 signals, or signed out): well-loved titles only.
  * - warming (3 to 9): taste picks and well-loved titles, turn about.
  * - tuned (10 or more): taste picks.
  */
-export async function recommend(db: Db, did: string | null, filter: PickFilter, counts: TagCounts, limit = 30): Promise<Recommendations> {
+export async function recommendOrder(db: Db, did: string | null, filter: PickFilter, counts: TagCounts, limit = 30): Promise<PickOrder> {
   const taste = did ? tasteOf(await likedOf(db, did), counts) : tasteOf([], counts);
   const stage = stageOf(taste.signals);
   const base = { stage, signals: taste.signals, needed: SIGNALS_TO_TUNE };
-  if (stage === 'start') return { ...base, picks: await mustSee(db, filter, did, limit) };
-  const ranked = rank(taste, await candidatesFor(db, taste, counts, filter, did), counts, filter.media);
-  const mine = await picksFrom(db, taste, ranked, counts, limit);
-  if (stage === 'tuned' && mine.length >= 6) return { ...base, picks: mine };
+  if (stage === 'start') return { ...base, order: await mustSeeOrder(db, filter, did, limit) };
+  const ranked = rank(taste, await candidatesFor(db, taste, counts, filter, did), counts, filter.media).slice(0, limit);
+  const mine: Slot[] = ranked.map((r) => {
+    const why = reasonFor(taste, r.candidate, counts);
+    return { id: r.candidate.id, outside: r.candidate.outside, reason: why.reason, shared: why.shared, kind: r.candidate.related ? 'series' : 'taste' };
+  });
+  if (stage === 'tuned' && mine.length >= 6) return { ...base, order: mine };
   // Not enough to go on, or a filter left too few: fill with well-loved titles, turn about.
-  const loved = (await mustSee(db, filter, did, limit)).filter((m) => !mine.some((p) => p.title.id === m.title.id));
-  const picks: Pick[] = [];
-  for (let i = 0; picks.length < limit && (i < mine.length || i < loved.length); i++) {
+  const loved = (await mustSeeOrder(db, filter, did, limit)).filter((m) => !mine.some((p) => p.id === m.id));
+  const order: Slot[] = [];
+  for (let i = 0; order.length < limit && (i < mine.length || i < loved.length); i++) {
     const a = mine[i];
     const b = loved[i];
-    if (a) picks.push(a);
-    if (b && picks.length < limit) picks.push(b);
+    if (a) order.push(a);
+    if (b && order.length < limit) order.push(b);
   }
-  return { ...base, picks };
+  return { ...base, order };
+}
+
+/** One page of picks, and where the next one starts (null at the end). */
+export async function recommend(db: Db, did: string | null, filter: PickFilter, counts: TagCounts, offset = 0, limit = PICKS_PAGE): Promise<Recommendations> {
+  const { order, ...base } = await recommendOrder(db, did, filter, counts);
+  return { ...base, picks: await picksAt(db, order, offset, limit), next: offset + limit < order.length ? offset + limit : null };
 }
 
 // ---------- My 3x3 ----------
