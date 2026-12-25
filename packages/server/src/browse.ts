@@ -33,10 +33,12 @@ export function browseTerm(raw: string | null | undefined): string | null {
 /** A tag's page, read off the ready-ordered list (tag_title): the same cost for a rare tag as for "comedy". */
 async function tagPage(db: Db, tag: string, media: Media, offset: number): Promise<{ name: string | null; counts: { anime: number; manga: number }; ids: number[] }> {
   const term = tag.toLowerCase();
+  // The counts are kept ready in tag_stat; they include the few adult titles the list leaves out, so they can be slightly high.
+  // Any one spelling of the name will do: sorting every row of a common tag to choose one costs seconds.
   const [head] = (await db.execute(sql`
-    select (select m.tag from title_tag m where lower(m.tag) = ${term} order by m.tag limit 1) as name,
-      (select count(*)::int from tag_title x where x.media = 'anime' and x.tag = ${term}) as anime,
-      (select count(*)::int from tag_title x where x.media = 'manga' and x.tag = ${term}) as manga`)) as unknown as Array<{ name: string | null; anime: number; manga: number }>;
+    select (select m.tag from title_tag m where lower(m.tag) = ${term} limit 1) as name,
+      coalesce((select c.anime from tag_stat c where c.tag = ${term}), 0)::int as anime,
+      coalesce((select c.manga from tag_stat c where c.tag = ${term}), 0)::int as manga`)) as unknown as Array<{ name: string | null; anime: number; manga: number }>;
   const found = (await db.execute(sql`
     select x.title_id as id from tag_title x where x.media = ${media} and x.tag = ${term}
     order by x.popularity desc, x.title_id limit ${PAGE + 1} offset ${offset}`)) as unknown as Array<{ id: number | string }>;
