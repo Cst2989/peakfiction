@@ -10,10 +10,13 @@
     "db": "docker compose up -d db && pnpm --filter @peakfiction/catalog db:migrate",
     "network": "pnpm --filter @peakfiction/server dev:network",
     "indexer": "pnpm --filter @peakfiction/server indexer",
-    "test": "pnpm -r test"
+    "test": "pnpm -r test",
+    "seed:dev": "pnpm --filter @peakfiction/catalog seed:dev",
+    "check:ui": "node scripts/check-ui.mjs"
   },
   "devDependencies": {
     "tsx": "^4.23.16",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "playwright": "1.66.1"
   }
 }

@@ -14,7 +14,8 @@
     "import:relations": "tsx --env-file=../../.env src/import/relations.ts",
     "stats": "tsx --env-file=../../.env src/stats.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "tsx --test src/**/*.test.ts"
+    "test": "tsx --test src/**/*.test.ts",
+    "seed:dev": "tsx --env-file=../../.env src/seed-dev.ts"
   },
   "dependencies": {
     "drizzle-orm": "0.45.4",

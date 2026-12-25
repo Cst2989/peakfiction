@@ -1,0 +1,73 @@
+# On every push: start the whole app on the runner with a made-up catalog, open each main screen in a
+# real browser at phone and desktop width, and fail when blocks touch, a page overflows sideways or a
+# page throws. The rules it guards are in ARCHITECTURE.md under "Interface rules". Uses no secrets.
+name: UI check
+on:
+  push:
+    branches: [main]
+  pull_request: {}
+  workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency:
+  group: ui-check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: peakfiction
+          POSTGRES_PASSWORD: local-test-only
+          POSTGRES_DB: peakfiction
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U peakfiction" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Settings for a throwaway local stack
+        run: |
+          cat > .env <<'ENV'
+          DATABASE_URL=postgres://peakfiction:local-test-only@127.0.0.1:5433/peakfiction
+          PUBLIC_URL=http://127.0.0.1:3100
+          OAUTH_SCOPE=atproto repo:app.peakfiction.entry repo:app.peakfiction.list repo:app.peakfiction.goal
+          ATPROTO_PLC_URL=http://localhost:2582
+          ATPROTO_HANDLE_RESOLVER=http://localhost:2583
+          ATPROTO_ALLOW_HTTP=1
+          APP_REDIRECT_PREFIXES=peakfiction://,exp://
+          CRON_SECRET=local-test-only
+          ENV
+          sed -i 's/^ *//' .env
+      - name: Tests and types
+        run: pnpm gen && pnpm typecheck && pnpm test
+      - name: Database and sample catalog
+        run: pnpm --filter @peakfiction/catalog db:migrate && pnpm seed:dev
+      - name: Browser
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Start the local network and the web app
+        run: |
+          nohup pnpm network > network.log 2>&1 &
+          nohup pnpm --filter @peakfiction/web dev > web.log 2>&1 &
+          for i in $(seq 1 90); do
+            if curl -sf http://localhost:2583/xrpc/_health > /dev/null && curl -sf -o /dev/null http://127.0.0.1:3100/more; then echo "up after ${i}x2s"; exit 0; fi
+            sleep 2
+          done
+          echo "the stack did not start"; tail -30 network.log web.log; exit 1
+      - name: Check every screen
+        run: pnpm check:ui
+      - name: Logs, when it failed
+        if: failure()
+        run: tail -60 network.log web.log || true
