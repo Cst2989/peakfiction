@@ -1,6 +1,10 @@
 'use client';
 import { useState } from 'react';
 import { Button } from '../../components/Button/Button';
+import { Choice, ChoiceGroup } from '../../components/Choice/Choice';
+import { Dialog } from '../../components/Dialog/Dialog';
+import { Field } from '../../components/Field/Field';
+import { scoreWord } from '../../components/Score/Score';
 import { CoverArt } from '../../components/CoverArt/CoverArt';
 import { Page } from '../../components/Page/Page';
 import { Panel } from '../../components/Panel/Panel';
@@ -11,7 +15,7 @@ import { Skeleton } from '../../components/Skeleton/Skeleton';
 import { Tabs } from '../../components/Tabs/Tabs';
 import { useAppData, useLoad, useMyLibrary } from '../../data/AppData';
 import { ApiError } from '../../data/client';
-import type { AiUse, GridAnswer, LibraryItem } from '../../data/types';
+import type { AiUse, GridAnswer, LibraryItem, PickedTitle } from '../../data/types';
 import { useStyles } from '../../engine/useStyles';
 import { Box } from '../../primitives/Box';
 import { Pressable } from '../../primitives/Pressable';
@@ -20,9 +24,89 @@ import { styles } from './GridScreen.styles';
 
 type Media = 'anime' | 'manga';
 const SIZE = 9;
+/** How many of your titles the side list shows before "Show more", and how many each press adds. */
+const FIRST = 10;
+type Only = 'all' | 'top' | 'completed' | 'inProgress';
+const onlyChoices = (media: Media): ReadonlyArray<{ key: Only; label: string }> => [
+  { key: 'all', label: 'All' },
+  { key: 'top', label: 'Scored 8+' },
+  { key: 'completed', label: 'Finished' },
+  { key: 'inProgress', label: media === 'anime' ? 'Watching' : 'Reading' },
+];
 const MEDIA: ReadonlyArray<{ key: Media; label: string }> = [{ key: 'anime', label: 'Anime' }, { key: 'manga', label: 'Manga' }];
 // Kept while the app is open, so a look at the recommended title and back does not empty the board.
 const kept: { media: Media; chosen: Record<Media, number[]> } = { media: 'anime', chosen: { anime: [], manga: [] } };
+
+const SCORES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
+
+/**
+ * What to do about a pick without leaving the board: keep it for later, ask for another,
+ * or, when it is already seen, say so and score it in a small window.
+ */
+function PickActions({ pick, media, choosing, onAnother }: { pick: PickedTitle; media: Media; choosing: boolean; onAnother: () => void }) {
+  const s = useStyles(styles);
+  const { client, libraryChanged } = useAppData();
+  const [saved, setSaved] = useState<'planned' | 'completed' | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [rating, setRating] = useState(false);
+  const [score, setScore] = useState<number | null>(null);
+  const [review, setReview] = useState('');
+  const watch = media === 'anime';
+  const title = pick.title;
+  const save = async (status: 'planned' | 'completed') => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      const done = status === 'completed';
+      await client.saveEntry(title.id, { status, progress: done && title.total !== null ? title.total : 0, score: done ? score : null, review: done ? review.trim() || null : null });
+      setSaved(status);
+      setRating(false);
+      libraryChanged();
+    } catch (error) {
+      setProblem(error instanceof ApiError ? error.message : 'That did not save. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <Box style={s.pickActions} testID="grid-pick-actions">
+        {saved === null ? (
+          <>
+            <Button size="sm" icon="plus" onPress={() => void save('planned')} disabled={busy} testID="grid-plan">{watch ? 'Add to watch list' : 'Add to read list'}</Button>
+            <Button size="sm" variant="secondary" icon="check" onPress={() => setRating(true)} disabled={busy} testID="grid-seen">{watch ? 'Already watched it' : 'Already read it'}</Button>
+          </>
+        ) : (
+          <Text style={s.done} live="polite" testID="grid-saved">{saved === 'planned' ? `On your ${watch ? 'watch' : 'read'} list in My Fiction.` : `Saved as ${watch ? 'watched' : 'read'} in My Fiction.`}</Text>
+        )}
+        <Button size="sm" variant={saved === null ? 'ghost' : 'secondary'} onPress={onAnother} disabled={choosing} testID="grid-another">{choosing ? 'Choosing' : 'Recommend another'}</Button>
+      </Box>
+      {problem && !rating ? <Text style={s.error} live="assertive" testID="grid-pick-problem">{problem}</Text> : null}
+      <Dialog open={rating} onClose={() => setRating(false)} title={`${watch ? 'You watched' : 'You read'} ${title.title}`} testID="grid-rate">
+        <Box style={s.group}>
+          <Text as="h3" style={s.groupLabel}>Your score</Text>
+          <ChoiceGroup testID="grid-score-picker">
+            {SCORES.map((n) => (
+              <Choice key={n} shape="square" selected={score === n} onPress={() => setScore(score === n ? null : n)} label={`${n} out of 10, ${scoreWord(n)}`} testID={`grid-score-${n}`}>{String(n)}</Choice>
+            ))}
+          </ChoiceGroup>
+          <Text style={s.hint} live="polite">{score ? `${score} · ${scoreWord(score)}` : 'No score. Tap a number, tap it again to clear.'}</Text>
+        </Box>
+        <Box style={s.group}>
+          <Text as="h3" style={s.groupLabel}>Review</Text>
+          <Field multiline value={review} onChangeText={setReview} label="Your review" placeholder="What did you think? Optional." maxLength={5000} testID="grid-review" />
+          <Text style={s.hint}>Public. Saved to your own account as finished, with your score.</Text>
+        </Box>
+        {problem ? <Text style={s.error} live="assertive" testID="grid-rate-problem">{problem}</Text> : null}
+        <Box style={s.actions}>
+          <Button onPress={() => void save('completed')} disabled={busy} testID="grid-rate-save">{busy ? 'Saving' : 'Save to My Fiction'}</Button>
+          <Button variant="ghost" onPress={() => setRating(false)} disabled={busy} testID="grid-rate-cancel">Cancel</Button>
+        </Box>
+      </Dialog>
+    </>
+  );
+}
 
 function Option({ item, picked, full, onPress }: { item: LibraryItem; picked: boolean; full: boolean; onPress: () => void }) {
   const s = useStyles(styles, { picked });
@@ -62,6 +146,8 @@ export function GridScreen({ topInset, onBack }: { topInset?: number; /** Phone 
   const [media, setMedia] = useState<Media>(kept.media);
   const [chosen, setChosen] = useState<number[]>(kept.chosen[kept.media]);
   const [query, setQuery] = useState('');
+  const [only, setOnly] = useState<Only>('all');
+  const [showing, setShowing] = useState(FIRST);
   const [answer, setAnswer] = useState<GridAnswer | null>(null);
   const [seen, setSeen] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
@@ -74,7 +160,7 @@ export function GridScreen({ topInset, onBack }: { topInset?: number; /** Phone 
 
   const reset = () => { setAnswer(null); setSeen([]); setProblem(null); };
   const change = (next: number[]) => { kept.chosen[media] = next; setChosen(next); reset(); };
-  const switchTo = (next: Media) => { kept.media = next; setMedia(next); setChosen(kept.chosen[next]); setQuery(''); reset(); };
+  const switchTo = (next: Media) => { kept.media = next; setMedia(next); setChosen(kept.chosen[next]); setQuery(''); setOnly('all'); setShowing(FIRST); reset(); };
 
   // Only what you have finished or are on now: a 3x3 is made of things you know.
   const mine = library.state === 'done' ? library.data.filter((i) => i.title.media === media && (i.entry.status === 'completed' || i.entry.status === 'inProgress')) : [];
@@ -84,6 +170,7 @@ export function GridScreen({ topInset, onBack }: { topInset?: number; /** Phone 
   const wanted = query.trim().toLowerCase();
   const options = mine
     .filter((i) => !wanted || i.title.title.toLowerCase().includes(wanted) || (i.title.nativeTitle?.text.toLowerCase().includes(wanted) ?? false))
+    .filter((i) => only === 'all' || (only === 'top' ? (i.entry.score ?? 0) >= 8 : i.entry.status === only))
     .sort((a, b) => (b.entry.score ?? 0) - (a.entry.score ?? 0) || a.title.title.localeCompare(b.title.title));
   const toggle = (id: number) => change(onBoard.includes(id) ? onBoard.filter((x) => x !== id) : full ? onBoard : [...onBoard, id]);
   const fillBest = () => change([...onBoard, ...options.map((o) => o.title.id).filter((id) => !onBoard.includes(id))].slice(0, SIZE));
@@ -160,6 +247,7 @@ export function GridScreen({ topInset, onBack }: { topInset?: number; /** Phone 
                     <Box style={s.answer} testID="grid-answer">
                       <Text style={s.answerLabel}>{media === 'anime' ? 'Watch this next' : 'Read this next'}</Text>
                       <PickRow as="div" pick={answer.pick} cover="md" last />
+                      <PickActions key={answer.pick.title.id} pick={answer.pick} media={media} choosing={busy} onAnother={() => void ask()} />
                       <Text style={s.count} testID="grid-model">{answer.model !== 'peak' ? 'Chosen by AI' : 'Chosen by Peak Fiction\u2019s own model'}</Text>
                     </Box>
                   ) : (
@@ -169,12 +257,20 @@ export function GridScreen({ topInset, onBack }: { topInset?: number; /** Phone 
               </Box>
               <Box style={s.side}>
                 <Section title={media === 'anime' ? 'Your anime' : 'Your manga'}>
-                  <SearchField value={query} onChangeText={setQuery} label={`Find one of your ${noun}`} placeholder={`Find one of your ${noun}`} testID="grid-find" />
-                  {options.length === 0 && mine.length > 0 ? <Text as="p" style={s.note}>None of yours match that.</Text> : null}
+                  <SearchField value={query} onChangeText={(text) => { setQuery(text); setShowing(FIRST); }} label={`Find one of your ${noun}`} placeholder={`Find one of your ${noun}`} testID="grid-find" />
+                  <ChoiceGroup testID="grid-only">
+                    {onlyChoices(media).map((c) => <Choice key={c.key} selected={only === c.key} onPress={() => { setOnly(c.key); setShowing(FIRST); }} testID={`grid-only-${c.key}`}>{c.label}</Choice>)}
+                  </ChoiceGroup>
+                  {options.length === 0 && mine.length > 0 ? <Text as="p" style={s.note} testID="grid-no-match">None of yours match that.</Text> : null}
                   <Box as="ul" style={s.list} testID="grid-options">
-                    {options.slice(0, 80).map((item) => <Option key={item.title.id} item={item} picked={onBoard.includes(item.title.id)} full={full} onPress={() => toggle(item.title.id)} />)}
+                    {options.slice(0, showing).map((item) => <Option key={item.title.id} item={item} picked={onBoard.includes(item.title.id)} full={full} onPress={() => toggle(item.title.id)} />)}
                   </Box>
-                  {options.length > 80 ? <Text as="p" style={s.note}>{`Showing your top 80 of ${options.length}. Type a name to find the rest.`}</Text> : null}
+                  {options.length > showing ? (
+                    <Box style={s.actions}>
+                      <Button size="sm" variant="secondary" onPress={() => setShowing(showing + FIRST)} testID="grid-more">Show more</Button>
+                      <Text style={s.count} testID="grid-shown">{`${showing} of ${options.length}`}</Text>
+                    </Box>
+                  ) : null}
                 </Section>
               </Box>
             </Box>

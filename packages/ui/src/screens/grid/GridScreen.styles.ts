@@ -24,6 +24,13 @@ export const styles = defineStyles('GridScreen', {
     note: { textStyle: 'body-sm', color: t.color.inkMuted, maxWidth: t.layout.measure },
     answer: { gap: t.space[2], padding: t.space[4], borderRadius: t.radius.md, backgroundColor: t.color.surface, borderWidth: 1, borderColor: t.color.summit },
     answerLabel: { textStyle: 'label', color: t.color.summit },
+    // What to do about the pick: one row that wraps on a phone.
+    pickActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: t.space[3], paddingTop: t.space[2] },
+    done: { textStyle: 'body-sm', color: t.color.inkMuted },
+    group: { gap: t.space[2] },
+    groupLabel: { textStyle: 'label', color: t.color.inkMuted },
+    hint: { textStyle: 'body-sm', color: t.color.inkMuted },
+    error: { textStyle: 'body-sm', color: t.color.danger },
     list: {},
     option: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingBlock: t.space[2], paddingInline: t.space[2], borderRadius: t.radius.sm },
     optionBody: { flex: 1, gap: t.space[1] },
