@@ -29,7 +29,7 @@ export function ReviewItem({ id, who, avatar, whoHref, about, when, score, text,
         {score ? <Score value={score} /> : null}
       </Box>
       <Text as="p" style={s.text} numberOfLines={long && !open ? 6 : undefined}>{text}</Text>
-      {long ? <Box style={s.more}><Button size="sm" variant="ghost" onPress={() => setOpen((v) => !v)} testID={`review-more-${id}`}>{open ? 'Show less' : 'Show more'}</Button></Box> : null}
+      {long ? <Box style={s.more}><Button size="sm" variant="secondary" onPress={() => setOpen((v) => !v)} testID={`review-more-${id}`}>{open ? 'Show less' : 'Show more'}</Button></Box> : null}
     </Box>
   );
 }

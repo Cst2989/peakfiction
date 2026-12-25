@@ -237,7 +237,7 @@ function RelatedRow({ name, items, testID }: { name: string; items: TitleDetail[
       </PosterGrid>
       {items.length > RELATED_SHOWN ? (
         <Box style={s.back}>
-          <Button size="sm" variant="ghost" onPress={() => setAll((v) => !v)} testID={`${testID}-more`}>{all ? 'Show fewer' : `Show all ${items.length}`}</Button>
+          <Button size="sm" variant="secondary" onPress={() => setAll((v) => !v)} testID={`${testID}-more`}>{all ? 'Show fewer' : `Show all ${items.length}`}</Button>
         </Box>
       ) : null}
     </Box>
@@ -270,7 +270,7 @@ function About({ title }: { title: TitleDetail }) {
   return (
     <Box style={s.stack} testID="title-about">
       <Text as="p" style={s.about} numberOfLines={long && !open ? 6 : undefined}>{title.description}</Text>
-      {long ? <Box style={s.back}><Button size="sm" variant="ghost" onPress={() => setOpen((v) => !v)} testID="about-more">{open ? 'Show less' : 'Show more'}</Button></Box> : null}
+      {long ? <Box style={s.back}><Button size="sm" variant="secondary" onPress={() => setOpen((v) => !v)} testID="about-more">{open ? 'Show less' : 'Show more'}</Button></Box> : null}
       {title.descriptionFrom ? <Text style={s.aboutFrom} testID="about-from">{`Description from ${title.descriptionFrom}`}</Text> : null}
     </Box>
   );
@@ -412,7 +412,7 @@ function Facts({ title }: { title: TitleDetail }) {
             </TagGroup>
             {label === 'Tags' && title.tags.length > TAGS_SHOWN ? (
               <Box style={s.back}>
-                <Button size="sm" variant="ghost" onPress={() => setAllTags((v) => !v)} testID="tags-more">{allTags ? 'Show fewer' : `Show all ${title.tags.length}`}</Button>
+                <Button size="sm" variant="secondary" onPress={() => setAllTags((v) => !v)} testID="tags-more">{allTags ? 'Show fewer' : `Show all ${title.tags.length}`}</Button>
               </Box>
             ) : null}
           </Box>
@@ -451,7 +451,7 @@ export function TitleScreen({ id, topInset, onBack }: { id: number; topInset?: n
         <Box style={s.main}>
           <Text as="h1" style={s.title}>Title not found</Text>
           <Text as="p" style={s.note} testID="title-error">{loaded.message}</Text>
-          <Box style={s.actions}><Button variant="secondary" onPress={() => navigate('/search')}>Back to search</Button></Box>
+          <Box style={s.actions}><Button size="sm" onPress={() => navigate('/search')}>Back to search</Button></Box>
         </Box>
       ) : null}
       {loaded.state === 'done' ? (

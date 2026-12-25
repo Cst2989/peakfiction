@@ -12,7 +12,7 @@
     "css": "tsx scripts/build-css.ts",
     "css:watch": "tsx watch --include 'src/**/*.styles.ts' --include src/engine/base.css scripts/build-css.ts",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "tsx --test src/engine/engine.test.ts src/data/format.test.ts"
+    "test": "tsx --test src/engine/engine.test.ts src/data/format.test.ts src/rules.test.ts"
   },
   "dependencies": {
     "@peakfiction/tokens": "workspace:*",

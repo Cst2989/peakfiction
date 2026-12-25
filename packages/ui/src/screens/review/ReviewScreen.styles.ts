@@ -13,6 +13,6 @@ export const styles = defineStyles('ReviewScreen', {
     meta: { textStyle: 'body-sm', color: t.color.inkMuted },
     text: { textStyle: 'body', color: t.color.ink, maxWidth: t.layout.measure },
     note: { textStyle: 'body', color: t.color.inkMuted, maxWidth: t.layout.measure },
-    actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: t.space[2] },
+    actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: t.space[3] },
   },
 });

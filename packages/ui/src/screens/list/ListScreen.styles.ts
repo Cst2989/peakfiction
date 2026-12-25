@@ -13,7 +13,7 @@ export const styles = defineStyles('ListScreen', {
     summary: { textStyle: 'body-sm', color: t.color.inkMuted },
     note: { textStyle: 'body', color: t.color.inkMuted, maxWidth: t.layout.measure },
     error: { textStyle: 'body-sm', color: t.color.danger },
-    actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: t.space[2] },
+    actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: t.space[3] },
     form: { gap: t.space[3], maxWidth: t.layout.measure },
     rows: { borderTopWidth: 1, borderColor: t.color.line },
     row: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingBlock: t.space[2], borderBottomWidth: 1, borderColor: t.color.line },

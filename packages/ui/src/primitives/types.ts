@@ -60,6 +60,9 @@ export type PictureProps = { src: string; /** Called when the image cannot be lo
 /** An invisible marker at the end of a list. onReach may be called more than once: the caller ignores calls while it is loading. */
 export type EndReachedProps = { onReach: () => void; testID?: string };
 
+/** Something small held over the page, such as a toast. */
+export type FloatingProps = { children?: ReactNode };
+
 /** Something shown over the whole screen until it is closed. */
 export type OverlayProps = { open: boolean; onClose: () => void; style?: StyleProp; children?: ReactNode; /** What a screen reader calls it. */ label: string; testID?: string };
 

@@ -90,7 +90,7 @@ function ForYou() {
       <Box as="ul" style={s.list} testID="home-news">
         {items.map((item, i) => <NewsRow key={`${item.kind}-${item.title.id}`} item={item} last={i === items.length - 1} />)}
       </Box>
-      {loaded.data.length > NEWS_SHOWN && !all ? <Box style={s.more}><Button size="sm" variant="ghost" onPress={() => setAll(true)} testID="home-news-more">{`Show all ${loaded.data.length}`}</Button></Box> : null}
+      {loaded.data.length > NEWS_SHOWN && !all ? <Box style={s.more}><Button size="sm" variant="secondary" onPress={() => setAll(true)} testID="home-news-more">{`Show all ${loaded.data.length}`}</Button></Box> : null}
     </Section>
   );
 }

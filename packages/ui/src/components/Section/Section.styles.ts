@@ -10,7 +10,8 @@ export const styles = defineStyles('Section', {
     // The screentone yellow, as a small mark: it ties the sections together without shouting.
     mark: { width: t.space[3], height: t.layout.barHeight, borderRadius: t.radius.pill, backgroundColor: t.color.screentone },
     title: { textStyle: 'label', textTransform: 'uppercase', color: t.color.inkMuted, flexShrink: 1 },
-    body: {},
+    // Whatever goes in a section is kept apart: filters over a list, a list over a note.
+    body: { gap: t.space[3] },
   },
 });
 

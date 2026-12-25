@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Button } from '../../components/Button/Button';
 import { Choice, ChoiceGroup } from '../../components/Choice/Choice';
 import { Dialog } from '../../components/Dialog/Dialog';
+import { useToast } from '../../components/Toast/Toast';
 import { Field } from '../../components/Field/Field';
 import { scoreWord } from '../../components/Score/Score';
 import { CoverArt } from '../../components/CoverArt/CoverArt';
@@ -46,6 +47,7 @@ const SCORES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 function PickActions({ pick, media, choosing, onAnother }: { pick: PickedTitle; media: Media; choosing: boolean; onAnother: () => void }) {
   const s = useStyles(styles);
   const { client, libraryChanged } = useAppData();
+  const toast = useToast();
   const [saved, setSaved] = useState<'planned' | 'completed' | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -62,6 +64,7 @@ function PickActions({ pick, media, choosing, onAnother }: { pick: PickedTitle; 
       await client.saveEntry(title.id, { status, progress: done && title.total !== null ? title.total : 0, score: done ? score : null, review: done ? review.trim() || null : null });
       setSaved(status);
       setRating(false);
+      toast(done ? `Saved ${title.title} as ${watch ? 'watched' : 'read'}` : `Added ${title.title} to your ${watch ? 'watch' : 'read'} list`);
       libraryChanged();
     } catch (error) {
       setProblem(error instanceof ApiError ? error.message : 'That did not save. Try again.');
@@ -211,13 +214,6 @@ export function GridScreen({ topInset, onBack }: { topInset?: number; /** Phone 
           {viewer && library.state === 'done' ? (
             <Box style={s.columns}>
               <Box style={s.main}>
-                {/* Above the board: on a phone the board fills the screen, and these are what you need first. */}
-                <Box style={s.actions}>
-                  <Button onPress={() => void ask()} disabled={!full || busy} testID="grid-ask">{busy ? 'Choosing' : answer ? 'Another one' : 'Recommend me one'}</Button>
-                  {!full && mine.length >= SIZE ? <Button variant="secondary" onPress={fillBest} testID="grid-fill">Fill with my top rated</Button> : null}
-                  {onBoard.length > 0 ? <Button variant="ghost" onPress={() => change([])} testID="grid-clear">Clear</Button> : null}
-                  <Text style={s.count} live="polite" testID="grid-count">{`${onBoard.length} of ${SIZE}`}</Text>
-                </Box>
                 <Box style={s.board} testID="grid-board" label={`Your nine ${noun}`}>
                   {[0, 1, 2].map((row) => (
                     <Box key={row} style={s.row}>
@@ -237,12 +233,24 @@ export function GridScreen({ topInset, onBack }: { topInset?: number; /** Phone 
                     </Box>
                   ))}
                 </Box>
+                {/* Under the board, like every other set of actions: first fill it, then ask. */}
+                <Box style={s.actions}>
+                  <Button onPress={() => void ask()} disabled={!full || busy} testID="grid-ask">{busy ? 'Choosing' : answer ? 'Another one' : 'Recommend me one'}</Button>
+                  {!full && mine.length >= SIZE ? <Button variant="secondary" onPress={fillBest} testID="grid-fill">Fill with my top rated</Button> : null}
+                  {onBoard.length > 0 ? <Button variant="ghost" onPress={() => change([])} testID="grid-clear">Clear</Button> : null}
+                  <Text style={s.count} live="polite" testID="grid-count">{`${onBoard.length} of ${SIZE}`}</Text>
+                </Box>
                 {note ? <Text as="p" style={s.note} testID="grid-ai">{note}</Text> : null}
                 {mine.length < SIZE ? (
                   <Text as="p" style={s.note} testID="grid-too-few">{`A 3x3 needs nine ${noun} you have finished or are on now. You have ${mine.length}. Add a few more from Search and come back.`}</Text>
                 ) : null}
                 {problem ? <Text as="p" style={s.note} live="assertive" testID="grid-problem">{problem}</Text> : null}
-                {answer ? (
+                {busy ? (
+                  <Box style={s.answer} testID="grid-choosing">
+                    <Text style={s.answerLabel}>{answer ? 'Choosing another' : 'Choosing one for you'}</Text>
+                    <Skeleton kind="rows" count={1} cover="md" label="Choosing one for you" />
+                  </Box>
+                ) : answer ? (
                   answer.pick ? (
                     <Box style={s.answer} testID="grid-answer">
                       <Text style={s.answerLabel}>{media === 'anime' ? 'Watch this next' : 'Read this next'}</Text>
@@ -257,6 +265,7 @@ export function GridScreen({ topInset, onBack }: { topInset?: number; /** Phone 
               </Box>
               <Box style={s.side}>
                 <Section title={media === 'anime' ? 'Your anime' : 'Your manga'}>
+                  <Box style={s.finder}>
                   <SearchField value={query} onChangeText={(text) => { setQuery(text); setShowing(FIRST); }} label={`Find one of your ${noun}`} placeholder={`Find one of your ${noun}`} testID="grid-find" />
                   <ChoiceGroup testID="grid-only">
                     {onlyChoices(media).map((c) => <Choice key={c.key} selected={only === c.key} onPress={() => { setOnly(c.key); setShowing(FIRST); }} testID={`grid-only-${c.key}`}>{c.label}</Choice>)}
@@ -271,6 +280,7 @@ export function GridScreen({ topInset, onBack }: { topInset?: number; /** Phone 
                       <Text style={s.count} testID="grid-shown">{`${showing} of ${options.length}`}</Text>
                     </Box>
                   ) : null}
+                  </Box>
                 </Section>
               </Box>
             </Box>

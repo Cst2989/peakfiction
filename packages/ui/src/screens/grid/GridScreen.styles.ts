@@ -32,6 +32,8 @@ export const styles = defineStyles('GridScreen', {
     hint: { textStyle: 'body-sm', color: t.color.inkMuted },
     error: { textStyle: 'body-sm', color: t.color.danger },
     list: {},
+    // The search, its filters and the list under them, evenly apart.
+    finder: { gap: t.space[3] },
     option: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingBlock: t.space[2], paddingInline: t.space[2], borderRadius: t.radius.sm },
     optionBody: { flex: 1, gap: t.space[1] },
     optionTitle: { textStyle: 'heading-sm', color: t.color.ink },

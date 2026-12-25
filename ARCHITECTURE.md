@@ -349,3 +349,29 @@ in the last three days (`--since`, which never marks a title removed), loads the
 60 days. It needs the `DATABASE_URL` repository secret and skips itself without it. Limits worth knowing: only
 about 6 in 10 ongoing manga carry a chapter count in the source, and the anime source has no per-episode data, so
 there is no "new episode" news.
+
+## Interface rules
+
+These keep screens consistent. The ones marked (checked) are tested by `packages/ui/src/rules.test.ts`
+and fail `pnpm test` when broken.
+
+**Buttons**
+
+- A row of actions has at most one filled (primary) button, and it comes first. Then outlined (secondary), then plain (ghost). (checked)
+- Actions sit under the thing they act on, never above it.
+- Normal size is for the one commit of a form or a screen: Save, Sign in, Create list, Recommend me one. Everything inside a row, card, panel, empty state or error is small.
+- "Show more", "Show all" and "Show less" are always small and outlined. (checked)
+- Cancel is plain and sits after the commit. Anything that deletes is plain first, then asks again in the danger style.
+- Rows of buttons are `t.space[3]` apart. (checked)
+
+**Spacing**
+
+- Whatever goes inside a `Section` is kept `t.space[3]` apart by the section itself. (checked)
+- Two blocks with a visible edge (a field, a chip row, a card, a list) never touch. Before a change to a screen ships, the
+  touching-blocks check is run in a browser on every main screen, at phone and desktop width.
+
+**Feedback**
+
+- While something loads, the place where it will appear shows a skeleton of its shape. A busy button alone is not enough.
+- Success that the screen does not already show plainly gets a toast (`useToast`). A failure stays where it happened, in words, with a way to try again (`ErrorPanel` for a whole list or page).
+- A short job that should not take the reader away from the page opens in a `Dialog`.

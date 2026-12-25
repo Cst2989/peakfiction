@@ -29,7 +29,7 @@ function Empty({ title, text, action }: { title: string; text: string; action?: 
     <Box style={s.empty} testID="library-empty">
       <Text as="h2" style={s.emptyTitle}>{title}</Text>
       <Text as="p" style={s.emptyText}>{text}</Text>
-      {action ? <Box style={s.emptyActions}><Button href={action.href} testID={action.testID}>{action.label}</Button></Box> : null}
+      {action ? <Box style={s.emptyActions}><Button size="sm" href={action.href} testID={action.testID}>{action.label}</Button></Box> : null}
     </Box>
   );
 }

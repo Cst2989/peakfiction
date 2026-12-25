@@ -17,7 +17,7 @@ export function PlaceholderScreen({ id, title, blurb, action, topInset }: Placeh
         <Text as="p" style={s.blurb}>{blurb}</Text>
         {action ? (
           <Box style={s.actions}>
-            <Button href={action.href}>{action.label}</Button>
+            <Button size="sm" href={action.href}>{action.label}</Button>
           </Box>
         ) : null}
       </Box>

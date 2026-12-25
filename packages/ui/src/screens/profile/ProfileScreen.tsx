@@ -45,7 +45,7 @@ export function ProfileScreen({ handle, topInset, onBack }: { handle: string; to
         <>
           <Text as="h1" style={s.name}>Nobody here by that name</Text>
           <Text as="p" style={s.note} testID="profile-error">Only people who have signed in to Peak Fiction have a page. Check the spelling of the handle.</Text>
-          <Box style={s.actions}><Button variant="secondary" href="/search">Search</Button></Box>
+          <Box style={s.actions}><Button size="sm" href="/search">Search</Button></Box>
         </>
       ) : null}
       {person ? (

@@ -96,7 +96,7 @@ function ForYou() {
         </ChoiceGroup>
       </Box>
       {note ? <Text as="p" style={s.note} testID="discover-stage">{note}</Text> : null}
-      {loaded.state === 'loading' ? <Skeleton kind="feed" count={5} cover={wide ? 'md' : 'feed'} label="Finding titles for you" testID="discover-picks-loading" /> : null}
+      {loaded.state === 'loading' ? <Skeleton kind="rows" count={5} cover={wide ? 'md' : 'feed'} label="Finding titles for you" testID="discover-picks-loading" /> : null}
       {loaded.state === 'error' ? <Box style={s.failed}><ErrorPanel title="The picks did not load" message={loaded.message} onRetry={loaded.reload} testID="discover-picks-error" /></Box> : null}
       {data && data.picks.length === 0 ? <Text as="p" style={s.note} testID="discover-picks-empty">Nothing fits these filters. Try another genre.</Text> : null}
       {shown.length > 0 ? (
@@ -104,7 +104,7 @@ function ForYou() {
           {shown.map((p, i) => <PickRow key={p.title.id} pick={p} show="about" cover={wide ? 'md' : 'feed'} last={i === shown.length - 1} />)}
         </Box>
       ) : null}
-      {mine?.state === 'loading' ? <Skeleton kind="feed" count={3} cover={wide ? 'md' : 'feed'} label="Finding more titles" testID="discover-more-loading" /> : null}
+      {mine?.state === 'loading' ? <Skeleton kind="rows" count={3} cover={wide ? 'md' : 'feed'} label="Finding more titles" testID="discover-more-loading" /> : null}
       {mine?.state === 'error' ? <Text as="p" style={s.note} testID="discover-more-error">Could not load more. Try again.</Text> : null}
       {data && next !== null && mine?.state !== 'loading' ? (
         <Box style={s.more}><Button size="sm" variant="secondary" onPress={showMore} testID="discover-more">Show more</Button></Box>

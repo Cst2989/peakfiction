@@ -13,7 +13,7 @@ export const styles = defineStyles('Challenge', {
     fields: { flexDirection: 'row', gap: t.space[3] },
     field: { flex: 1, gap: t.space[1] },
     fieldLabel: { textStyle: 'label', color: t.color.inkMuted },
-    actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: t.space[2] },
+    actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: t.space[3] },
     hint: { textStyle: 'body-sm', color: t.color.inkMuted },
     summary: { gap: t.space[3] },
     error: { textStyle: 'body-sm', color: t.color.danger },
