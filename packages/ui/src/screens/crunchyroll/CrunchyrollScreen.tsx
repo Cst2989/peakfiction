@@ -71,13 +71,14 @@ function MatchRow({ match, score, onScore, onRemove, busy }: RowProps) {
           <Text style={s.rowTitle} numberOfLines={1}>{t.title}</Text>
           <Text style={s.rowMeta} numberOfLines={1}>{`${where} · on Crunchyroll as ${match.from}`}</Text>
         </Pressable>
-        {match.score === null ? (
+        {/* Only a show watched to the end gets a score here: judging one halfway is for later. */}
+        {match.score !== null ? <Text style={s.rowMeta}>{`You scored it ${match.score}`}</Text> : match.status === 'completed' ? (
           <ChoiceGroup testID={`crunchy-score-${t.id}`}>
             {SCORES.map((n) => (
               <Choice key={n} shape="square" selected={score === n} onPress={() => onScore(score === n ? null : n)} label={`${n} out of 10, ${scoreWord(n)}, for ${t.title}`} testID={`crunchy-score-${t.id}-${n}`}>{String(n)}</Choice>
             ))}
           </ChoiceGroup>
-        ) : <Text style={s.rowMeta}>{`You scored it ${match.score}`}</Text>}
+        ) : null}
       </Box>
       <Box style={s.rowSide}>
         {match.action === 'keep' ? <Text style={s.rowMark}>Already yours</Text> : null}
@@ -196,12 +197,12 @@ export function CrunchyrollScreen({ topInset }: { topInset?: number }) {
               <Text style={s.strong} testID="crunchy-summary">{`${preview.matches.length} of ${preview.found} seasons matched`}</Text>
               <Text as="p" style={s.note}>
                 {changes === 0
-                  ? 'Nothing to save: what is listed is already in your library and at least as far along. Score one to save that score.'
+                  ? 'Nothing to save: what is listed is already in your library and at least as far along. Score a finished one to save that score.'
                   : [
                     fresh.length > 0 ? `${fresh.length} will be added to My Fiction.` : '',
                     moved.length > 0 ? `${moved.length} you already have will move forward to where you are on Crunchyroll, keeping your score and review.` : '',
                     kept > 0 ? `${kept} are already yours and stay as they are.` : '',
-                    scored > 0 ? `${scored} get the score you gave here.` : 'Score them here as you go: tap a number, tap it again to clear.',
+                    scored > 0 ? `${scored} get the score you gave here.` : 'Score the ones you finished as you go: tap a number, tap it again to clear.',
                     'Nothing is added twice.',
                   ].filter(Boolean).join(' ')}
               </Text>
