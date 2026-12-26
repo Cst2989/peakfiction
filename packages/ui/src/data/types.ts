@@ -51,7 +51,12 @@ export type Entry = {
   finishedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /** What the last save changed. Null when not known. */
+  change: EntryChange | null;
+  /** The progress before the last save, when the progress is what changed. */
+  changeFrom: number | null;
 };
+export type EntryChange = 'added' | 'status' | 'progress' | 'score' | 'review';
 export type EntryInput = Pick<Entry, 'status' | 'progress' | 'score' | 'review'>;
 export type LibraryItem = { title: TitleSummary; entry: Entry };
 export type Activity = LibraryItem & { actor: Viewer; /** The reader follows this person on Bluesky. */ following: boolean };
@@ -86,6 +91,7 @@ export const titleDetail: Check<TitleDetail> = obj<TitleDetail>({
 export const entry: Check<Entry> = obj<Entry>({
   status: oneOf<Status>(STATUSES), progress: num, score: nullable(num), review: nullable(str),
   startedAt: nullable(str), finishedAt: nullable(str), createdAt: str, updatedAt: str,
+  change: nullable(oneOf<EntryChange>(['added', 'status', 'progress', 'score', 'review'])), changeFrom: nullable(num),
 });
 export const viewer: Check<Viewer> = obj<Viewer>({ did: str, handle: nullable(str), displayName: nullable(str), avatarUrl: nullable(str) });
 export const libraryItem: Check<LibraryItem> = obj<LibraryItem>({ title: titleSummary, entry });

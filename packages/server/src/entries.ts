@@ -18,7 +18,26 @@ export type EntryView = {
   finishedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /** What the last save changed, so the feed can say exactly that. Null for entries saved before this was kept. */
+  change: EntryChange | null;
+  /** The progress before the last save, when the progress is what changed. */
+  changeFrom: number | null;
 };
+export const ENTRY_CHANGES = ['added', 'status', 'progress', 'score', 'review'] as const;
+export type EntryChange = (typeof ENTRY_CHANGES)[number];
+type Compared = { status: string; progress: number; score: number | null; review: string | null };
+/**
+ * What one save changed, said as the one thing a reader would name. `same` means nothing
+ * that shows changed: the same record arriving twice (our own save, then the network's copy).
+ */
+export function changeOf(before: Compared | null, after: Compared): { change: EntryChange; from: number | null } | 'same' {
+  if (!before) return { change: 'added', from: null };
+  if (before.status !== after.status) return { change: 'status', from: null };
+  if ((after.review ?? '') !== (before.review ?? '') && after.review) return { change: 'review', from: null };
+  if (before.progress !== after.progress) return { change: 'progress', from: before.progress };
+  if (before.score !== after.score && after.score !== null) return { change: 'score', from: null };
+  return 'same';
+}
 export type LibraryItem = { title: TitleSummary; entry: EntryView };
 export type FeedItem = LibraryItem & { actor: { did: string; handle: string | null; displayName: string | null; avatarUrl: string | null } };
 
@@ -33,6 +52,8 @@ export const viewOf = (row: EntryRow): EntryView => ({
   finishedAt: iso(row.finishedAt),
   createdAt: row.createdAt.toISOString(),
   updatedAt: row.updatedAt.toISOString(),
+  change: (ENTRY_CHANGES as readonly string[]).includes(row.lastChange ?? '') ? (row.lastChange as EntryChange) : null,
+  changeFrom: row.lastFrom,
 });
 
 export type Profile = { handle?: string | null; displayName?: string | null; avatarUrl?: string | null };
@@ -61,6 +82,8 @@ export async function indexEntry(db: Db, did: string, rkey: string, record: Entr
   if (record.subject.key !== rkey) return false;
   const titleRow = await findTitleByKey(db, rkey);
   if (!titleRow) return false;
+  const [before] = await db.select().from(entry).where(and(eq(entry.did, did), eq(entry.rkey, rkey)));
+  const changed = changeOf(before ?? null, { status: record.status, progress: Math.min(record.progress, 1_000_000), score: record.score ?? null, review: record.review ?? null });
   const values = {
     did,
     rkey,
@@ -78,6 +101,8 @@ export async function indexEntry(db: Db, did: string, rkey: string, record: Entr
     feedRank: feedRank({ status: record.status, progress: record.progress, score: record.score ?? null, review: record.review ?? null, updatedAt: new Date(record.updatedAt) }),
     // A later save of one entry by itself is real activity again; markBursts decides for a batch.
     feedHidden: false,
+    lastChange: changed === 'same' ? before?.lastChange ?? null : changed.change,
+    lastFrom: changed === 'same' ? before?.lastFrom ?? null : changed.from,
   };
   const { did: _d, rkey: _r, ...set } = values;
   await db.insert(entry).values(values).onConflictDoUpdate({ target: [entry.did, entry.rkey], set });

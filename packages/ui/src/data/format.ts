@@ -54,8 +54,23 @@ const VERBS: Record<Status, Record<Media, string>> = {
   onHold: { anime: 'put on hold', manga: 'put on hold' },
   dropped: { anime: 'dropped', manga: 'dropped' },
 };
-/** What someone did, written to follow their name. */
-export const activityVerb = (status: Status, media: Media): string => VERBS[status][media];
+/**
+ * What someone did, written to follow their name. Says the one thing their last save changed:
+ * "read chapter 77", "rated", "reviewed". Falls back to where they are with the title.
+ */
+export function activityVerb(e: Pick<Entry, 'status' | 'progress' | 'change' | 'changeFrom'>, media: Media): string {
+  if (e.change === 'review') return 'reviewed';
+  if (e.change === 'score') return 'rated';
+  if (e.change === 'progress' && e.status !== 'completed' && e.progress > 0) {
+    const did = media === 'anime' ? 'watched' : 'read';
+    const unit = media === 'anime' ? 'episode' : 'chapter';
+    const from = e.changeFrom ?? 0;
+    if (e.progress === from + 1) return `${did} ${unit} ${e.progress}`;
+    // Several at once: name the stretch. Going back is a correction, so it just says where they are.
+    return e.progress > from ? `${did} ${unit}s ${from + 1} to ${e.progress}` : `is at ${unit} ${e.progress}`;
+  }
+  return VERBS[e.status][media];
+}
 
 export const titleHref = (id: number): string => `/title/${id}`;
 const personRef = (person: { did: string; handle: string | null }): string => encodeURIComponent(person.handle ?? person.did);

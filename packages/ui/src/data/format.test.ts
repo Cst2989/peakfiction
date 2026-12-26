@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ShapeError } from './check';
 import { ago, entryDate, progressMeta, titleMeta } from './format';
+import { activityVerb as verb } from './format';
 import { paceNote } from './format';
 import { entry, libraryItem } from './types';
 import type { TitleSummary } from './types';
@@ -26,13 +27,13 @@ test('relative times', () => {
   assert.equal(ago('2026-12-19T12:00:00Z', now), '2d');
   assert.equal(ago('2026-12-01T12:00:00Z', now), '2w');
   assert.equal(ago('2026-03-01T12:00:00Z', now), 'Mar 2026');
-  const base = { status: 'inProgress' as const, progress: 1, score: null, review: null, startedAt: null, finishedAt: null, createdAt: '2026-12-19T12:00:00Z', updatedAt: '2026-12-19T12:00:00Z' };
+  const base = { status: 'inProgress' as const, progress: 1, score: null, review: null, startedAt: null, finishedAt: null, createdAt: '2026-12-19T12:00:00Z', updatedAt: '2026-12-19T12:00:00Z', change: null, changeFrom: null };
   assert.equal(entryDate(base, now), 'Updated 2d ago');
   assert.equal(entryDate({ ...base, status: 'completed', finishedAt: '2026-03-01T12:00:00Z' }, now), 'Finished Mar 2026');
 });
 
 test('responses with the wrong shape are refused', () => {
-  const good = { status: 'planned', progress: 0, score: null, review: null, startedAt: null, finishedAt: null, createdAt: 'x', updatedAt: 'y' };
+  const good = { status: 'planned', progress: 0, score: null, review: null, startedAt: null, finishedAt: null, createdAt: 'x', updatedAt: 'y', change: null, changeFrom: null };
   assert.deepEqual(entry(good), good);
   assert.throws(() => entry({ ...good, status: 'loved' }), ShapeError);
   assert.throws(() => entry({ ...good, progress: '3' }), ShapeError);
@@ -61,4 +62,16 @@ test('feed: lists sit among the activity by date, and late ones wait for their p
   // More pages to come: the oldest list may belong further down, so it is held back.
   assert.deepEqual(order(true), ['new', '20', 'mid', '10']);
   assert.deepEqual(mixIn([], lists, false).length, 3);
+});
+
+test('the feed says the one thing the last save changed', () => {
+  const at = (over: object) => ({ status: 'inProgress' as const, progress: 77, change: 'progress' as const, changeFrom: 76, ...over });
+  assert.equal(verb(at({}), 'manga'), 'read chapter 77');
+  assert.equal(verb(at({ changeFrom: 70 }), 'manga'), 'read chapters 71 to 77');
+  assert.equal(verb(at({ progress: 5, changeFrom: 4 }), 'anime'), 'watched episode 5');
+  assert.equal(verb(at({ changeFrom: 80 }), 'manga'), 'is at chapter 77');
+  assert.equal(verb(at({ change: 'score' }), 'manga'), 'rated');
+  assert.equal(verb(at({ change: 'review' }), 'manga'), 'reviewed');
+  assert.equal(verb(at({ change: 'status', status: 'completed' }), 'manga'), 'finished');
+  assert.equal(verb(at({ change: null }), 'manga'), 'is reading');
 });

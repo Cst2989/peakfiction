@@ -250,15 +250,16 @@ export function HomeScreen({ topInset }: { topInset?: number }) {
                     row
                     id={`${r.a.actor.did}-${r.a.title.id}`}
                     who={r.a.actor.handle ?? 'someone'}
-                    did={activityVerb(r.a.entry.status, r.a.title.media)}
+                    did={activityVerb(r.a.entry, r.a.title.media)}
                     when={ago(r.a.entry.updatedAt)}
                     title={r.a.title.title}
                     cover={r.a.title.cover}
                     avatar={r.a.actor.avatarUrl}
                     nativeTitle={r.a.title.nativeTitle ?? undefined}
                     meta={titleMeta(r.a.title)}
-                    score={r.a.entry.score ?? undefined}
-                    excerpt={r.a.entry.review ?? undefined}
+                    // A chapter read or an episode watched is the whole news: the score and review were not touched.
+                    score={r.a.entry.change === 'progress' ? undefined : r.a.entry.score ?? undefined}
+                    excerpt={r.a.entry.change === 'progress' ? undefined : r.a.entry.review ?? undefined}
                     href={titleHref(r.a.title.id)}
                     whoHref={profileHref(r.a.actor)}
                     following={r.a.following && scope !== 'following'}

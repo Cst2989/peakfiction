@@ -167,6 +167,10 @@ export const entry = pgTable(
     feedRank: bigint('feed_rank', { mode: 'number' }).notNull().default(0),
     /** Part of an import burst, and not one of the three of it the feed shows. */
     feedHidden: boolean('feed_hidden').notNull().default(false),
+    /** What the last save changed: 'added', 'status', 'progress', 'score' or 'review'. The feed words its line from this. */
+    lastChange: text('last_change'),
+    /** The progress before that save, when it was the progress that changed. */
+    lastFrom: integer('last_from'),
   },
   (t) => [
     primaryKey({ columns: [t.did, t.rkey] }),

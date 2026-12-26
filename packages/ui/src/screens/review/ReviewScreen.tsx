@@ -47,7 +47,7 @@ export function ReviewScreen({ owner, id, topInset, onBack }: { owner: string; i
               <Box style={s.names}>
                 <Pressable style={s.kicker} href={profileHref(person)} label={`${who}, profile`}>
                   <Avatar name={who} src={person.avatarUrl} />
-                  <Text style={s.kickerText} numberOfLines={2}><Text style={s.who}>{who}</Text>{` ${activityVerb(entry.status, title.media)}`}</Text>
+                  <Text style={s.kickerText} numberOfLines={2}><Text style={s.who}>{who}</Text>{` ${activityVerb({ ...entry, change: null }, title.media)}`}</Text>
                 </Pressable>
                 <Pressable href={titleHref(title.id)} label={title.title}>
                   <Text as="h1" style={s.title} testID="review-title">{title.title}</Text>
