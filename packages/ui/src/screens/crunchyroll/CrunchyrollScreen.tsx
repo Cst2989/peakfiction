@@ -48,7 +48,8 @@ function MatchRow({ match }: { match: CrunchyMatch }) {
         <Text style={s.rowTitle} numberOfLines={1}>{t.title}</Text>
         <Text style={s.rowMeta} numberOfLines={1}>{`${where} · on Crunchyroll as ${match.from}`}</Text>
       </Pressable>
-      {match.have ? <Text style={s.rowMark}>Already yours</Text> : null}
+      {match.action === 'keep' ? <Text style={s.rowMark}>Already yours</Text> : null}
+      {match.action === 'update' ? <Text style={s.rowMark}>{`Was at episode ${match.was ?? 0}`}</Text> : null}
     </Box>
   );
 }
@@ -86,12 +87,12 @@ export function CrunchyrollScreen({ topInset }: { topInset?: number }) {
     }
   };
   const save = (preview: CrunchyPreview) => {
-    const items = preview.matches.filter((m) => !m.have).map((m) => ({ titleId: m.title.id, status: m.status, progress: m.progress }));
+    const items = preview.matches.filter((m) => m.action !== 'keep').map((m) => ({ titleId: m.title.id, status: m.status, progress: m.progress }));
     setState({ kind: 'saving', preview });
     client.saveCrunchyroll(items).then(
       (result) => {
         libraryChanged();
-        toast(`Added ${result.saved} anime from Crunchyroll`);
+        toast(`Saved ${result.saved} anime from Crunchyroll`);
         setState({ kind: 'done', saved: result.saved, failed: result.failed });
       },
       (error: unknown) => setState({ kind: 'error', message: error instanceof ApiError ? error.message : 'The import did not finish. Try again: nothing is doubled.' }),
@@ -99,7 +100,10 @@ export function CrunchyrollScreen({ topInset }: { topInset?: number }) {
   };
 
   const preview = state.kind === 'preview' || state.kind === 'saving' ? state.preview : null;
-  const fresh = preview ? preview.matches.filter((m) => !m.have) : [];
+  const fresh = preview ? preview.matches.filter((m) => m.action === 'add') : [];
+  const moved = preview ? preview.matches.filter((m) => m.action === 'update') : [];
+  const kept = preview ? preview.matches.length - fresh.length - moved.length : 0;
+  const changes = fresh.length + moved.length;
   return (
     <Page testID="screen-crunchyroll" topInset={topInset}>
       <Box style={s.back}><Button variant="ghost" size="sm" href="/more" testID="back-more">More</Button></Box>
@@ -141,9 +145,14 @@ export function CrunchyrollScreen({ topInset }: { topInset?: number }) {
             <Section title="What we found">
               <Text style={s.strong} testID="crunchy-summary">{`${preview.matches.length} of ${preview.found} seasons matched`}</Text>
               <Text as="p" style={s.note}>
-                {fresh.length === 0
-                  ? 'Everything that matched is already in your library, so there is nothing to add.'
-                  : `${fresh.length} will be added to My Fiction.${preview.matches.length > fresh.length ? ` ${preview.matches.length - fresh.length} are already yours and stay as they are.` : ''}`}
+                {changes === 0
+                  ? 'Everything that matched is already in your library and at least as far along, so there is nothing to change.'
+                  : [
+                    fresh.length > 0 ? `${fresh.length} will be added to My Fiction.` : '',
+                    moved.length > 0 ? `${moved.length} you already have will move forward to where you are on Crunchyroll, keeping your score and review.` : '',
+                    kept > 0 ? `${kept} are already yours and stay as they are.` : '',
+                    'Nothing is added twice.',
+                  ].filter(Boolean).join(' ')}
               </Text>
               <Box as="ul" style={s.list} testID="crunchy-matches">
                 {preview.matches.slice(0, showing).map((m) => <MatchRow key={m.title.id} match={m} />)}
@@ -152,7 +161,7 @@ export function CrunchyrollScreen({ topInset }: { topInset?: number }) {
                 <Box style={s.actions}><Button size="sm" variant="secondary" onPress={() => setShowing(showing + FIRST)} testID="crunchy-more">Show more</Button></Box>
               ) : null}
               <Box style={s.actions}>
-                {fresh.length > 0 ? <Button onPress={() => save(preview)} disabled={state.kind === 'saving'} testID="crunchy-save">{state.kind === 'saving' ? 'Adding' : `Add ${fresh.length} to My Fiction`}</Button> : null}
+                {changes > 0 ? <Button onPress={() => save(preview)} disabled={state.kind === 'saving'} testID="crunchy-save">{state.kind === 'saving' ? 'Saving' : fresh.length === 0 ? `Update ${moved.length} in My Fiction` : moved.length === 0 ? `Add ${fresh.length} to My Fiction` : `Add ${fresh.length} and update ${moved.length}`}</Button> : null}
                 <Button variant="ghost" onPress={() => setState({ kind: 'waiting' })} disabled={state.kind === 'saving'} testID="crunchy-cancel">Cancel</Button>
               </Box>
             </Section>
@@ -166,7 +175,7 @@ export function CrunchyrollScreen({ topInset }: { topInset?: number }) {
 
         {state.kind === 'done' ? (
           <Section title="Done">
-            <Text style={s.strong} live="polite" testID="crunchy-done">{`Added ${state.saved} anime to My Fiction`}</Text>
+            <Text style={s.strong} live="polite" testID="crunchy-done">{`Saved ${state.saved} anime to My Fiction`}</Text>
             {state.failed > 0 ? <Text style={s.error}>{`${state.failed} could not be saved. Send your history again to retry them: nothing is doubled.`}</Text> : null}
             <Text as="p" style={s.note}>Score a few of them and Discover starts picking for your taste.</Text>
             <Box style={s.actions}>

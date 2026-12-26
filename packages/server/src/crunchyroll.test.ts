@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { crunchyStatus, namesFor, parseCrunchyGroups } from './crunchyroll';
+import { crunchyStatus, mergeCrunchy, namesFor, parseCrunchyGroups } from './crunchyroll';
 
 const group = (over: Partial<Parameters<typeof namesFor>[0]> = {}) => ({ series: 'SPY x FAMILY', season: null, seasonNumber: 1, watched: 12, highest: 12, lastWatched: '2026-12-01T10:00:00Z', ...over });
 
@@ -36,4 +36,14 @@ test('malformed history is dropped, not trusted', () => {
   assert.deepEqual(out.map((g) => g.series), ['A', 'C']);
   assert.equal(out[1]?.seasonNumber, null);
   assert.equal(out[1]?.lastWatched, null);
+});
+
+test('an entry already in the library only ever moves forward', () => {
+  // Same place, or the library is ahead: left alone.
+  assert.equal(mergeCrunchy({ status: 'inProgress', progress: 8 }, { status: 'inProgress', progress: 8 }), null);
+  assert.equal(mergeCrunchy({ status: 'completed', progress: 12 }, { status: 'onHold', progress: 5 }), null);
+  // Crunchyroll saw more: progress moves, the reader's own status stands.
+  assert.deepEqual(mergeCrunchy({ status: 'dropped', progress: 3 }, { status: 'onHold', progress: 6 }), { status: 'dropped', progress: 6 });
+  assert.deepEqual(mergeCrunchy({ status: 'planned', progress: 0 }, { status: 'inProgress', progress: 4 }), { status: 'inProgress', progress: 4 });
+  assert.deepEqual(mergeCrunchy({ status: 'inProgress', progress: 8 }, { status: 'completed', progress: 12 }), { status: 'completed', progress: 12 });
 });

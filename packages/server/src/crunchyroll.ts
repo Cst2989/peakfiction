@@ -26,7 +26,28 @@ export type CrunchyGroup = {
   /** When the last one was watched, as an ISO time. */
   lastWatched: string | null;
 };
-export type CrunchyMatch = { from: string; title: TitleSummary; status: Status; progress: number; /** Already in the library: left as it is. */ have: boolean };
+export type CrunchyMatch = {
+  from: string;
+  title: TitleSummary;
+  /** What the entry will say after the import. */
+  status: Status;
+  progress: number;
+  /** 'add': not in the library yet. 'update': there, but Crunchyroll is further along. 'keep': there and at least as far, so left alone. */
+  action: 'add' | 'update' | 'keep';
+  /** Where the library entry stands now, when there is one. */
+  was: number | null;
+};
+
+/**
+ * An entry that already exists is never doubled and never moved back. It only moves forward,
+ * when Crunchyroll has seen more episodes than the library knows. Null means leave it alone.
+ */
+export function mergeCrunchy(have: { status: Status; progress: number }, seen: { status: Status; progress: number }): { status: Status; progress: number } | null {
+  if (seen.progress <= have.progress) return null;
+  // Finishing is news. Otherwise the reader's own word for the title stands, except a plan, which has plainly started.
+  const status = seen.status === 'completed' ? 'completed' : have.status === 'planned' ? seen.status : have.status;
+  return { status, progress: seen.progress };
+}
 export type CrunchyPreview = { found: number; matches: CrunchyMatch[]; unmatched: string[] };
 
 const MAX_GROUPS = 3000;
@@ -98,7 +119,7 @@ export async function previewCrunchyroll(db: Db, did: string, groups: CrunchyGro
       where lower(n.text) in (${sql.join(part.map((p) => sql`${p}`), sql`, `)}) and t.media = 'anime' and not t.nsfw and t.removed_at is null`)) as unknown as Row[];
     for (const r of rows) byName.set(r.name, [...(byName.get(r.name) ?? []), r]);
   }
-  const mine = new Set(((await db.execute(sql`select title_id as id from entry where did = ${did}`)) as unknown as Array<{ id: number | string }>).map((r) => Number(r.id)));
+  const mine = new Map(((await db.execute(sql`select title_id as id, status, progress from entry where did = ${did}`)) as unknown as Array<{ id: number | string; status: Status; progress: number }>).map((r) => [Number(r.id), { status: r.status, progress: Number(r.progress) }]));
   const matches: CrunchyMatch[] = [];
   const unmatched: string[] = [];
   const used = new Set<number>();
@@ -113,7 +134,12 @@ export async function previewCrunchyroll(db: Db, did: string, groups: CrunchyGro
     }
     used.add(Number(row.id));
     const title = summarize(titleRowOf(row), []);
-    matches.push({ from: label, title, ...crunchyStatus(group, title.total, title.totalFinal, now), have: mine.has(title.id) });
+    const seen = crunchyStatus(group, title.total, title.totalFinal, now);
+    const have = mine.get(title.id);
+    const merged = have ? mergeCrunchy(have, seen) : null;
+    matches.push(have
+      ? { from: label, title, ...(merged ?? have), action: merged ? 'update' : 'keep', was: have.progress }
+      : { from: label, title, ...seen, action: 'add', was: null });
   }
   return { found: groups.length, matches, unmatched: unmatched.slice(0, 300) };
 }
@@ -134,17 +160,32 @@ export type CrunchyPick = { titleId: number; status: Status; progress: number };
 export const CRUNCHY_CHUNK = 100;
 
 /**
- * Saves what the reader confirmed, a slice per request. A title already in the library is left
- * alone: Crunchyroll knows no scores or reviews, and writing over an entry would wipe them.
+ * Saves what the reader confirmed, a slice per request. Each title has one entry, so sending
+ * the same history twice adds nothing twice. An entry already in the library keeps its score
+ * and review, and only moves forward when Crunchyroll has seen more of the show.
  */
 export async function saveCrunchyroll(db: Db, session: OAuthSession, picks: CrunchyPick[], offset = 0): Promise<{ saved: number; failed: number; skipped: number; next: number | null }> {
   const part = picks.slice(offset, offset + CRUNCHY_CHUNK);
-  const ids = part.map((p) => p.titleId);
-  const ok = ids.length === 0 ? [] : ((await db.execute(sql`
-    select t.id, exists (select 1 from entry e where e.did = ${session.did} and e.title_id = t.id) as have
-    from title t where t.id in (${sql.join(ids.map((i) => sql`${i}`), sql`, `)}) and t.media = 'anime' and t.removed_at is null`)) as unknown as Array<{ id: number | string; have: boolean }>);
-  const fresh = new Set(ok.filter((r) => !r.have).map((r) => Number(r.id)));
-  const toSave = part.filter((p) => fresh.has(p.titleId));
-  const { saved, failed } = await saveMany(db, session, toSave.map((p) => ({ titleId: p.titleId, input: { status: p.status, progress: p.progress, score: null, review: null } })));
+  const ids = [...new Set(part.map((p) => p.titleId))];
+  type Found = { id: number | string; status: Status | null; progress: number | null; score: number | null; review: string | null };
+  const rows = ids.length === 0 ? [] : ((await db.execute(sql`
+    select t.id, e.status, e.progress, e.score, e.review
+    from title t left join entry e on e.title_id = t.id and e.did = ${session.did}
+    where t.id in (${sql.join(ids.map((i) => sql`${i}`), sql`, `)}) and t.media = 'anime' and t.removed_at is null`)) as unknown as Found[]);
+  const known = new Map(rows.map((r) => [Number(r.id), r]));
+  const toSave: Parameters<typeof saveMany>[2] = [];
+  const done = new Set<number>();
+  for (const p of part) {
+    const row = known.get(p.titleId);
+    if (!row || done.has(p.titleId)) continue;
+    done.add(p.titleId);
+    if (row.status === null) {
+      toSave.push({ titleId: p.titleId, input: { status: p.status, progress: p.progress, score: null, review: null } });
+      continue;
+    }
+    const merged = mergeCrunchy({ status: row.status, progress: Number(row.progress ?? 0) }, p);
+    if (merged) toSave.push({ titleId: p.titleId, input: { ...merged, score: row.score, review: row.review } });
+  }
+  const { saved, failed } = await saveMany(db, session, toSave);
   return { saved, failed, skipped: part.length - toSave.length, next: offset + CRUNCHY_CHUNK < picks.length ? offset + CRUNCHY_CHUNK : null };
 }
