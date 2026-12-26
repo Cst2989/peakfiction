@@ -73,7 +73,7 @@ try {
     page.on('pageerror', (e) => errors.push(e.message));
     await signIn(page);
     const title = await prepare(page);
-    const paths = ['/', '/discover', '/discover/3x3', '/my-fiction', '/more', '/discover/tag/comedy', ...(title ? [`/search?q=${encodeURIComponent(title.word)}`, `/title/${title.id}`] : [])];
+    const paths = ['/', '/discover', '/discover/3x3', '/my-fiction', '/more', '/import/crunchyroll', '/discover/tag/comedy', ...(title ? [`/search?q=${encodeURIComponent(title.word)}`, `/title/${title.id}`] : [])];
     for (const path of paths) {
       await page.goto(BASE + path, { waitUntil: 'networkidle' });
       await page.waitForTimeout(800);

@@ -6,7 +6,8 @@ import { STATUSES } from '../components/Status/status';
 import type { Status } from '../components/Status/status';
 import { arr, bool, nullable, num, obj, str } from './check';
 import { challenge, pastChallenge, browsePage, recommendations, gridAnswer, aiUse, feedList, newsItem, pickedTitle } from './types';
-import type { NewsItem } from './types';
+import { crunchyPreview } from './types';
+import type { CrunchyPreview, NewsItem } from './types';
 import type { Challenge, PastChallenge, BrowsePage, Recommendations, GridAnswer, AiUse, FeedList, PickedTitle } from './types';
 import { activity, community, dataSource, entry, libraryItem, listDetail, listSummary, rankedTitle, sharedEntry, titleDetail, titleSummary, viewer } from './types';
 import type { Community, ListDetail, ListPatch, ListSummary, SharedEntry } from './types';
@@ -186,6 +187,23 @@ export function createClient({ baseUrl, token }: ClientOptions) {
     importAniList: (username: string): Promise<ImportResult> => importInSlices('/api/import/anilist', { username }),
     /** A public Kitsu library, by profile name or profile link. */
     importKitsu: (username: string): Promise<ImportResult> => importInSlices('/api/import/kitsu', { username }),
+    /** What a Crunchyroll history (collected by the browser extension) would add. Saves nothing. */
+    async previewCrunchyroll(groups: unknown): Promise<CrunchyPreview> {
+      return crunchyPreview(await call('/api/import/crunchyroll', { method: 'POST', body: { groups } }));
+    },
+    /** Saves the matches the reader confirmed, a slice per request. */
+    async saveCrunchyroll(items: Array<{ titleId: number; status: Status; progress: number }>): Promise<{ saved: number; failed: number; skipped: number }> {
+      const part = obj({ saved: num, failed: num, skipped: num, next: nullable(num) });
+      const total = { saved: 0, failed: 0, skipped: 0 };
+      let offset = 0;
+      for (let round = 0; round < 100; round++) {
+        const got = part(await call('/api/import/crunchyroll/save', { method: 'POST', body: { items, offset } }));
+        total.saved += got.saved; total.failed += got.failed; total.skipped += got.skipped;
+        if (got.next === null) return total;
+        offset = got.next;
+      }
+      throw new Error('The import did not finish. Try again.');
+    },
     async signOut(): Promise<void> {
       await call('/api/oauth/logout', { method: 'POST' });
     },

@@ -97,6 +97,14 @@ function Import() {
       </Box>
 
       <Box style={s.group}>
+        <Text as="h3" style={s.strong}>Crunchyroll</Text>
+        <Text as="p" style={s.small}>Bring over your watch history: which shows, how far you got, what you finished. It uses a small Chrome extension, since Crunchyroll has no export.</Text>
+        <Box style={s.actions}>
+          <Button variant="secondary" icon="import" href="/import/crunchyroll" testID="import-crunchyroll">Import from Crunchyroll</Button>
+        </Box>
+      </Box>
+
+      <Box style={s.group}>
         <Text as="h3" style={s.strong}>MyAnimeList</Text>
         <Text as="p" style={s.small}>Sign in on MyAnimeList, then open myanimelist.net/panel.php?go=export in your browser. Export your anime list, then your manga list, and choose each file here. The page is easy to miss in MyAnimeList's menus, so the address is the quickest way.</Text>
         <FilePicker

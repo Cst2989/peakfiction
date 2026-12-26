@@ -1,0 +1,17 @@
+/* Peak Fiction's colours and spacing steps (4, 8, 12, 16, 24), written out: the extension ships without the app's style engine. */
+:root { color-scheme: light dark; --bg: #faf7f2; --ink: #15131a; --muted: #5d5868; --line: #cfc8d8; --summit: #6d3ae0; --on-summit: #fff; --danger: #b3261e; }
+@media (prefers-color-scheme: dark) { :root { --bg: #0e0d12; --ink: #f4f1ec; --muted: #a8a3b3; --line: #4a4558; --summit: #a67cff; --on-summit: #0e0a1a; --danger: #ff8a80; } }
+* { box-sizing: border-box; }
+body { margin: 0; width: 340px; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, sans-serif; }
+main { display: grid; gap: 12px; padding: 16px; }
+h1 { margin: 0; font-size: 16px; line-height: 1.3; }
+p { margin: 0; color: var(--muted); }
+#status { color: var(--ink); font-weight: 600; }
+#status.error { color: var(--danger); }
+.actions { display: grid; gap: 12px; }
+button { min-height: 36px; padding: 0 16px; border-radius: 10px; border: 1.5px solid transparent; font: inherit; font-weight: 700; cursor: pointer; }
+button.primary { background: var(--summit); color: var(--on-summit); }
+button.secondary { background: transparent; color: var(--ink); border-color: var(--line); }
+button:disabled { opacity: 0.55; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--summit); outline-offset: 2px; }
+.local { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 12px; }

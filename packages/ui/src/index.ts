@@ -45,6 +45,7 @@ export { AppDataProvider, useAppData, useLoad, useMyLibrary } from './data/AppDa
 export { ApiError, createClient } from './data/client';
 export type { Client } from './data/client';
 export type * from './data/types';
+export { CrunchyrollScreen } from './screens/crunchyroll/CrunchyrollScreen';
 export { MoreScreen } from './screens/more/MoreScreen';
 export { ListScreen } from './screens/list/ListScreen';
 export { ReviewScreen } from './screens/review/ReviewScreen';

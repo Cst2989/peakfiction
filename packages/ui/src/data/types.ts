@@ -147,3 +147,12 @@ export const pickedTitle = pick;
 export type NewsItem = { kind: 'chapters' | 'airing' | 'season'; title: TitleSummary; headline: string; detail: string; at: string | null };
 export const newsItem: Check<NewsItem> = obj<NewsItem>({ kind: oneOf(['chapters', 'airing', 'season'] as const), title: titleSummary, headline: str, detail: str, at: nullable(str) });
 
+
+/** One season from a Crunchyroll history matched to a title, and what would be saved for it. */
+export type CrunchyMatch = { from: string; title: TitleSummary; status: Status; progress: number; /** Already in the library: left as it is. */ have: boolean };
+export type CrunchyPreview = { found: number; matches: CrunchyMatch[]; unmatched: string[] };
+export const crunchyPreview: Check<CrunchyPreview> = obj<CrunchyPreview>({
+  found: num,
+  matches: arr(obj<CrunchyMatch>({ from: str, title: titleSummary, status: oneOf<Status>(['inProgress', 'planned', 'completed', 'onHold', 'dropped']), progress: num, have: bool })),
+  unmatched: arr(str),
+});
