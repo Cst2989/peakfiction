@@ -10,7 +10,7 @@ import { parseMalExport } from './mal';
 const { title, titleExternalId } = schema;
 const MAX_ITEMS = 5000;
 /** Titles saved per request. Small enough to finish well inside a serverless time limit. */
-export const IMPORT_CHUNK = 200;
+export const IMPORT_CHUNK = 50;
 
 /** One line of somebody's list on another site, whatever the site. */
 export type ListItem = {

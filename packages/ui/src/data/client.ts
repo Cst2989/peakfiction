@@ -55,7 +55,7 @@ export function createClient({ baseUrl, token }: ClientOptions) {
     let saved = 0;
     let failed = 0;
     let offset = 0;
-    for (let round = 0; round < 100; round++) {
+    for (let round = 0; round < 400; round++) {
       const part = slice(await call(path, { method: 'POST', body: { ...body, offset } }));
       saved += part.saved;
       failed += part.failed;
@@ -196,7 +196,7 @@ export function createClient({ baseUrl, token }: ClientOptions) {
       const part = obj({ saved: num, failed: num, skipped: num, next: nullable(num) });
       const total = { saved: 0, failed: 0, skipped: 0 };
       let offset = 0;
-      for (let round = 0; round < 100; round++) {
+      for (let round = 0; round < 400; round++) {
         const got = part(await call('/api/import/crunchyroll/save', { method: 'POST', body: { items, offset } }));
         total.saved += got.saved; total.failed += got.failed; total.skipped += got.skipped;
         if (got.next === null) return total;

@@ -157,7 +157,8 @@ function titleRowOf(r: Row): Parameters<typeof summarize>[0] {
 }
 
 export type CrunchyPick = { titleId: number; status: Status; progress: number };
-export const CRUNCHY_CHUNK = 100;
+// Small on purpose: each title is several database calls and one write to the reader's account, and a request has a time limit.
+export const CRUNCHY_CHUNK = 20;
 
 /**
  * Saves what the reader confirmed, a slice per request. Each title has one entry, so sending
