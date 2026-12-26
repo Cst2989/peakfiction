@@ -12,7 +12,8 @@
     "indexer": "pnpm --filter @peakfiction/server indexer",
     "test": "pnpm -r test",
     "seed:dev": "pnpm --filter @peakfiction/catalog seed:dev",
-    "check:ui": "node scripts/check-ui.mjs"
+    "check:ui": "node scripts/check-ui.mjs",
+    "logs:live": "cd apps/web && netlify logs --since 1h"
   },
   "devDependencies": {
     "tsx": "^4.23.16",
