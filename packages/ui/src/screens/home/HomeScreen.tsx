@@ -12,6 +12,7 @@ import { LibraryRow } from '../../components/LibraryRow/LibraryRow';
 import { GridTeaser } from '../../components/GridTeaser/GridTeaser';
 import { Page } from '../../components/Page/Page';
 import { Panel } from '../../components/Panel/Panel';
+import { PickRow } from '../../components/PickRow/PickRow';
 import { RankRow } from '../../components/RankRow/RankRow';
 import { Section } from '../../components/Section/Section';
 import { Skeleton } from '../../components/Skeleton/Skeleton';
@@ -101,6 +102,49 @@ const FEED_SCOPES: ReadonlyArray<{ key: FeedScope; label: string }> = [{ key: 'e
 const lastPick: { filter: FeedFilter; scope: FeedScope } = { filter: 'all', scope: 'everyone' };
 const FEED_FILTERS: ReadonlyArray<{ key: FeedFilter; label: string }> = [{ key: 'all', label: 'All' }, { key: 'anime', label: 'Anime' }, { key: 'manga', label: 'Manga' }];
 
+/** How many picks of each kind the start block shows. */
+const STARTER_PICKS = 3;
+
+/**
+ * What Home leads with when there is little to show: a new account, or a quiet feed.
+ * Bringing a library over comes first, since it fills every other part of the app at once; then a few titles to begin with.
+ */
+function Starter({ have }: { have: boolean }) {
+  const s = useStyles(styles);
+  const { client, viewer, libraryVersion } = useAppData();
+  const who = viewer ? viewer.did : 'nobody';
+  // The same keys Discover uses, so going there afterwards costs no second request.
+  const anime = useLoad(() => client.recommend({ media: 'anime', genre: null, finished: false }, libraryVersion || undefined), [who, libraryVersion], `recommend:${who}:anime::false`);
+  const manga = useLoad(() => client.recommend({ media: 'manga', genre: null, finished: false }, libraryVersion || undefined), [who, libraryVersion], `recommend:${who}:manga::false`);
+  const loading = anime.state === 'loading' || manga.state === 'loading';
+  const picks = [...(anime.state === 'done' ? anime.data.picks.slice(0, STARTER_PICKS) : []), ...(manga.state === 'done' ? manga.data.picks.slice(0, STARTER_PICKS) : [])];
+  return (
+    <Section title={have ? 'While it is quiet' : 'Start here'}>
+      <Box style={s.starter} testID="home-starter">
+        <Text as="h3" style={s.starterTitle}>{have ? 'Bring over the rest of what you track' : 'Bring over what you already track'}</Text>
+        <Text as="p" style={s.note}>Import your list from MyAnimeList, AniList or Kitsu, or your watch history from Crunchyroll. Your library, your progress and your picks in Discover fill in at once.</Text>
+        <Box style={s.starterActions}>
+          <Button size="sm" icon="import" href="/more" testID="starter-import">Import a list</Button>
+          <Button size="sm" variant="secondary" href="/import/crunchyroll" testID="starter-crunchyroll">From Crunchyroll</Button>
+          <Button size="sm" variant="secondary" icon="search" href="/search" testID="starter-search">Find a title</Button>
+        </Box>
+      </Box>
+      {loading ? <Skeleton kind="rows" count={3} cover="feed" label="Finding titles to start with" testID="starter-loading" /> : null}
+      {!loading && picks.length > 0 ? (
+        <>
+          <Text as="h3" style={s.starterTitle}>{have ? 'Picked for you' : 'Or start with one of these'}</Text>
+          <Box as="ul" style={s.list} testID="starter-picks">
+            {picks.map((pick, i) => <PickRow key={pick.title.id} pick={pick} show="about" last={i === picks.length - 1} />)}
+          </Box>
+          <Box style={s.starterActions}>
+            <Button size="sm" variant="secondary" href="/discover" testID="starter-more">Show more</Button>
+          </Box>
+        </>
+      ) : null}
+    </Section>
+  );
+}
+
 export function HomeScreen({ topInset }: { topInset?: number }) {
   const s = useStyles(styles);
   const { client, viewer, libraryVersion } = useAppData();
@@ -138,17 +182,7 @@ export function HomeScreen({ topInset }: { topInset?: number }) {
     <InProgress items={inProgress} />
   ) : viewer === undefined || (viewer && library.state === 'loading') ? (
     <Section title="In progress"><Skeleton kind="rows" count={3} cover="sm" label="Loading your library" testID="yours-loading" /></Section>
-  ) : emptyLibrary ? (
-    <EmptyState
-      testID="home-empty-library"
-      title="Start your library"
-      body="Add what you are watching and reading. Everything you add is saved to your own account."
-      actions={<>
-        <Button size="sm" icon="search" href="/search">Find a title</Button>
-        <Button size="sm" variant="secondary" icon="import" href="/more">Import a list</Button>
-      </>}
-    />
-  ) : viewer ? (
+  ) : emptyLibrary ? null : viewer ? (
     <InProgress items={inProgress} />
   ) : viewer === null ? (
     <Panel
@@ -165,9 +199,10 @@ export function HomeScreen({ topInset }: { topInset?: number }) {
       </Box>
       <Box style={s.columns}>
         {/* News leads on a phone, where the columns stack. On wide screens it heads the middle column. */}
-        <Box style={s.rail}>{viewer && !wide ? <ForYou /> : null}{yours}<GridTeaser stacked testID="home-grid-teaser" /><ChallengeSummary /></Box>
+        <Box style={s.rail}>{emptyLibrary && !wide ? <Starter have={false} /> : null}{viewer && !wide ? <ForYou /> : null}{yours}<GridTeaser stacked testID="home-grid-teaser" /><ChallengeSummary /></Box>
 
         <Box style={s.main}>
+          {emptyLibrary && wide ? <Starter have={false} /> : null}
           {viewer && wide ? <ForYou /> : null}
           <Section title={viewer && scope === 'following' ? 'From people you follow' : 'Latest from everyone'}>
             <Box style={s.feedPicks}>
@@ -244,6 +279,8 @@ export function HomeScreen({ topInset }: { topInset?: number }) {
             ) : null}
             {feed.state === 'done' && feedItems.length > 20 && !feed.hasMore ? <Text as="p" style={s.note} testID="feed-done">That is everything so far.</Text> : null}
           </Section>
+          {/* A quiet feed is the moment to offer something to do instead. */}
+          {viewer && !emptyLibrary && feed.state === 'done' && feedItems.length === 0 && filter === 'all' ? <Starter have /> : null}
         </Box>
 
         <Box style={s.rail}>

@@ -17,6 +17,9 @@ export const styles = defineStyles('HomeScreen', {
     note: { textStyle: 'body-sm', color: t.color.inkMuted },
     // Feed rows bring their own space above. What stands in for them needs the same, or it touches the filters.
     empty: { paddingTop: t.space[4] },
+    starter: { gap: t.space[3], padding: t.space[5], borderRadius: t.radius.md, backgroundColor: t.color.surface, borderWidth: 1, borderColor: t.color.line },
+    starterTitle: { textStyle: 'heading', color: t.color.ink },
+    starterActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: t.space[3] },
   },
   media: {
     lg: {
