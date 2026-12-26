@@ -12,6 +12,7 @@ export const styles = defineStyles('CrunchyrollScreen', {
     step: { flexDirection: 'row', gap: t.space[3], alignItems: 'flex-start' },
     stepMark: { textStyle: 'count', color: t.color.summit, width: t.space[5] },
     stepText: { textStyle: 'body', color: t.color.ink, flex: 1 },
+    saving: { gap: t.space[3], padding: t.space[5], borderRadius: t.radius.md, backgroundColor: t.color.surface, borderWidth: 1, borderColor: t.color.line },
     note: { textStyle: 'body-sm', color: t.color.inkMuted, maxWidth: t.layout.measure },
     strong: { textStyle: 'heading', color: t.color.ink },
     error: { textStyle: 'body-sm', color: t.color.danger },

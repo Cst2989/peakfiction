@@ -6,6 +6,7 @@ import { CoverArt } from '../../components/CoverArt/CoverArt';
 import { ErrorPanel } from '../../components/ErrorPanel/ErrorPanel';
 import { Page } from '../../components/Page/Page';
 import { Panel } from '../../components/Panel/Panel';
+import { ProgressBar } from '../../components/ProgressBar/ProgressBar';
 import { Section } from '../../components/Section/Section';
 import { Skeleton } from '../../components/Skeleton/Skeleton';
 import { scoreWord } from '../../components/Score/Score';
@@ -28,7 +29,7 @@ type State =
   | { kind: 'waiting' }
   | { kind: 'matching' }
   | { kind: 'preview'; preview: CrunchyPreview }
-  | { kind: 'saving'; preview: CrunchyPreview }
+  | { kind: 'saving'; total: number; done: number }
   | { kind: 'done'; saved: number; failed: number }
   | { kind: 'error'; message: string };
 
@@ -37,7 +38,7 @@ const FIRST = 20;
 const STEPS = [
   'Add the Peak Fiction extension to Chrome.',
   'Open crunchyroll.com and sign in there.',
-  'Click the extension, then "Send my history to Peak Fiction". You land back here with a preview.',
+  'Click the extension, then "Sync my history with Peak Fiction". You land back here with a preview.',
 ];
 
 const SCORES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
@@ -104,6 +105,8 @@ export function CrunchyrollScreen({ topInset }: { topInset?: number }) {
   const [showing, setShowing] = useState(FIRST);
   const [scores, setScores] = useState<Record<number, number>>({});
   const [removed, setRemoved] = useState<ReadonlySet<number>>(new Set());
+  // Shows that are already in the library and up to date stay folded away: a second run is a sync, and only what changed matters.
+  const [showKept, setShowKept] = useState(false);
   const signedIn = Boolean(viewer);
 
   const match = (groups: unknown) => {
@@ -111,6 +114,7 @@ export function CrunchyrollScreen({ topInset }: { topInset?: number }) {
     setShowing(FIRST);
     setScores({});
     setRemoved(new Set());
+    setShowKept(false);
     client.previewCrunchyroll(groups).then(
       (preview) => setState({ kind: 'preview', preview }),
       (error: unknown) => setState({ kind: 'error', message: error instanceof ApiError ? error.message : 'We could not read that history. Try again.' }),
@@ -133,8 +137,8 @@ export function CrunchyrollScreen({ topInset }: { topInset?: number }) {
   };
   const save = (preview: CrunchyPreview) => {
     const items = toSave(preview);
-    setState({ kind: 'saving', preview });
-    client.saveCrunchyroll(items).then(
+    setState({ kind: 'saving', total: items.length, done: 0 });
+    client.saveCrunchyroll(items, (done) => setState((now) => (now.kind === 'saving' ? { ...now, done } : now))).then(
       (result) => {
         libraryChanged();
         toast(`Saved ${result.saved} anime from Crunchyroll`);
@@ -148,20 +152,22 @@ export function CrunchyrollScreen({ topInset }: { topInset?: number }) {
   const toSave = (from: CrunchyPreview) => from.matches
     .filter((m) => !removed.has(m.title.id) && (m.action !== 'keep' || (m.score === null && scores[m.title.id] !== undefined)))
     .map((m) => ({ titleId: m.title.id, status: m.status, progress: m.progress, score: m.score === null ? scores[m.title.id] ?? null : null }));
-  const preview = state.kind === 'preview' || state.kind === 'saving' ? state.preview : null;
+  const preview = state.kind === 'preview' ? state.preview : null;
   const listed = preview ? preview.matches.filter((m) => !removed.has(m.title.id)) : [];
   const scored = listed.filter((m) => m.score === null && scores[m.title.id] !== undefined).length;
   const fresh = listed.filter((m) => m.action === 'add');
   const moved = listed.filter((m) => m.action === 'update');
   const kept = listed.length - fresh.length - moved.length;
   const changes = preview ? toSave(preview).length : 0;
+  const visible = showKept ? listed : listed.filter((m) => m.action !== 'keep');
+  const differ = fresh.length + moved.length;
   return (
     <Page testID="screen-crunchyroll" topInset={topInset}>
       <Box style={s.back}><Button variant="ghost" size="sm" href="/more" testID="back-more">More</Button></Box>
       <Box style={s.main}>
         <Box style={s.head}>
           <Text as="h1" style={s.title}>Import from Crunchyroll</Text>
-          <Text as="p" style={s.lead}>Bring over what you watched there: which shows, how far you got, and what you finished. Crunchyroll keeps no scores, so those stay empty for you to fill in.</Text>
+          <Text as="p" style={s.lead}>Bring over what you watched there: which shows, how far you got, and what you finished. Crunchyroll keeps no scores, so those stay empty for you to fill in. Run it again any time: only what is new or changed shows up.</Text>
         </Box>
         {viewer === undefined ? <Skeleton kind="rows" count={3} cover="xs" label="Loading" /> : null}
         {viewer === null ? <Panel title="Sign in first" body="The import saves to your own account, so we need to know whose it is." action={<Button size="sm" href="/more" testID="crunchy-sign-in">Sign in</Button>} /> : null}
@@ -194,41 +200,46 @@ export function CrunchyrollScreen({ topInset }: { topInset?: number }) {
         {preview ? (
           <>
             <Section title="What we found">
-              <Text style={s.strong} testID="crunchy-summary">{`${preview.matches.length} of ${preview.found} seasons matched`}</Text>
+              <Text style={s.strong} testID="crunchy-summary">{kept === 0 ? `${preview.matches.length} of ${preview.found} seasons matched` : differ === 0 ? 'Your library is up to date with Crunchyroll' : `${differ} new or changed since your library was last updated`}</Text>
               <Text as="p" style={s.note}>
                 {changes === 0
-                  ? 'Nothing to save: what is listed is already in your library and at least as far along. Score a finished one to save that score.'
+                  ? 'Nothing to save: every show that matched is already in your library and at least as far along.'
                   : [
                     fresh.length > 0 ? `${fresh.length} will be added to My Fiction.` : '',
                     moved.length > 0 ? `${moved.length} you already have will move forward to where you are on Crunchyroll, keeping your score and review.` : '',
-                    kept > 0 ? `${kept} are already yours and stay as they are.` : '',
                     scored > 0 ? `${scored} get the score you gave here.` : 'Score the ones you finished as you go: tap a number, tap it again to clear.',
                     'Nothing is added twice.',
                   ].filter(Boolean).join(' ')}
               </Text>
               <Box as="ul" style={s.list} testID="crunchy-matches">
-                {listed.slice(0, showing).map((m) => (
+                {visible.slice(0, showing).map((m) => (
                   <MatchRow
                     key={m.title.id}
                     match={m}
-                    busy={state.kind === 'saving'}
+                    busy={false}
                     score={scores[m.title.id] ?? null}
                     onScore={(n) => setScores((now) => { const next = { ...now }; if (n === null) delete next[m.title.id]; else next[m.title.id] = n; return next; })}
                     onRemove={() => setRemoved((now) => new Set(now).add(m.title.id))}
                   />
                 ))}
               </Box>
-              {listed.length > showing ? (
+              {visible.length > showing ? (
                 <Box style={s.actions}><Button size="sm" variant="secondary" onPress={() => setShowing(showing + FIRST)} testID="crunchy-more">Show more</Button></Box>
               ) : null}
+              {kept > 0 ? (
+                <Box style={s.actions}>
+                  <Text style={s.note} testID="crunchy-kept">{`${kept} already in your library and up to date.`}</Text>
+                  <Button size="sm" variant="secondary" onPress={() => setShowKept(!showKept)} testID="crunchy-show-kept">{showKept ? 'Show less' : 'Show all'}</Button>
+                </Box>
+              ) : null}
               <Box style={s.actions}>
-                {changes > 0 ? <Button onPress={() => save(preview)} disabled={state.kind === 'saving'} testID="crunchy-save">{state.kind === 'saving' ? 'Saving' : `Save ${changes} to My Fiction`}</Button> : null}
-                <Button variant="ghost" onPress={() => setState({ kind: 'waiting' })} disabled={state.kind === 'saving'} testID="crunchy-cancel">Cancel</Button>
+                {changes > 0 ? <Button onPress={() => save(preview)} testID="crunchy-save">{`Save ${changes} to My Fiction`}</Button> : null}
+                <Button variant="ghost" onPress={() => setState({ kind: 'waiting' })} testID="crunchy-cancel">Cancel</Button>
               </Box>
               {removed.size > 0 ? (
                 <Box style={s.actions}>
                   <Text style={s.note} testID="crunchy-removed">{`${removed.size} left out of this import.`}</Text>
-                  <Button size="sm" variant="secondary" onPress={() => setRemoved(new Set())} disabled={state.kind === 'saving'} testID="crunchy-restore">Put them back</Button>
+                  <Button size="sm" variant="secondary" onPress={() => setRemoved(new Set())} testID="crunchy-restore">Put them back</Button>
                 </Box>
               ) : null}
             </Section>
@@ -238,6 +249,15 @@ export function CrunchyrollScreen({ topInset }: { topInset?: number }) {
               </Section>
             ) : null}
           </>
+        ) : null}
+
+        {state.kind === 'saving' ? (
+          <Box style={s.saving} testID="crunchy-saving">
+            <Text as="h2" style={s.strong}>Saving to your account</Text>
+            <ProgressBar value={state.done} max={Math.max(state.total, 1)} label={`${state.done} of ${state.total} saved`} />
+            <Text style={s.rowMeta} live="polite" testID="crunchy-saving-count">{`${state.done} of ${state.total} saved`}</Text>
+            <Text as="p" style={s.note}>Keep this tab open. Each show is written to your own account, so a long history takes a minute. If it stops, run it again: nothing is doubled.</Text>
+          </Box>
         ) : null}
 
         {state.kind === 'done' ? (

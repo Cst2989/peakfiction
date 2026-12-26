@@ -9,7 +9,7 @@ import page, where you see a preview before anything is saved.
 1. Open `chrome://extensions` in Chrome and switch on **Developer mode** (top right).
 2. Click **Load unpacked** and choose this folder (`apps/extension`).
 3. Open https://www.crunchyroll.com, signed in. Reload the page once after installing.
-4. Click the extension's icon, then **Send my history to Peak Fiction**.
+4. Click the extension's icon, then **Sync my history with Peak Fiction**.
 
 ## What it does and does not do
 

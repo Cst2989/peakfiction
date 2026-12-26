@@ -192,7 +192,7 @@ export function createClient({ baseUrl, token }: ClientOptions) {
       return crunchyPreview(await call('/api/import/crunchyroll', { method: 'POST', body: { groups } }));
     },
     /** Saves the matches the reader confirmed, a slice per request. */
-    async saveCrunchyroll(items: Array<{ titleId: number; status: Status; progress: number; score: number | null }>): Promise<{ saved: number; failed: number; skipped: number }> {
+    async saveCrunchyroll(items: Array<{ titleId: number; status: Status; progress: number; score: number | null }>, onProgress?: (done: number) => void): Promise<{ saved: number; failed: number; skipped: number }> {
       const part = obj({ saved: num, failed: num, skipped: num, next: nullable(num) });
       const total = { saved: 0, failed: 0, skipped: 0 };
       let offset = 0;
@@ -201,6 +201,7 @@ export function createClient({ baseUrl, token }: ClientOptions) {
         total.saved += got.saved; total.failed += got.failed; total.skipped += got.skipped;
         if (got.next === null) return total;
         offset = got.next;
+        onProgress?.(Math.min(offset, items.length));
       }
       throw new Error('The import did not finish. Try again.');
     },
