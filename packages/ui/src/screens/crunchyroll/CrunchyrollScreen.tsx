@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '../../components/Button/Button';
 import { Choice, ChoiceGroup } from '../../components/Choice/Choice';
 import { CoverArt } from '../../components/CoverArt/CoverArt';
@@ -19,7 +19,6 @@ import type { CrunchyMatch, CrunchyPreview } from '../../data/types';
 import { useStyles } from '../../engine/useStyles';
 import { Box } from '../../primitives/Box';
 import { FilePicker } from '../../primitives/FilePicker';
-import { Hover } from '../../primitives/Hover';
 import { listenForExtension } from '../../primitives/inbox';
 import { Pressable } from '../../primitives/Pressable';
 import { Text } from '../../primitives/Text';
@@ -47,25 +46,10 @@ type RowProps = { match: CrunchyMatch; score: number | null; onScore: (score: nu
 /** One show from the history: what will be saved, a score to give it, and a way to leave it out. */
 function MatchRow({ match, score, onScore, onRemove, busy }: RowProps) {
   const s = useStyles(styles);
-  const { client } = useAppData();
   const t = match.title;
-  const [open, setOpen] = useState(false);
-  // undefined: not asked yet. null: asked, and there is none.
-  const [about, setAbout] = useState<string | null | undefined>(undefined);
-  const wait = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // A pointer passing over a long list should not ask for every title: wait until it rests on one.
-  const show = (on: boolean) => {
-    if (wait.current) clearTimeout(wait.current);
-    if (!on) { setOpen(false); return; }
-    wait.current = setTimeout(() => {
-      setOpen(true);
-      if (about === undefined) client.title(t.id).then((found) => setAbout(found.title.description), () => setAbout(null));
-    }, 350);
-  };
-  useEffect(() => () => { if (wait.current) clearTimeout(wait.current); }, []);
   const where = match.status === 'completed' ? statusWord('completed', 'anime') : `${statusWord(match.status, 'anime')}, episode ${match.progress}${t.total ? ` of ${t.total}` : ''}`;
   return (
-    <Hover as="li" style={s.row} onChange={show} testID={`crunchy-match-${t.id}`}>
+    <Box as="li" style={s.row} testID={`crunchy-match-${t.id}`}>
       <CoverArt title={t.title} src={t.cover} size="xs" />
       <Box style={s.rowBody}>
         <Pressable style={s.rowName} href={titleHref(t.id)}>
@@ -86,13 +70,7 @@ function MatchRow({ match, score, onScore, onRemove, busy }: RowProps) {
         {match.action === 'update' ? <Text style={s.rowMark}>{`Was at episode ${match.was ?? 0}`}</Text> : null}
         <Button size="sm" variant="ghost" icon="close" onPress={onRemove} disabled={busy} label={`Leave out ${t.title}`} testID={`crunchy-remove-${t.id}`}>Remove</Button>
       </Box>
-      {open ? (
-        <Box style={s.about} testID={`crunchy-about-${t.id}`}>
-          <Text style={s.aboutTitle}>{match.from}</Text>
-          <Text style={s.aboutText} numberOfLines={8}>{about === undefined ? 'Loading the description' : about ?? 'No description for this one yet.'}</Text>
-        </Box>
-      ) : null}
-    </Hover>
+    </Box>
   );
 }
 

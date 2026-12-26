@@ -1,4 +1,5 @@
 'use client';
+import { TitlePeeks } from '../components/TitlePeek/TitlePeek';
 import { ToastProvider } from '../components/Toast/Toast';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -75,7 +76,7 @@ export function AppDataProvider({ client, signIn, onSignedOut, siteUrl, children
     }),
     [client, viewer, signIn, refreshViewer, libraryVersion, onSignedOut, siteUrl, queries],
   );
-  return <QueryClientProvider client={queries}><Ctx.Provider value={value}><ToastProvider>{children}</ToastProvider></Ctx.Provider></QueryClientProvider>;
+  return <QueryClientProvider client={queries}><Ctx.Provider value={value}><ToastProvider>{children}<TitlePeeks /></ToastProvider></Ctx.Provider></QueryClientProvider>;
 }
 
 export function useAppData(): AppData {

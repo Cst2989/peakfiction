@@ -556,6 +556,12 @@ body { display: flex; flex-direction: column; }
 .Tag_label--tone-accent { color: var(--summit); }
 @media (hover: hover) { .Tag_root:hover { border-color: var(--ink-muted); } }
 
+/* TitlePeek */
+.TitlePeek_card { gap: var(--space-2); padding: var(--space-4); border-radius: var(--radius-md); background-color: var(--surface-raised); border-width: 1px; border-color: var(--line-strong); box-shadow: var(--shadow-sheet); }
+.TitlePeek_name { font-family: var(--font-sans); font-size: 0.875rem; line-height: 1.4285714285714286; font-weight: 800; letter-spacing: normal; color: var(--ink); }
+.TitlePeek_also { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink-muted); }
+.TitlePeek_about { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink); }
+
 /* TitleRow */
 .TitleRow_root { flex-direction: row; align-items: center; gap: var(--space-3); padding-block: var(--space-3); border-bottom-width: 1px; border-color: var(--line); }
 .TitleRow_body { flex: 1 1 0%; gap: var(--space-1); }
@@ -614,17 +620,13 @@ body { display: flex; flex-direction: column; }
 .CrunchyrollScreen_strong { font-family: var(--font-sans); font-size: 1rem; line-height: 1.375; font-weight: 800; letter-spacing: normal; color: var(--ink); }
 .CrunchyrollScreen_error { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--danger); }
 .CrunchyrollScreen_actions { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
-.CrunchyrollScreen_row { position: relative; flex-direction: row; align-items: flex-start; gap: var(--space-3); padding-block: var(--space-3); border-bottom-width: 1px; border-color: var(--line); }
+.CrunchyrollScreen_row { flex-direction: row; align-items: flex-start; gap: var(--space-3); padding-block: var(--space-3); border-bottom-width: 1px; border-color: var(--line); }
 .CrunchyrollScreen_rowBody { flex: 1 1 0%; gap: var(--space-2); }
 .CrunchyrollScreen_rowName { gap: var(--space-1); }
 .CrunchyrollScreen_rowTitle { font-family: var(--font-sans); font-size: 0.875rem; line-height: 1.4285714285714286; font-weight: 800; letter-spacing: normal; color: var(--ink); }
 .CrunchyrollScreen_rowMeta { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink-muted); }
 .CrunchyrollScreen_rowMark { font-family: var(--font-sans); font-size: 0.6875rem; line-height: 1.2727272727272727; font-weight: 800; letter-spacing: 0.08em; color: var(--ink-muted); }
 .CrunchyrollScreen_rowSide { align-items: flex-end; gap: var(--space-2); }
-.CrunchyrollScreen_about { position: absolute; top: 100%; inset-inline-start: 0px; z-index: 5; width: 100%; max-width: var(--measure); gap: var(--space-2); padding: var(--space-4); border-radius: var(--radius-md); background-color: var(--surface-raised); border-width: 1px; border-color: var(--line-strong); box-shadow: var(--shadow-sheet); }
-.CrunchyrollScreen_aboutTitle { font-family: var(--font-sans); font-size: 0.875rem; line-height: 1.4285714285714286; font-weight: 800; letter-spacing: normal; color: var(--ink); }
-.CrunchyrollScreen_aboutText { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink-muted); }
-@media (min-width: 1024px) { .CrunchyrollScreen_about { top: 0px; inset-inline-start: 100%; margin-inline-start: var(--space-4); width: var(--rail-width); } }
 @media (hover: hover) { .CrunchyrollScreen_root:hover .CrunchyrollScreen_rowTitle { color: var(--summit); } }
 
 /* DiscoverScreen */

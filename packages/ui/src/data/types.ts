@@ -162,3 +162,7 @@ export const crunchyPreview: Check<CrunchyPreview> = obj<CrunchyPreview>({
   matches: arr(obj<CrunchyMatch>({ from: str, title: titleSummary, status: oneOf<Status>(['inProgress', 'planned', 'completed', 'onHold', 'dropped']), progress: num, action: oneOf<'add' | 'update' | 'keep'>(['add', 'update', 'keep']), was: nullable(num), score: nullable(num) })),
   unmatched: arr(str),
 });
+
+/** What the hover card says about a title. `english` only when it differs from the main title. */
+export type TitlePeek = { title: string; english: string | null; description: string | null };
+export const titlePeek: Check<TitlePeek> = obj<TitlePeek>({ title: str, english: nullable(str), description: nullable(str) });

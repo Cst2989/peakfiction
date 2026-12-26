@@ -6,8 +6,8 @@ import { STATUSES } from '../components/Status/status';
 import type { Status } from '../components/Status/status';
 import { arr, bool, nullable, num, obj, str } from './check';
 import { challenge, pastChallenge, browsePage, recommendations, gridAnswer, aiUse, feedList, newsItem, pickedTitle } from './types';
-import { crunchyPreview } from './types';
-import type { CrunchyPreview, NewsItem } from './types';
+import { crunchyPreview, titlePeek } from './types';
+import type { CrunchyPreview, NewsItem, TitlePeek } from './types';
 import type { Challenge, PastChallenge, BrowsePage, Recommendations, GridAnswer, AiUse, FeedList, PickedTitle } from './types';
 import { activity, community, dataSource, entry, libraryItem, listDetail, listSummary, rankedTitle, sharedEntry, titleDetail, titleSummary, viewer } from './types';
 import type { Community, ListDetail, ListPatch, ListSummary, SharedEntry } from './types';
@@ -187,6 +187,10 @@ export function createClient({ baseUrl, token }: ClientOptions) {
     importAniList: (username: string): Promise<ImportResult> => importInSlices('/api/import/anilist', { username }),
     /** A public Kitsu library, by profile name or profile link. */
     importKitsu: (username: string): Promise<ImportResult> => importInSlices('/api/import/kitsu', { username }),
+    /** The few facts the hover card shows for a title. */
+    async peek(id: number): Promise<TitlePeek> {
+      return titlePeek(await call(`/api/titles/${id}/peek`));
+    },
     /** What a Crunchyroll history (collected by the browser extension) would add. Saves nothing. */
     async previewCrunchyroll(groups: unknown): Promise<CrunchyPreview> {
       return crunchyPreview(await call('/api/import/crunchyroll', { method: 'POST', body: { groups } }));
