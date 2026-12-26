@@ -1,6 +1,6 @@
 'use client';
 import { PastChallenges } from '../../components/Challenge/Challenge';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '../../components/Button/Button';
 import { Choice, ChoiceGroup } from '../../components/Choice/Choice';
 import { Field } from '../../components/Field/Field';
@@ -9,6 +9,8 @@ import { Section } from '../../components/Section/Section';
 import { useAppData, useLoad } from '../../data/AppData';
 import { ApiError } from '../../data/client';
 import type { ImportResult } from '../../data/types';
+import { useToast } from '../../components/Toast/Toast';
+import { copyLink } from '../../primitives/share';
 import { useThemeChoice } from '../../engine/theme';
 import type { ThemeChoice } from '../../engine/theme';
 import { useStyles } from '../../engine/useStyles';
@@ -143,6 +145,29 @@ const THEMES: { value: ThemeChoice; label: string }[] = [
   { value: 'dark', label: 'Dark' },
 ];
 
+/** How to let an AI assistant read the catalog, your library and your picks. */
+function Assistant() {
+  const s = useStyles(styles);
+  const { shareUrl, viewer } = useAppData();
+  const toast = useToast();
+  // The site's own address is only known in the browser, so the full link is filled in once the page is there.
+  const [address, setAddress] = useState('/api/mcp');
+  useEffect(() => setAddress(shareUrl('/api/mcp')), [shareUrl]);
+  return (
+    <Section title="Use with Claude">
+      <Box style={s.group}>
+        <Text as="p" style={s.small}>Connect Peak Fiction to Claude and ask it things like "what should I watch next?" or "what did I score highest this year?". It can search the catalog, read a library and get recommendations. It cannot change anything.</Text>
+        <Text as="p" style={s.small}>In Claude, open Settings, then Connectors, choose "Add custom connector" and paste this address{viewer?.handle ? `. Then tell it your handle, ${viewer.handle}` : ''}.</Text>
+        <Text style={s.strong} testID="mcp-address">{address}</Text>
+        <Box style={s.actions}>
+          <Button size="sm" variant="secondary" icon="link" onPress={() => void copyLink(address).then((done) => toast(done === 'copied' ? 'Address copied' : 'Could not copy. Select the address and copy it by hand.'))} testID="mcp-copy">Copy address</Button>
+        </Box>
+        <Text as="p" style={s.small}>Libraries on Peak Fiction are public, as everything on AT Protocol is, so this needs no password and anyone can read a library by its handle. Hidden lists are not included.</Text>
+      </Box>
+    </Section>
+  );
+}
+
 function Appearance() {
   const { choice, setChoice } = useThemeChoice();
   return (
@@ -199,6 +224,7 @@ export function MoreScreen({ topInset, error }: { topInset?: number; /** A probl
         </Section>
         <PastChallenges />
         {viewer ? <Section title="Import your list"><Import /></Section> : null}
+        <Assistant />
         <Appearance />
         <Sources />
       </Box>

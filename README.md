@@ -28,6 +28,13 @@ This project is built in the open and I want to hear what you would use.
 
 Before opening a new issue, have a quick look at the [existing ones](https://github.com/Cst2989/peakfiction/issues) and add a thumbs up to anything you also want. That is how I decide what comes next.
 
+## Use it with Claude
+
+Peak Fiction has a [Model Context Protocol](https://modelcontextprotocol.io) server at
+`https://peakfiction.netlify.app/api/mcp`. Add it in Claude as a custom connector and ask what to watch
+next. It offers four read-only tools: `search_titles`, `get_title`, `get_library` and `get_recommendations`.
+It needs no sign-in, because a library on AT Protocol is public: you tell the assistant your handle.
+
 ## How your data is stored
 
 Every entry, list and yearly goal is a record in your own atproto repository, under these record types:

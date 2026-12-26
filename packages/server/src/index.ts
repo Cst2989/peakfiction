@@ -20,3 +20,4 @@ export * from './kitsu';
 export * from './lists';
 export * from './goals';
 export * from './crunchyroll';
+export * from './mcp';
