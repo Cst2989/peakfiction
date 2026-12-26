@@ -4,7 +4,7 @@ import { bodyOf, db, forget, handle, json, repoSession, requireViewer } from '..
 
 export const dynamic = 'force-dynamic';
 
-/** POST { items: [{ titleId, status, progress }], offset? } → { saved, failed, skipped, next }: saves what the reader confirmed, a slice at a time. */
+/** POST { items: [{ titleId, status, progress, score? }], offset? } → { saved, failed, skipped, next }: saves what the reader confirmed, a slice at a time. */
 export function POST(request: Request): Promise<Response> {
   return handle(async () => {
     const did = await requireViewer(request);
@@ -16,7 +16,8 @@ export function POST(request: Request): Promise<Response> {
       const f = item as Record<string, unknown>;
       if (typeof f.titleId !== 'number' || !Number.isSafeInteger(f.titleId) || f.titleId <= 0 || !isStatus(f.status)) continue;
       const progress = typeof f.progress === 'number' && Number.isSafeInteger(f.progress) && f.progress >= 0 ? Math.min(f.progress, 100_000) : 0;
-      picks.push({ titleId: f.titleId, status: f.status, progress });
+      const score = typeof f.score === 'number' && Number.isInteger(f.score) && f.score >= 1 && f.score <= 10 ? f.score : null;
+      picks.push({ titleId: f.titleId, status: f.status, progress, score });
     }
     const from = typeof fields.offset === 'number' && Number.isSafeInteger(fields.offset) && fields.offset >= 0 ? fields.offset : 0;
     const result = await saveCrunchyroll(db(), await repoSession(did), picks, from);

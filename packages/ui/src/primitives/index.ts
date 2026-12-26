@@ -8,6 +8,7 @@ export { Picture } from './Picture';
 export { Pulse } from './Pulse';
 export { Overlay } from './Overlay';
 export { Floating } from './Floating';
+export { Hover } from './Hover';
 export { EndReached } from './EndReached';
 export { copyLink, currentOrigin, openExternal, shareLink } from './share';
 export type { ShareOutcome } from './share';

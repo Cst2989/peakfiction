@@ -155,10 +155,10 @@ export const newsItem: Check<NewsItem> = obj<NewsItem>({ kind: oneOf(['chapters'
 
 
 /** One season from a Crunchyroll history matched to a title, and what would be saved for it. */
-export type CrunchyMatch = { from: string; title: TitleSummary; status: Status; progress: number; /** add: new. update: already yours, moves forward. keep: already yours, left alone. */ action: 'add' | 'update' | 'keep'; /** Where your entry stands now, when you have one. */ was: number | null };
+export type CrunchyMatch = { from: string; title: TitleSummary; status: Status; progress: number; /** add: new. update: already yours, moves forward. keep: already yours, left alone. */ action: 'add' | 'update' | 'keep'; /** Where your entry stands now, when you have one. */ was: number | null; /** The score your entry already has. */ score: number | null };
 export type CrunchyPreview = { found: number; matches: CrunchyMatch[]; unmatched: string[] };
 export const crunchyPreview: Check<CrunchyPreview> = obj<CrunchyPreview>({
   found: num,
-  matches: arr(obj<CrunchyMatch>({ from: str, title: titleSummary, status: oneOf<Status>(['inProgress', 'planned', 'completed', 'onHold', 'dropped']), progress: num, action: oneOf<'add' | 'update' | 'keep'>(['add', 'update', 'keep']), was: nullable(num) })),
+  matches: arr(obj<CrunchyMatch>({ from: str, title: titleSummary, status: oneOf<Status>(['inProgress', 'planned', 'completed', 'onHold', 'dropped']), progress: num, action: oneOf<'add' | 'update' | 'keep'>(['add', 'update', 'keep']), was: nullable(num), score: nullable(num) })),
   unmatched: arr(str),
 });

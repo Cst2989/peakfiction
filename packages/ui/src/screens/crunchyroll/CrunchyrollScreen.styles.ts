@@ -17,11 +17,19 @@ export const styles = defineStyles('CrunchyrollScreen', {
     error: { textStyle: 'body-sm', color: t.color.danger },
     actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: t.space[3] },
     list: {},
-    row: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingBlock: t.space[2], borderBottomWidth: 1, borderColor: t.color.line },
-    rowBody: { flex: 1, gap: t.space[1] },
+    // The card with the description hangs from the row, so the row is what it is placed against.
+    row: { position: 'relative', flexDirection: 'row', alignItems: 'flex-start', gap: t.space[3], paddingBlock: t.space[3], borderBottomWidth: 1, borderColor: t.color.line },
+    rowBody: { flex: 1, gap: t.space[2] },
+    rowName: { gap: t.space[1] },
     rowTitle: { textStyle: 'heading-sm', color: t.color.ink },
     rowMeta: { textStyle: 'body-sm', color: t.color.inkMuted },
     rowMark: { textStyle: 'label', color: t.color.inkMuted },
+    rowSide: { alignItems: 'flex-end', gap: t.space[2] },
+    about: { position: 'absolute', top: '100%', insetInlineStart: 0, zIndex: 5, width: '100%', maxWidth: t.layout.measure, gap: t.space[2], padding: t.space[4], borderRadius: t.radius.md, backgroundColor: t.color.surfaceRaised, borderWidth: 1, borderColor: t.color.lineStrong, boxShadow: t.shadow.sheet },
+    aboutTitle: { textStyle: 'heading-sm', color: t.color.ink },
+    aboutText: { textStyle: 'body-sm', color: t.color.inkMuted },
   },
   states: { hovered: { rowTitle: { color: t.color.summit } } },
+  // On a wide screen the card sits beside the list, so it never covers the next row's scores.
+  media: { lg: { slots: { about: { top: 0, insetInlineStart: '100%', marginInlineStart: t.space[4], width: t.layout.railWidth } } } },
 });

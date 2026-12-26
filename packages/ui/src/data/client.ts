@@ -192,7 +192,7 @@ export function createClient({ baseUrl, token }: ClientOptions) {
       return crunchyPreview(await call('/api/import/crunchyroll', { method: 'POST', body: { groups } }));
     },
     /** Saves the matches the reader confirmed, a slice per request. */
-    async saveCrunchyroll(items: Array<{ titleId: number; status: Status; progress: number }>): Promise<{ saved: number; failed: number; skipped: number }> {
+    async saveCrunchyroll(items: Array<{ titleId: number; status: Status; progress: number; score: number | null }>): Promise<{ saved: number; failed: number; skipped: number }> {
       const part = obj({ saved: num, failed: num, skipped: num, next: nullable(num) });
       const total = { saved: 0, failed: 0, skipped: 0 };
       let offset = 0;

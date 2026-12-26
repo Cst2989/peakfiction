@@ -36,6 +36,8 @@ export type CrunchyMatch = {
   action: 'add' | 'update' | 'keep';
   /** Where the library entry stands now, when there is one. */
   was: number | null;
+  /** The score the library entry already has. Null when there is no entry or no score. */
+  score: number | null;
 };
 
 /**
@@ -119,7 +121,7 @@ export async function previewCrunchyroll(db: Db, did: string, groups: CrunchyGro
       where lower(n.text) in (${sql.join(part.map((p) => sql`${p}`), sql`, `)}) and t.media = 'anime' and not t.nsfw and t.removed_at is null`)) as unknown as Row[];
     for (const r of rows) byName.set(r.name, [...(byName.get(r.name) ?? []), r]);
   }
-  const mine = new Map(((await db.execute(sql`select title_id as id, status, progress from entry where did = ${did}`)) as unknown as Array<{ id: number | string; status: Status; progress: number }>).map((r) => [Number(r.id), { status: r.status, progress: Number(r.progress) }]));
+  const mine = new Map(((await db.execute(sql`select title_id as id, status, progress, score from entry where did = ${did}`)) as unknown as Array<{ id: number | string; status: Status; progress: number; score: number | null }>).map((r) => [Number(r.id), { status: r.status, progress: Number(r.progress), score: r.score }]));
   const matches: CrunchyMatch[] = [];
   const unmatched: string[] = [];
   const used = new Set<number>();
@@ -138,8 +140,8 @@ export async function previewCrunchyroll(db: Db, did: string, groups: CrunchyGro
     const have = mine.get(title.id);
     const merged = have ? mergeCrunchy(have, seen) : null;
     matches.push(have
-      ? { from: label, title, ...(merged ?? have), action: merged ? 'update' : 'keep', was: have.progress }
-      : { from: label, title, ...seen, action: 'add', was: null });
+      ? { from: label, title, status: (merged ?? have).status, progress: (merged ?? have).progress, action: merged ? 'update' : 'keep', was: have.progress, score: have.score }
+      : { from: label, title, ...seen, action: 'add', was: null, score: null });
   }
   return { found: groups.length, matches, unmatched: unmatched.slice(0, 300) };
 }
@@ -156,14 +158,15 @@ function titleRowOf(r: Row): Parameters<typeof summarize>[0] {
   };
 }
 
-export type CrunchyPick = { titleId: number; status: Status; progress: number };
+export type CrunchyPick = { titleId: number; status: Status; progress: number; /** A score the reader gave in the preview. */ score?: number | null };
 // Small on purpose: each title is several database calls and one write to the reader's account, and a request has a time limit.
 export const CRUNCHY_CHUNK = 20;
 
 /**
  * Saves what the reader confirmed, a slice per request. Each title has one entry, so sending
  * the same history twice adds nothing twice. An entry already in the library keeps its score
- * and review, and only moves forward when Crunchyroll has seen more of the show.
+ * and review, and only moves forward when Crunchyroll has seen more of the show. A score given
+ * in the preview is saved with a new entry, and fills in an existing one that has none.
  */
 export async function saveCrunchyroll(db: Db, session: OAuthSession, picks: CrunchyPick[], offset = 0): Promise<{ saved: number; failed: number; skipped: number; next: number | null }> {
   const part = picks.slice(offset, offset + CRUNCHY_CHUNK);
@@ -181,11 +184,13 @@ export async function saveCrunchyroll(db: Db, session: OAuthSession, picks: Crun
     if (!row || done.has(p.titleId)) continue;
     done.add(p.titleId);
     if (row.status === null) {
-      toSave.push({ titleId: p.titleId, input: { status: p.status, progress: p.progress, score: null, review: null } });
+      toSave.push({ titleId: p.titleId, input: { status: p.status, progress: p.progress, score: p.score ?? null, review: null } });
       continue;
     }
-    const merged = mergeCrunchy({ status: row.status, progress: Number(row.progress ?? 0) }, p);
-    if (merged) toSave.push({ titleId: p.titleId, input: { ...merged, score: row.score, review: row.review } });
+    const have = { status: row.status, progress: Number(row.progress ?? 0) };
+    const merged = mergeCrunchy(have, p);
+    const scored = row.score === null && p.score != null;
+    if (merged || scored) toSave.push({ titleId: p.titleId, input: { ...(merged ?? have), score: row.score ?? p.score ?? null, review: row.review } });
   }
   const { saved, failed } = await saveMany(db, session, toSave);
   return { saved, failed, skipped: part.length - toSave.length, next: offset + CRUNCHY_CHUNK < picks.length ? offset + CRUNCHY_CHUNK : null };
