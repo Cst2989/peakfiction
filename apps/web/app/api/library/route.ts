@@ -12,7 +12,8 @@ export function GET(request: Request): Promise<Response> {
     const did = await viewerDid(request);
     if (!did) throw new HttpError(401, 'Sign in first');
     const q = new URL(request.url).searchParams;
-    if (!q.has('page')) return json({ items: await listLibrary(db(), did) });
+    const media = q.get('media');
+    if (!q.has('page')) return json({ items: await listLibrary(db(), did, { media: media === 'anime' || media === 'manga' ? media : undefined, known: q.has('known') }) });
     const status = q.get('status');
     if (status !== null && !isStatus(status)) throw new HttpError(400, 'Unknown status');
     const [page, facts] = await Promise.all([

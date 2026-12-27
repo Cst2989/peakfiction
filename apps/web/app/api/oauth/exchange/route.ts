@@ -4,7 +4,7 @@ import { HttpError, bodyOf, db, handle, json, limit } from '../../../../lib/serv
 /** POST { code, verifier } → { token }. The phone app swaps its one-time code, with the secret it kept, for a session. */
 export function POST(request: Request): Promise<Response> {
   return handle(async () => {
-    limit(request, 'exchange', 10);
+    await limit(request, 'exchange', 10);
     const body = await bodyOf(request);
     const text = (name: string): string => (typeof body === 'object' && body !== null && name in body && typeof (body as Record<string, unknown>)[name] === 'string' ? String((body as Record<string, unknown>)[name]) : '');
     const did = await redeemLoginCode(db(), text('code'), text('verifier'));

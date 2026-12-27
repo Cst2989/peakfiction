@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { isAllowedAppRedirect, isAppChallenge, isSignInDid } from '@peakfiction/server';
+import { isAllowedAppRedirect, isAppChallenge, isPublicDidWeb, isSignInDid } from '@peakfiction/server';
 import { HttpError, LOGIN_COOKIE, app, handle, limit } from '../../../../lib/server';
 
 export const dynamic = 'force-dynamic';
@@ -12,11 +12,12 @@ export const dynamic = 'force-dynamic';
  */
 export function GET(request: Request): Promise<Response> {
   return handle(async () => {
-    limit(request, 'login', 10);
+    await limit(request, 'login', 10);
     const { oauth, config } = app();
     const params = new URL(request.url).searchParams;
     const handleName = (params.get('handle') ?? '').trim().replace(/^@/, '').toLowerCase();
     if (handleName.startsWith('did:') ? !isSignInDid(handleName) : !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(handleName) || handleName.length > 253) throw new HttpError(400, 'Enter your handle, such as name.bsky.social');
+    if (!(await isPublicDidWeb(handleName))) throw new HttpError(400, 'Enter your handle, such as name.bsky.social');
     const appRedirect = params.get('app_redirect');
     const challenge = params.get('challenge');
     if (appRedirect && !isAllowedAppRedirect(config, appRedirect)) throw new HttpError(400, 'Unknown app');

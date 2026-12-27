@@ -7,6 +7,8 @@ import type { Hit, SearchGroup } from './search-group';
 
 export const MIN_QUERY = 2;
 export const MAX_QUERY = 100;
+/** Fewer results than this from plain matching, and typo-forgiving matching is tried too. */
+const FEW = 4;
 
 type Row = {
   id: number; media: 'anime' | 'manga'; format: string; title: string; year: number | null;
@@ -23,8 +25,7 @@ export async function searchTitles(db: Db, rawQuery: string, opts: { includeAdul
   const limit = Math.min(Math.max(opts.limit ?? 40, 1), 60);
   const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
   // Trigram matching needs three characters. Shorter queries only match a whole name ("86", "K").
-  const match = q.length < 3 ? sql`lower(n.text) = lower(${q})` : sql`(n.text ilike ${like} or n.text % ${q})`;
-  const rows = (await db.execute(sql`
+  const find = async (match: ReturnType<typeof sql>): Promise<Row[]> => (await db.execute(sql`
     with hits as (
       select n.title_id,
              max(case when lower(n.text) = lower(${q}) then 3
@@ -44,6 +45,11 @@ export async function searchTitles(db: Db, rawQuery: string, opts: { includeAdul
     where t.removed_at is null and (${opts.includeAdult === true} or not t.nsfw)
     order by h.score desc, links desc, t.id
     limit ${limit}`)) as unknown as Row[];
+  // Names that contain the words come first: a quick read of the index. Matching that forgives
+  // typos weighs about ten thousand names for every search, so it is kept for when the quick
+  // way finds next to nothing, which is when a typo is the likely reason.
+  let rows = await find(q.length < 3 ? sql`lower(n.text) = lower(${q})` : sql`n.text ilike ${like}`);
+  if (q.length >= 3 && rows.length < FEW) rows = await find(sql`(n.text ilike ${like} or n.text % ${q})`);
   if (rows.length === 0) return [];
   const names = await db
     .select({ titleId: titleName.titleId, text: titleName.text, lang: titleName.lang, kind: titleName.kind })

@@ -10,6 +10,7 @@
     "db": "docker compose up -d db && pnpm --filter @peakfiction/catalog db:migrate",
     "network": "pnpm --filter @peakfiction/server dev:network",
     "indexer": "pnpm --filter @peakfiction/server indexer",
+    "block": "pnpm --filter @peakfiction/server block",
     "test": "pnpm -r test",
     "seed:dev": "pnpm --filter @peakfiction/catalog seed:dev",
     "check:ui": "node scripts/check-ui.mjs",

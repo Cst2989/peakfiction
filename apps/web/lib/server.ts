@@ -2,7 +2,7 @@
 // and who is asking. One of each per server process.
 import { connect } from '@peakfiction/catalog';
 import type { Db } from '@peakfiction/catalog';
-import { InputError, InvalidRecordError, NeedsNewSignInError, NotFoundError, createOAuthClient, loadConfig, sessionDid } from '@peakfiction/server';
+import { InputError, InvalidRecordError, NeedsNewSignInError, NotFoundError, createOAuthClient, loadConfig, sessionDid, takeHit } from '@peakfiction/server';
 import type { Config } from '@peakfiction/server';
 
 type OAuthClient = ReturnType<typeof createOAuthClient>;
@@ -12,7 +12,15 @@ export function app() {
   if (!globals.__pf) {
     const db = connect().db;
     const config = loadConfig();
-    globals.__pf = { db, config, oauth: createOAuthClient(config, db) };
+    let oauth: OAuthClient | null = null;
+    globals.__pf = {
+      db,
+      config,
+      // Made on first use: most requests only read, and a cold server answers them sooner without it.
+      get oauth() {
+        return (oauth ??= createOAuthClient(config, db));
+      },
+    };
   }
   return globals.__pf;
 }
@@ -71,8 +79,12 @@ const hits: Map<string, { n: number; until: number }> = ((globalThis as typeof g
 export const callerOf = (request: Request): string =>
   request.headers.get('x-nf-client-connection-ip') ?? (request.headers.get('x-forwarded-for') ?? '').split(',')[0]?.trim() ?? 'unknown';
 
-/** Allows `perMinute` requests a minute for one caller on one kind of request; past that, 429. */
-export function limit(request: Request, kind: string, perMinute: number): void {
+/**
+ * Allows `perMinute` requests a minute for one caller on one kind of request; past that, 429.
+ * Counted in the database, so every copy of the server counts together. `local` keeps the count
+ * inside this copy only: for requests so frequent that a database trip each would cost more than it saves.
+ */
+export async function limit(request: Request, kind: string, perMinute: number, opts: { local?: boolean } = {}): Promise<void> {
   const key = `${kind}:${callerOf(request) || 'unknown'}`;
   const now = Date.now();
   const hit = hits.get(key);
@@ -80,10 +92,20 @@ export function limit(request: Request, kind: string, perMinute: number): void {
     if (hits.size > 5000) for (const [k, v] of hits) if (v.until < now) hits.delete(k);
     if (hits.size > 5000) hits.clear();
     hits.set(key, { n: 1, until: now + 60_000 });
-    return;
+  } else {
+    hit.n++;
+    // Already over inside this copy alone: refused without asking the database.
+    if (hit.n > perMinute) throw new HttpError(429, 'Too many requests. Wait a minute and try again.');
   }
-  hit.n++;
-  if (hit.n > perMinute) throw new HttpError(429, 'Too many requests. Wait a minute and try again.');
+  if (opts.local) return;
+  let count = 0;
+  try {
+    count = await takeHit(db(), key);
+  } catch (error) {
+    // The count failing must not take the site down with it; this copy's own count still holds.
+    console.error('rate count failed', error);
+  }
+  if (count > perMinute) throw new HttpError(429, 'Too many requests. Wait a minute and try again.');
 }
 
 /**

@@ -2,6 +2,7 @@
 // It listens for app.peakfiction.entry records from anyone and keeps the index in step.
 import { connect } from '@peakfiction/catalog';
 import { applyIndexEvent, parseJetstreamEvent, readCursor, writeCursor } from '../src/indexer';
+import { goneAccountOf, removeAccount } from '../src/moderation';
 
 const ENDPOINT = process.env.JETSTREAM_URL || 'wss://jetstream2.us-east.bsky.network/subscribe';
 const { db, close } = connect();
@@ -24,6 +25,11 @@ function open(): void {
   });
   socket.addEventListener('message', (message) => {
     if (typeof message.data !== 'string') return;
+    const gone = goneAccountOf(message.data);
+    if (gone) {
+      removeAccount(db, gone).catch((error: unknown) => console.error('could not remove account', error));
+      return;
+    }
     const event = parseJetstreamEvent(message.data);
     if (!event) return;
     applyIndexEvent(db, event).then(

@@ -132,9 +132,9 @@ export async function nativeNames(db: Db, ids: number[]) {
 }
 
 /** One person's whole library, most recently changed first. `publicView` leaves adult titles out, for showing to other people. */
-export async function listLibrary(db: Db, did: string, opts: { publicView?: boolean } = {}): Promise<LibraryItem[]> {
+export async function listLibrary(db: Db, did: string, opts: { publicView?: boolean; media?: 'anime' | 'manga'; /** Only what they have finished or are on now. */ known?: boolean } = {}): Promise<LibraryItem[]> {
   const rows = await db.select({ entry, title }).from(entry).innerJoin(title, eq(title.id, entry.titleId))
-    .where(and(eq(entry.did, did), opts.publicView ? eq(title.nsfw, false) : undefined)).orderBy(desc(entry.updatedAt)).limit(5000);
+    .where(and(eq(entry.did, did), opts.publicView ? eq(title.nsfw, false) : undefined, opts.media ? eq(title.media, opts.media) : undefined, opts.known ? inArray(entry.status, ['completed', 'inProgress']) : undefined)).orderBy(desc(entry.updatedAt)).limit(5000);
   const names = await nativeNames(db, rows.map((r) => r.title.id));
   return rows.map((r) => ({ title: summarize(r.title, names.get(r.title.id) ?? []), entry: viewOf(r.entry) }));
 }
@@ -308,6 +308,9 @@ export async function getCommunity(db: Db, titleId: number): Promise<Community> 
       sql`also.title_id = ${title.id}`,
     )
     .orderBy(sql`also.together desc`, sql`also.liked desc nulls last`, title.id);
+  // Every other public view leaves adult titles out of a person's library; this one must not name who has them either.
+  const [about] = await db.select({ nsfw: title.nsfw }).from(title).where(eq(title.id, titleId));
+  const named = about?.nsfw ? [] : withPeople;
   return {
     people: t.people,
     inProgress: t.inProgress,
@@ -315,8 +318,8 @@ export async function getCommunity(db: Db, titleId: number): Promise<Community> 
     average: t.average,
     distribution: [t.s1, t.s2, t.s3, t.s4, t.s5, t.s6, t.s7, t.s8, t.s9, t.s10],
     reviewCount: t.reviewCount,
-    reviews: withPeople.filter((r) => r.entry.review).slice(0, 50).map((r) => ({ actor: person(r), score: r.entry.score, review: r.entry.review ?? '', status: r.entry.status, updatedAt: r.entry.updatedAt.toISOString(), titles: r.titles, reviews: r.reviews })),
-    faces: withPeople.map(person).filter((p) => p.avatarUrl).slice(0, 5),
+    reviews: named.filter((r) => r.entry.review).slice(0, 50).map((r) => ({ actor: person(r), score: r.entry.score, review: r.entry.review ?? '', status: r.entry.status, updatedAt: r.entry.updatedAt.toISOString(), titles: r.titles, reviews: r.reviews })),
+    faces: named.map(person).filter((p) => p.avatarUrl).slice(0, 5),
     similar: similarRows.map((r) => summarize(r.row, [])),
   };
 }

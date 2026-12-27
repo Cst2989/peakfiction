@@ -45,6 +45,9 @@ export function feedRank(e: Rankable, now: Date = new Date()): number {
  * More than ten entries from one person inside one minute is an import, not someone
  * watching or reading: three of them stay in the feed. Looks only at that person's minute.
  */
+export const FEED_PER_HOUR = 12;
+export const FEED_PER_DAY = 40;
+
 export async function markBursts(db: Db, did: string, at: Date): Promise<void> {
   const minute = sql`date_trunc('minute', ${at.toISOString()}::timestamptz)`;
   await db.execute(sql`
@@ -52,6 +55,17 @@ export async function markBursts(db: Db, did: string, at: Date): Promise<void> {
     from (select rkey, row_number() over (order by updated_at desc, rkey desc) as n, count(*) over () as burst
           from entry where did = ${did} and updated_at >= ${minute} and updated_at < ${minute} + interval '1 minute') r
     where e.did = ${did} and e.rkey = r.rkey and r.burst > 10 and e.feed_hidden is distinct from (r.n > 3)`);
+  // And by when it reached us, which the writer cannot choose: one person holds at most
+  // FEED_PER_HOUR places in the feed from any hour and FEED_PER_DAY from any day. Dates
+  // written into the records can be spread out to slip past the rule above; arrival cannot.
+  await db.execute(sql`
+    update entry e set feed_hidden = true
+    from (select rkey,
+                 row_number() over (order by feed_rank desc, rkey desc) as in_day,
+                 row_number() over (partition by indexed_at > now() - interval '1 hour' order by feed_rank desc, rkey desc) as in_hour,
+                 indexed_at > now() - interval '1 hour' as recent
+          from entry where did = ${did} and indexed_at > now() - interval '1 day' and not feed_hidden) r
+    where e.did = ${did} and e.rkey = r.rkey and (r.in_day > ${FEED_PER_DAY} or (r.recent and r.in_hour > ${FEED_PER_HOUR}))`);
 }
 
 /** One feed item's place: rank first, then the keys, so no two items ever tie. */

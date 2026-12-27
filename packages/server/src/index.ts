@@ -2,6 +2,7 @@ export * from './auth';
 export * from './config';
 export * from './browse';
 export * from './entries';
+export * from './moderation';
 export * from './feed';
 export * from './recommend';
 export * from './rerank';

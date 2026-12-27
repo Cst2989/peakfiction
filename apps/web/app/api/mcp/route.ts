@@ -11,7 +11,7 @@ const MAX_BODY = 100_000;
  */
 export async function POST(request: Request): Promise<Response> {
   try {
-    limit(request, 'mcp', 30);
+    await limit(request, 'mcp', 30);
   } catch (error) {
     if (error instanceof HttpError) return Response.json({ jsonrpc: '2.0', id: null, error: { code: -32000, message: error.message } }, { status: 429 });
     throw error;

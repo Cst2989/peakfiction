@@ -1,4 +1,4 @@
-import { createAppSession, createLoginCode, handleOf, isAllowedAppRedirect, isAppChallenge, refreshProfile, syncFollows, syncRepo, upsertActor } from '@peakfiction/server';
+import { createAppSession, createLoginCode, handleOf, isAllowedAppRedirect, isAppChallenge, isBlocked, refreshProfile, syncFollows, syncRepo, upsertActor } from '@peakfiction/server';
 import { LOGIN_COOKIE, SESSION_COOKIE, app, cookieOf } from '../../../../lib/server';
 
 export const dynamic = 'force-dynamic';
@@ -30,6 +30,10 @@ export async function GET(request: Request): Promise<Response> {
     }
     // A phone sign-in needs the app's proof; a web one must finish in the browser that started it.
     if (appRedirect ? challenge === null : nonce === null || nonce.length < 16 || cookieOf(request, LOGIN_COOKIE) !== nonce) {
+      await oauth.revoke(session.did).catch(() => {});
+      return fail(appRedirect);
+    }
+    if (await isBlocked(db, session.did)) {
       await oauth.revoke(session.did).catch(() => {});
       return fail(appRedirect);
     }

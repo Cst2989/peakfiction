@@ -6,7 +6,9 @@ import { NodeOAuthClient } from '@atproto/oauth-client-node';
 import type { NodeSavedSession, NodeSavedState } from '@atproto/oauth-client-node';
 import { eq, lt, sql, schema } from '@peakfiction/catalog';
 import type { Db } from '@peakfiction/catalog';
+import { lookup } from 'node:dns/promises';
 import { isLoopback } from './config';
+import { withLock } from './moderation';
 import type { Config } from './config';
 
 const SESSION_DAYS = 60;
@@ -38,6 +40,8 @@ export function clientMetadata(config: Config) {
 
 export function createOAuthClient(config: Config, db: Db): NodeOAuthClient {
   return new NodeOAuthClient({
+    // One copy of the server at a time renews a person's tokens.
+    requestLock: (name, fn) => withLock(db, name, fn),
     clientMetadata: clientMetadata(config) as ConstructorParameters<typeof NodeOAuthClient>[0]['clientMetadata'],
     allowHttp: config.allowHttp,
     ...(config.plcUrl ? { plcDirectoryUrl: config.plcUrl } : {}),
@@ -144,5 +148,21 @@ export async function handleOf(oauth: NodeOAuthClient, did: string): Promise<str
     return found.did === did && found.handle !== 'handle.invalid' ? found.handle : null;
   } catch {
     return null;
+  }
+}
+
+const PRIVATE = [/^127\./, /^10\./, /^192\.168\./, /^172\.(1[6-9]|2\d|3[01])\./, /^169\.254\./, /^0\./, /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./, /^::1$/, /^f[cd][0-9a-f]{2}:/i, /^fe80:/i, /^::ffff:/i, /^::$/];
+
+/**
+ * For an account id that names a web address (did:web): whether that address is a public one.
+ * Signing in makes the server fetch from it, and it must never be made to fetch from a private network.
+ */
+export async function isPublicDidWeb(did: string): Promise<boolean> {
+  if (!did.startsWith('did:web:')) return true;
+  try {
+    const found = await lookup(did.slice('did:web:'.length), { all: true });
+    return found.length > 0 && found.every((a) => !PRIVATE.some((p) => p.test(a.address)));
+  } catch {
+    return false;
   }
 }

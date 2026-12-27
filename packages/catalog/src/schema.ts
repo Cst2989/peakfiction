@@ -372,3 +372,18 @@ export const releaseEvent = pgTable(
   (t) => [index('release_event_title_at').on(t.titleId, t.at), index('release_event_at').on(t.at)],
 );
 
+
+/** Accounts kept out: nothing of theirs is indexed and they cannot sign in. For spam and abuse. */
+export const blocked = pgTable('blocked', {
+  did: text('did').primaryKey(),
+  reason: text('reason'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** How many requests of one kind one caller made in one minute, so every copy of the server counts together. */
+export const rateHit = pgTable('rate_hit', {
+  key: text('key').notNull(),
+  /** The minute, as minutes since 1970. */
+  slot: bigint('slot', { mode: 'number' }).notNull(),
+  count: integer('count').notNull().default(0),
+}, (t) => [primaryKey({ columns: [t.key, t.slot] }), index('rate_hit_slot').on(t.slot)]);

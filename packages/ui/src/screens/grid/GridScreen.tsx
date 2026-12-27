@@ -145,8 +145,8 @@ function aiNote(ai: AiUse): string | null {
 export function GridScreen({ topInset, onBack }: { topInset?: number; /** Phone app: shows a Back button. */ onBack?: () => void }) {
   const s = useStyles(styles, { picked: false });
   const { client, viewer } = useAppData();
-  const library = useMyLibrary();
   const [media, setMedia] = useState<Media>(kept.media);
+  const library = useMyLibrary(media);
   const [chosen, setChosen] = useState<number[]>(kept.chosen[kept.media]);
   const [query, setQuery] = useState('');
   const [only, setOnly] = useState<Only>('all');

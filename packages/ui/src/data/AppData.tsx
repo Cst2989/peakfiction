@@ -146,19 +146,18 @@ export function useLoad<T>(load: () => Promise<T>, deps: readonly unknown[], key
 }
 
 /**
- * The signed-in person's library. It is asked for straight away, at the same time as
- * "who is signed in", instead of after it: waiting for one before starting the other
- * doubled the time to the first row. Signed out, it is simply empty.
+ * Everything the signed-in person has finished or is on now, of one kind: what the 3x3 is built
+ * from, where all of it is sorted and searched at once. Lists of a library use `useLibrary`, a page at a time.
  */
-export function useMyLibrary(): Loaded<LibraryItem[]> & { reload: () => void } {
+export function useMyLibrary(media: 'anime' | 'manga'): Loaded<LibraryItem[]> & { reload: () => void } {
   const { client, viewer, libraryVersion } = useAppData();
   const signedOut = viewer === null;
   return useLoad(
-    () => (signedOut ? Promise.resolve([]) : client.library().catch((error: unknown) => {
+    () => (signedOut ? Promise.resolve([]) : client.library({ media }).catch((error: unknown) => {
       if (error instanceof ApiError && error.status === 401) return [];
       throw error;
     })),
-    [signedOut, libraryVersion],
-    'library:me',
+    [signedOut, libraryVersion, media],
+    `library:me:${media}`,
   );
 }

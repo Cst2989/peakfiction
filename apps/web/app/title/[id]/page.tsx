@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import { TitleScreen } from '@peakfiction/ui';
 import { idOf, sharedTitle, titleCard } from '../../../lib/shared';
 
@@ -31,7 +31,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function Page({ params }: Props) {
   // The address is the title's number, then its name for people: /title/4242-chainsaw-man. Only the number is read.
-  const id = idOf((await params).id);
+  const segment = (await params).id;
+  const id = idOf(segment);
   if (id === null) notFound();
+  // Every page built is kept, so a title has two addresses and no more: its number, and its number with its name.
+  if (segment !== String(id)) {
+    const title = await sharedTitle(segment).catch(() => null);
+    if (!title) notFound();
+    if (title.path !== `/title/${segment}`) permanentRedirect(title.path);
+  }
   return <TitleScreen id={id} />;
 }

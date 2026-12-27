@@ -149,8 +149,8 @@ export function createClient({ baseUrl, token }: ClientOptions) {
       return sharedEntry(await call(`/api/reviews/${encodeURIComponent(owner)}/${titleId}`));
     },
     /** The whole library at once. Heavy: only for screens that sort and search all of it. Lists should use `libraryPage`. */
-    async library(): Promise<LibraryItem[]> {
-      return obj({ items: arr(libraryItem) })(await call('/api/library')).items;
+    async library(only?: { media: 'anime' | 'manga' }): Promise<LibraryItem[]> {
+      return obj({ items: arr(libraryItem) })(await call(only ? `/api/library?media=${only.media}&known=1` : '/api/library')).items;
     },
     /** One page of the signed-in person's library, newest change first, with the counts shown above it. */
     async libraryPage(opts: { status?: Status | null; offset?: number; limit?: number } = {}): Promise<LibraryPage> {

@@ -6,6 +6,7 @@ import type { OAuthSession } from '@atproto/oauth-client-node';
 import { eq, schema } from '@peakfiction/catalog';
 import type { Db } from '@peakfiction/catalog';
 import { indexEntry, unindexEntry, upsertActor } from './entries';
+import { goneAccountOf, isBlocked, removeAccount } from './moderation';
 import { refreshProfile } from './profile';
 import { ENTRY_COLLECTION, GOAL_COLLECTION, InvalidRecordError, LIST_COLLECTION, isEntryKey, isGoalKey, isListKey, parseEntryRecord, parseGoalRecord, parseListRecord } from './lexicon';
 import type { EntryRecord, GoalRecord, ListRecord } from './lexicon';
@@ -71,6 +72,7 @@ export function parseJetstreamEvent(raw: string): IndexEvent | null {
 }
 
 export async function applyIndexEvent(db: Db, event: IndexEvent): Promise<boolean> {
+  if (await isBlocked(db, event.did)) return false;
   if (event.kind === 'deleteGoal') {
     await unindexGoal(db, event.did, event.rkey);
     return true;
@@ -210,6 +212,12 @@ export async function drainJetstream(db: Db, opts: { endpoint?: string; forMs: n
       const at = TIME_US.exec(message.data);
       // Never past now: a cursor in the future would skip everything until then.
       if (at) read = Math.max(read ?? 0, Math.min(Number(at[1]), Date.now() * 1000));
+      // An account deleted or taken down on the network: what we hold of it goes too.
+      const gone = goneAccountOf(message.data);
+      if (gone) {
+        chain = chain.then(() => removeAccount(db, gone)).catch((error: unknown) => console.error('could not remove account', error));
+        return;
+      }
       // Most of the stream is other accounts' handle changes: skipped without the cost of reading them fully.
       if (!message.data.includes('"kind":"commit"')) return;
       const event = parseJetstreamEvent(message.data);
