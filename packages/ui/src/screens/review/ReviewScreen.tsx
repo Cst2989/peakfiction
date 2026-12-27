@@ -13,6 +13,7 @@ import { useStyles } from '../../engine/useStyles';
 import { Box } from '../../primitives/Box';
 import { Pressable } from '../../primitives/Pressable';
 import { Text } from '../../primitives/Text';
+import { signedInOnly } from '../welcome/WelcomeScreen';
 import { styles } from './ReviewScreen.styles';
 
 /** The words a post about this entry starts with. */
@@ -23,7 +24,7 @@ export function shareTextOf({ person, title, entry }: SharedEntry, own: boolean)
 }
 
 /** One person's score and review of one title, on a page of its own so it can be shared. */
-export function ReviewScreen({ owner, id, topInset, onBack }: { owner: string; id: number; topInset?: number; /** Phone app: shows a Back button. */ onBack?: () => void }) {
+function ReviewPage({ owner, id, topInset, onBack }: { owner: string; id: number; topInset?: number; /** Phone app: shows a Back button. */ onBack?: () => void }) {
   const s = useStyles(styles);
   const { client, viewer, libraryVersion } = useAppData();
   const loaded = useLoad(() => client.review(owner, id), [owner, id, libraryVersion], `review:${owner.toLowerCase()}:${id}`);
@@ -67,3 +68,6 @@ export function ReviewScreen({ owner, id, topInset, onBack }: { owner: string; i
     </Page>
   );
 }
+
+/** Only for someone signed in: everyone else gets the welcome page. */
+export const ReviewScreen = signedInOnly(ReviewPage);

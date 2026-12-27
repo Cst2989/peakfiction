@@ -1,18 +1,18 @@
 import { everyoneStream, followedHere, followsAreStale, listFeed, syncFollows } from '@peakfiction/server';
-import { cached, db, forget, handle, json, publicJson, repoSession, viewerDid, wantsFresh } from '../../../lib/server';
+import { cached, db, forget, handle, json, repoSession, requireReader, wantsFresh } from '../../../lib/server';
 
 export const dynamic = 'force-dynamic';
 
 /**
  * GET ?media=anime|manga&before=… → { items, next }: one page of activity, by rank.
  *
- * Without `mine` it is the same for every visitor and cached briefly. With `mine=1` and a
- * sign-in, people the reader follows on Bluesky are moved up; with `mine=following`, only
+ * Only for someone signed in. Without `mine` it is the same for every reader. With `mine=1`, people the reader follows on Bluesky are moved up; with `mine=following`, only
  * they show. Those answers are private and never cached between people. `fresh` (sent by
  * someone who just changed their library) skips the server's own copy.
  */
 export function GET(request: Request): Promise<Response> {
   return handle(async () => {
+    const reader = await requireReader(request);
     const params = new URL(request.url).searchParams;
     const raw = params.get('media');
     const media: 'anime' | 'manga' | undefined = raw === 'anime' || raw === 'manga' ? raw : undefined;
@@ -21,10 +21,10 @@ export function GET(request: Request): Promise<Response> {
     const fresh = await wantsFresh(request);
     const shared = () => cached(`feed:${media ?? 'all'}:${before ?? ''}`, 20, () => everyoneStream(db(), query), { skipRead: fresh });
     const mine = params.get('mine');
-    const did = mine ? await viewerDid(request) : null;
+    const did = mine ? reader : null;
     if (!did) {
       const page = await listFeed(db(), { ...query, everyone: await shared() });
-      return mine ? json(page) : publicJson(page, 20);
+      return json(page);
     }
     // At the top of the feed, bring a stale copy of their follows up to date first. Not worth failing the feed over.
     if (!before && await cached(`follows-stale:${did}`, 300, () => followsAreStale(db(), did))) {

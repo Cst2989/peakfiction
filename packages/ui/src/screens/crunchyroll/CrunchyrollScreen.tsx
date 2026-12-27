@@ -23,6 +23,7 @@ import { FilePicker } from '../../primitives/FilePicker';
 import { listenForExtension } from '../../primitives/inbox';
 import { Pressable } from '../../primitives/Pressable';
 import { Text } from '../../primitives/Text';
+import { signedInOnly } from '../welcome/WelcomeScreen';
 import { styles } from './CrunchyrollScreen.styles';
 
 type State =
@@ -82,7 +83,7 @@ function MatchRow({ match, source, score, onScore, onRemove, busy }: RowProps) {
 }
 
 /** Brings a Crunchyroll watch history in: the browser extension hands it over, the reader sees what matched, then confirms. */
-export function CrunchyrollScreen({ topInset }: { topInset?: number }) {
+function CrunchyrollPage({ topInset }: { topInset?: number }) {
   const s = useStyles(styles);
   const { client, viewer, libraryChanged } = useAppData();
   const toast = useToast();
@@ -287,3 +288,6 @@ export function CrunchyrollScreen({ topInset }: { topInset?: number }) {
     </Page>
   );
 }
+
+/** Only for someone signed in: everyone else gets the welcome page. */
+export const CrunchyrollScreen = signedInOnly(CrunchyrollPage);

@@ -432,10 +432,11 @@ function showAddress(path: string): void {
 
 export function TitleScreen({ id, topInset, onBack }: { id: number; topInset?: number; /** Phone app: shows a Back button, since there is no browser one. */ onBack?: () => void }) {
   const s = useStyles(styles);
-  const { client, viewer, libraryVersion } = useAppData();
+  const { client, viewer, signedOut, libraryVersion } = useAppData();
   const navigate = useNavigate();
   const wide = useBreakpoint() === 'lg';
-  const community = useLoad(() => client.community(id, libraryVersion || undefined), [id, libraryVersion], `community:${id}`);
+  // What people here made of it is for people here: signed out, it is not asked for.
+  const community = useLoad(() => (signedOut ? Promise.resolve(null) : client.community(id, libraryVersion || undefined)), [id, libraryVersion, signedOut], `community:${id}:${signedOut ? 'out' : 'in'}`);
   const loaded = useLoad(() => client.title(id), [id, viewer?.did ?? null], `title:${id}:${viewer?.did ?? ''}`);
   // On the web the address bar takes the title's own address, so a copied link says what it leads to.
   const path = loaded.state === 'done' ? loaded.data.title.path : null;
@@ -451,7 +452,7 @@ export function TitleScreen({ id, topInset, onBack }: { id: number; topInset?: n
         <Box style={s.main}>
           <Text as="h1" style={s.title}>Title not found</Text>
           <Text as="p" style={s.note} testID="title-error">{loaded.message}</Text>
-          <Box style={s.actions}><Button size="sm" onPress={() => navigate('/search')}>Back to search</Button></Box>
+          <Box style={s.actions}><Button size="sm" onPress={() => navigate(signedOut ? '/' : '/search')}>{signedOut ? 'Back to the start' : 'Back to search'}</Button></Box>
         </Box>
       ) : null}
       {loaded.state === 'done' ? (
@@ -468,7 +469,7 @@ export function TitleScreen({ id, topInset, onBack }: { id: number; topInset?: n
                   <Text style={s.meta}>{titleMeta(loaded.data.title)}</Text>
                 </Box>
               </Box>
-              {community.state === 'done' ? <RatingLine community={community.data} /> : null}
+              {community.state === 'done' && community.data ? <RatingLine community={community.data} /> : null}
               <Genres title={loaded.data.title} />
             </Box>
             </Box>
@@ -485,7 +486,7 @@ export function TitleScreen({ id, topInset, onBack }: { id: number; topInset?: n
                 <Panel
                   title="Track this title"
                   body="Sign in to set a status, count episodes or chapters, score it and write a review. Your entries are saved to your own account."
-                  action={<Button size="sm" href="/more" testID="sign-in-prompt">Sign in</Button>}
+                  action={<Button size="sm" href="/" testID="sign-in-prompt">Sign in</Button>}
                 />
               )}
             </Box>
@@ -494,14 +495,21 @@ export function TitleScreen({ id, topInset, onBack }: { id: number; topInset?: n
                 <Text as="h1" style={s.title} testID="title-name">{loaded.data.title.title}</Text>
               {loaded.data.title.nativeTitle ? <Text style={s.native} lang={loaded.data.title.nativeTitle.lang}>{loaded.data.title.nativeTitle.text}</Text> : null}
                 <Text style={s.meta}>{titleMeta(loaded.data.title)}</Text>
-              {community.state === 'done' ? <RatingLine community={community.data} /> : null}
+              {community.state === 'done' && community.data ? <RatingLine community={community.data} /> : null}
                 <Genres title={loaded.data.title} />
                 </Box> : null}
               <About title={loaded.data.title} />
               <Facts title={loaded.data.title} />
               <Related title={loaded.data.title} />
               {community.state === 'loading' ? <CommunitySkeleton /> : null}
-              {community.state === 'done' ? <CommunitySection title={loaded.data.title} community={community.data} /> : null}
+              {community.state === 'done' && community.data ? <CommunitySection title={loaded.data.title} community={community.data} /> : null}
+              {signedOut ? (
+                <Panel
+                  title="Ratings and reviews"
+                  body="Sign in to see how people here scored this, read their reviews and find similar titles."
+                  action={<Button size="sm" variant="secondary" href="/" testID="community-sign-in">Sign in</Button>}
+                />
+              ) : null}
             </Box>
           </Box>
         </>

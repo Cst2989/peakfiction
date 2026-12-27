@@ -19,6 +19,7 @@ import { Box } from '../../primitives/Box';
 import { useNavigate } from '../../primitives/LinkProvider';
 import { Pressable } from '../../primitives/Pressable';
 import { Text } from '../../primitives/Text';
+import { signedInOnly } from '../welcome/WelcomeScreen';
 import { styles } from './ListScreen.styles';
 
 /** The owner's tools: rename, describe, hide, reorder, take titles off, delete. */
@@ -196,7 +197,7 @@ function Adding({ list, onSaved }: { list: ListDetail; onSaved: (list: ListDetai
 }
 
 /** A list of titles someone put together. Anyone can open it; its owner can change it. */
-export function ListScreen({ owner, rkey, topInset, onBack }: { owner: string; rkey: string; topInset?: number; /** Phone app: shows a Back button. */ onBack?: () => void }) {
+function ListPage({ owner, rkey, topInset, onBack }: { owner: string; rkey: string; topInset?: number; /** Phone app: shows a Back button. */ onBack?: () => void }) {
   const s = useStyles(styles);
   const { client, viewer, libraryVersion } = useAppData();
   const loaded = useLoad(() => client.list(owner, rkey), [owner, rkey, viewer?.did ?? null, libraryVersion], `list:${owner.toLowerCase()}:${rkey}:${viewer?.did ?? ''}`);
@@ -244,3 +245,6 @@ export function ListScreen({ owner, rkey, topInset, onBack }: { owner: string; r
     </Page>
   );
 }
+
+/** Only for someone signed in: everyone else gets the welcome page. */
+export const ListScreen = signedInOnly(ListPage);

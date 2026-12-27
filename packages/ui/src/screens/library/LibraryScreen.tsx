@@ -21,6 +21,7 @@ import { Skeleton } from '../../components/Skeleton/Skeleton';
 import { useStyles } from '../../engine/useStyles';
 import { Box } from '../../primitives/Box';
 import { Text } from '../../primitives/Text';
+import { signedInOnly } from '../welcome/WelcomeScreen';
 import { styles } from './LibraryScreen.styles';
 
 type Filter = 'all' | Status;
@@ -86,7 +87,7 @@ function MyLists() {
   );
 }
 
-export function LibraryScreen({ topInset, status }: { topInset?: number; /** Opens on this status, as from Home's "See more". */ status?: string }) {
+function LibraryPage({ topInset, status }: { topInset?: number; /** Opens on this status, as from Home's "See more". */ status?: string }) {
   const s = useStyles(styles);
   const { viewer } = useAppData();
   const asked = STATUSES.find((x) => x === status) ?? null;
@@ -163,3 +164,6 @@ export function LibraryScreen({ topInset, status }: { topInset?: number; /** Ope
     </Page>
   );
 }
+
+/** Only for someone signed in: everyone else gets the welcome page. */
+export const LibraryScreen = signedInOnly(LibraryPage);

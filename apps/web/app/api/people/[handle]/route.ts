@@ -1,14 +1,15 @@
 import { findPerson, isStatus, libraryFacts, libraryPage, listListsOf } from '@peakfiction/server';
-import { HttpError, cached, db, handle, json, refOf } from '../../../../lib/server';
+import { HttpError, cached, db, handle, json, refOf, requireReader } from '../../../../lib/server';
 
 export const dynamic = 'force-dynamic';
 
 /**
  * GET ?status=&offset= → { person, lists, facts, items, next }: one page of someone's public library.
- * Entries are public records in their own account; adult titles are left out here.
+ * Only for someone signed in. Adult titles are left out here.
  */
 export function GET(request: Request, { params }: { params: Promise<{ handle: string }> }): Promise<Response> {
   return handle(async () => {
+    await requireReader(request);
     const { ref, key } = refOf((await params).handle);
     const q = new URL(request.url).searchParams;
     const status = q.get('status');

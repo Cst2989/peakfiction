@@ -21,6 +21,7 @@ import { useStyles } from '../../engine/useStyles';
 import { Box } from '../../primitives/Box';
 import { Pressable } from '../../primitives/Pressable';
 import { Text } from '../../primitives/Text';
+import { signedInOnly } from '../welcome/WelcomeScreen';
 import { styles } from './GridScreen.styles';
 
 type Media = 'anime' | 'manga';
@@ -142,7 +143,7 @@ function aiNote(ai: AiUse): string | null {
  * My 3x3: put nine anime or nine manga from your own library on a board and get one title
  * to try next. Asking again gives another.
  */
-export function GridScreen({ topInset, onBack }: { topInset?: number; /** Phone app: shows a Back button. */ onBack?: () => void }) {
+function GridPage({ topInset, onBack }: { topInset?: number; /** Phone app: shows a Back button. */ onBack?: () => void }) {
   const s = useStyles(styles, { picked: false });
   const { client, viewer } = useAppData();
   const [media, setMedia] = useState<Media>(kept.media);
@@ -290,3 +291,6 @@ export function GridScreen({ topInset, onBack }: { topInset?: number; /** Phone 
     </Page>
   );
 }
+
+/** Only for someone signed in: everyone else gets the welcome page. */
+export const GridScreen = signedInOnly(GridPage);

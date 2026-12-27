@@ -119,6 +119,16 @@ export async function viewerDid(request: Request): Promise<string | null> {
   return cached(`session:${found.token}`, 30, () => sessionDid(db(), found.token));
 }
 
+/**
+ * For reading what people here have done: their activity, libraries, lists and reviews.
+ * Only someone signed in may. Answers behind this are never kept at the edge.
+ */
+export async function requireReader(request: Request): Promise<string> {
+  const did = await viewerDid(request);
+  if (!did) throw new HttpError(401, 'Sign in first');
+  return did;
+}
+
 export class HttpError extends Error {
   constructor(readonly status: number, message: string) {
     super(message);

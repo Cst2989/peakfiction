@@ -8,14 +8,6 @@ export const styles = defineStyles('HomeScreen', {
   slots: {
     brand: { flexDirection: 'row' },
     brandText: { textStyle: 'wordmark', color: t.color.ink },
-    // The welcome for someone not signed in: the pitch on the left, the four reasons beside it.
-    landing: { gap: t.space[5], paddingBottom: t.space[6], borderBottomWidth: 1, borderColor: t.color.line },
-    landingLead: { gap: t.space[4] },
-    landingTitle: { textStyle: 'display-l', color: t.color.ink },
-    landingBody: { textStyle: 'body', color: t.color.inkMuted, maxWidth: t.layout.measure },
-    points: { gap: t.space[4] },
-    point: { gap: t.space[1], paddingTop: t.space[3], borderTopWidth: 1, borderColor: t.color.line },
-    pointTitle: { textStyle: 'heading', color: t.color.ink },
     columns: { gap: t.space[6] },
     rail: { gap: t.space[6] },
     more: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingBlock: t.space[3] },
@@ -33,11 +25,6 @@ export const styles = defineStyles('HomeScreen', {
     lg: {
       slots: {
         brand: { display: 'none' },
-        landing: { flexDirection: 'row', alignItems: 'flex-start', gap: t.space[7], paddingBlock: t.space[5] },
-        landingLead: { flex: 1 },
-        landingTitle: { textStyle: 'display-xl' },
-        points: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: t.space[5] },
-        point: { flexBasis: '40%', flexGrow: 1 },
         columns: { flexDirection: 'row', alignItems: 'flex-start', gap: t.space[7] },
         rail: { width: t.layout.railWidth },
         main: { flex: 1 },

@@ -1,5 +1,5 @@
 import { getGoalOf, isChallengeYear, listChallengers, parseGoalInput, setGoal } from '@peakfiction/server';
-import { HttpError, bodyOf, cached, db, forget, handle, json, repoSession, requireViewer, viewerDid, wantsFresh } from '../../../lib/server';
+import { HttpError, bodyOf, cached, db, forget, handle, json, repoSession, requireReader, requireViewer, wantsFresh } from '../../../lib/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,15 +10,15 @@ const yearOf = (request: Request): number => {
   return year;
 };
 
-/** GET [?year=] → { year, mine, people, joined }: the yearly challenge. `mine` is null signed out or with no goal set. */
+/** GET [?year=] → { year, mine, people, joined }: the yearly challenge. `mine` is null with no goal set. Only for someone signed in: it names who joined. */
 export function GET(request: Request): Promise<Response> {
   return handle(async () => {
     const year = yearOf(request);
-    const did = await viewerDid(request);
+    const did = await requireReader(request);
     const fresh = await wantsFresh(request);
     const [everyone, mine] = await Promise.all([
       cached(`challenge:${year}`, 60, () => listChallengers(db(), year), { skipRead: fresh }),
-      did ? getGoalOf(db(), did, year) : null,
+      getGoalOf(db(), did, year),
     ]);
     return json({ year, mine, ...everyone });
   });

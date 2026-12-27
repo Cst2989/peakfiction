@@ -1,18 +1,19 @@
 import { deleteList, findPerson, getList, parseListInput, updateList } from '@peakfiction/server';
-import { HttpError, bodyOf, cached, db, forget, handle, json, repoSession, requireViewer, viewerDid, refOf } from '../../../../../lib/server';
+import { HttpError, bodyOf, cached, db, forget, handle, json, repoSession, requireReader, requireViewer, refOf } from '../../../../../lib/server';
 
 export const dynamic = 'force-dynamic';
 
 type Ctx = { params: Promise<{ owner: string; rkey: string }> };
 
-/** GET → { list, mine }: a list anyone can open. Adult titles are left out for everyone but its owner. */
+/** GET → { list, mine }: a list anyone signed in can open. Adult titles are left out for everyone but its owner. */
 export function GET(request: Request, { params }: Ctx): Promise<Response> {
   return handle(async () => {
+    const reader = await requireReader(request);
     const { owner, rkey } = await params;
     const { ref, key } = refOf(owner);
     const person = await cached(`who:${key}`, 60, () => findPerson(db(), ref));
     if (!person) throw new HttpError(404, 'No such list');
-    const mine = (await viewerDid(request)) === person.did;
+    const mine = reader === person.did;
     const list = mine ? await getList(db(), person.did, rkey) : await cached(`list:${person.did}:${rkey}`, 20, () => getList(db(), person.did, rkey, { publicView: true }));
     if (!list) throw new HttpError(404, 'No such list');
     return json({ list, mine });

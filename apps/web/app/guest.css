@@ -1,0 +1,6 @@
+/* The server draws every page signed out. A browser that was signed in last time hides
+   the signed-out parts until the app has started, so its owner never sees them flash by. */
+html[data-known] [data-testid='screen-welcome'],
+html[data-known] [data-testid='guest-bar'] {
+  visibility: hidden;
+}

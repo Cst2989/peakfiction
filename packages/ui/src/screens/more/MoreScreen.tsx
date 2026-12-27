@@ -20,35 +20,8 @@ import { Box } from '../../primitives/Box';
 import { FilePicker } from '../../primitives/FilePicker';
 import { Text } from '../../primitives/Text';
 import { REPO_URL } from '../about/AboutScreen';
+import { signedInOnly } from '../welcome/WelcomeScreen';
 import { styles } from './MoreScreen.styles';
-
-function SignIn({ error }: { error?: string }) {
-  const s = useStyles(styles);
-  const { signIn } = useAppData();
-  const [handle, setHandle] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(error ?? null);
-  const clean = handle.trim().replace(/^@/, '');
-  const go = () => {
-    if (!/^[a-zA-Z0-9.-]{3,253}$/.test(clean) || !clean.includes('.')) {
-      setProblem('Enter your full handle, such as name.bsky.social.');
-      return;
-    }
-    setProblem(null);
-    setBusy(true);
-    Promise.resolve(signIn(clean)).catch((e: unknown) => setProblem(e instanceof Error ? e.message : 'Sign-in did not start. Try again.')).finally(() => setBusy(false));
-  };
-  return (
-    <Box style={s.group}>
-      <Text as="p" style={s.text}>Sign in with your Bluesky or other AT Protocol account. Your library is saved to that account, not to us, and you approve access on your own server.</Text>
-      <Field kind="handle" value={handle} onChangeText={setHandle} onSubmit={go} label="Your handle" placeholder="name.bsky.social" testID="handle-input" />
-      {problem ? <Text style={s.error} live="assertive" testID="sign-in-error">{problem}</Text> : null}
-      <Box style={s.actions}>
-        <Button onPress={go} disabled={busy} testID="sign-in">Sign in</Button>
-      </Box>
-    </Box>
-  );
-}
 
 type ImportState = { kind: 'idle' } | { kind: 'busy' } | { kind: 'done'; result: ImportResult } | { kind: 'error'; message: string };
 
@@ -300,7 +273,7 @@ function About() {
   );
 }
 
-export function MoreScreen({ topInset, error }: { topInset?: number; /** A problem from a sign-in that just failed. */ error?: string }) {
+function MorePage({ topInset }: { topInset?: number; /** A problem from a sign-in that just failed: shown by the welcome page. */ error?: string }) {
   const s = useStyles(styles);
   const { viewer } = useAppData();
   return (
@@ -310,7 +283,6 @@ export function MoreScreen({ topInset, error }: { topInset?: number; /** A probl
       <Box style={s.columns}>
         <Box style={s.main}>
           {viewer === undefined ? <Skeleton kind="rows" count={2} label="Loading your account" /> : null}
-          {viewer === null ? <Box style={s.card}><SignIn error={error} /></Box> : null}
           {viewer ? <Profile viewer={viewer} /> : null}
           <YourData />
           <Assistant />
@@ -326,3 +298,6 @@ export function MoreScreen({ topInset, error }: { topInset?: number; /** A probl
     </Page>
   );
 }
+
+/** Only for someone signed in: everyone else gets the welcome page. */
+export const MoreScreen = signedInOnly(MorePage);

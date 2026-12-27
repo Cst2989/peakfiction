@@ -12,6 +12,7 @@ import { useStyles } from '../../engine/useStyles';
 import { Box } from '../../primitives/Box';
 import { EndReached } from '../../primitives/EndReached';
 import { Text } from '../../primitives/Text';
+import { signedInOnly } from '../welcome/WelcomeScreen';
 import { styles } from './BrowseScreen.styles';
 
 type Media = 'anime' | 'manga';
@@ -22,7 +23,7 @@ const proper = (text: string): string => (text === text.toLowerCase() ? text.rep
  * Everything that shares a tag, or was made by one person or studio, the most widely known
  * first. Reached from the chips on a title's page.
  */
-export function BrowseScreen({ by, value, topInset, onBack }: { by: 'tag' | 'creator'; value: string; topInset?: number; /** Phone app: shows a Back button. */ onBack?: () => void }) {
+function BrowsePage({ by, value, topInset, onBack }: { by: 'tag' | 'creator'; value: string; topInset?: number; /** Phone app: shows a Back button. */ onBack?: () => void }) {
   const s = useStyles(styles);
   const { client } = useAppData();
   const [picked, setPicked] = useState<Media | null>(null);
@@ -84,3 +85,6 @@ export function BrowseScreen({ by, value, topInset, onBack }: { by: 'tag' | 'cre
     </Page>
   );
 }
+
+/** Only for someone signed in: everyone else gets the welcome page. */
+export const BrowseScreen = signedInOnly(BrowsePage);

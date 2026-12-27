@@ -3,7 +3,7 @@ import NextLink from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useMemo } from 'react';
 import type { ReactNode } from 'react';
-import { AppDataProvider, AppNav, AppShell, LinkProvider, TABS, createClient } from '@peakfiction/ui';
+import { AppDataProvider, AppShell, LinkProvider, MainNav, TABS, createClient } from '@peakfiction/ui';
 import type { LinkComponentProps } from '@peakfiction/ui';
 
 function Link({ href, children, ...rest }: LinkComponentProps) {
@@ -21,10 +21,12 @@ export function Shell({ children }: { children: ReactNode }) {
   // The browser proves who is asking with a cookie, so the client needs no token.
   const client = useMemo(() => createClient({ baseUrl: '' }), []);
   const current = TABS.find((tab) => tab.href === pathname)?.key ?? (pathname.startsWith('/title/') ? 'search' : pathname.startsWith('/discover/') ? 'discover' : 'home');
+  // The pages a signed-out visitor can read. Everywhere else they are shown the welcome page, which is the sign-in.
+  const open = pathname === '/about' || pathname.startsWith('/title/');
   return (
     <LinkProvider component={Link} navigate={(href) => router.push(href)}>
       <AppDataProvider client={client} signIn={signIn}>
-        <AppShell nav={<AppNav items={TABS} current={current} />}>{children}</AppShell>
+        <AppShell nav={<MainNav items={TABS} current={current} guestSignIn={open} />}>{children}</AppShell>
       </AppDataProvider>
     </LinkProvider>
   );

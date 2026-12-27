@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: Request): Promise<Response> {
   const { oauth, config, db } = app();
   const fail = (target: string | null) => {
-    const back = new URL(target ?? `${config.publicUrl}/more`);
+    const back = new URL(target ?? `${config.publicUrl}/`);
     back.searchParams.set('error', 'Sign-in did not finish. Try again.');
     return Response.redirect(back, 302);
   };
@@ -54,7 +54,7 @@ export async function GET(request: Request): Promise<Response> {
     }
     const { token, expiresAt } = await createAppSession(db, session.did);
     const secure = config.publicUrl.startsWith('https://') ? '; Secure' : '';
-    const headers = new Headers({ location: `${config.publicUrl}/my-fiction` });
+    const headers = new Headers({ location: `${config.publicUrl}/` });
     headers.append('set-cookie', `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Expires=${expiresAt.toUTCString()}${secure}`);
     headers.append('set-cookie', `${LOGIN_COOKIE}=; Path=/api/oauth; HttpOnly; SameSite=Lax; Max-Age=0${secure}`);
     return new Response(null, { status: 302, headers });

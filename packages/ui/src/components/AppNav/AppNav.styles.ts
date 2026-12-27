@@ -88,3 +88,22 @@ export const itemStyles = defineStyles('AppNavItem', {
   },
   states: { hovered: { label: { color: t.color.ink } } },
 });
+
+// Signed out there is no menu. Wide screens keep a slim bar with the name and the way in; phones show the page alone.
+export const guestStyles = defineStyles('GuestNav', {
+  slots: {
+    root: { display: 'none', backgroundColor: t.color.surface, borderBottomWidth: 1, borderColor: t.color.line },
+    inner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    brand: { flexDirection: 'row' },
+    brandText: { textStyle: 'wordmark', color: t.color.ink },
+    start: { flexDirection: 'row', alignItems: 'center', gap: t.space[5] },
+  },
+  media: {
+    lg: {
+      slots: {
+        root: { display: 'flex' },
+        inner: { alignSelf: 'center', width: '100%', maxWidth: t.layout.contentMax, height: t.layout.topbarHeight, paddingInline: t.space[6] },
+      },
+    },
+  },
+});

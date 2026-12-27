@@ -18,6 +18,7 @@ import { useBreakpoint } from '../../engine/useBreakpoint';
 import { useStyles } from '../../engine/useStyles';
 import { Box } from '../../primitives/Box';
 import { Text } from '../../primitives/Text';
+import { signedInOnly } from '../welcome/WelcomeScreen';
 import { styles } from './DiscoverScreen.styles';
 
 type Media = 'anime' | 'manga';
@@ -159,7 +160,7 @@ function Lists() {
   );
 }
 
-export function DiscoverScreen({ topInset }: { topInset?: number }) {
+function DiscoverPage({ topInset }: { topInset?: number }) {
   const s = useStyles(styles);
   return (
     <Page testID="screen-discover" topInset={topInset}>
@@ -174,3 +175,6 @@ export function DiscoverScreen({ topInset }: { topInset?: number }) {
     </Page>
   );
 }
+
+/** Only for someone signed in: everyone else gets the welcome page. */
+export const DiscoverScreen = signedInOnly(DiscoverPage);

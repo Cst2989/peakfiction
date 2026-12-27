@@ -1,6 +1,6 @@
 import { MAX_QUERY, MIN_QUERY, searchTitles } from '@peakfiction/catalog';
 import { searchPeople, statusesFor } from '@peakfiction/server';
-import { HttpError, cached, db, handle, json, viewerDid, limit } from '../../../lib/server';
+import { HttpError, cached, db, handle, json, requireReader, limit } from '../../../lib/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,13 +10,14 @@ export const dynamic = 'force-dynamic';
  */
 export function GET(request: Request): Promise<Response> {
   return handle(async () => {
+    // People are among the results, so searching is for someone signed in.
+    const did = await requireReader(request);
     await limit(request, 'search', 90, { local: true });
     const q = (new URL(request.url).searchParams.get('q') ?? '').trim();
     if (q.length < MIN_QUERY || q.length > MAX_QUERY) throw new HttpError(400, `q must be ${MIN_QUERY} to ${MAX_QUERY} characters`);
     const groups = await cached(`search:${q.toLowerCase()}`, 600, () => searchTitles(db(), q));
     const people = await cached(`people:${q.toLowerCase()}`, 60, () => searchPeople(db(), q));
-    const did = await viewerDid(request);
-    const statuses = did ? await statusesFor(db(), did, groups.flatMap((g) => g.entries.map((e) => e.id))) : new Map();
+    const statuses = await statusesFor(db(), did, groups.flatMap((g) => g.entries.map((e) => e.id)));
     return json({ groups, people, library: Object.fromEntries(statuses) });
   });
 }

@@ -15,12 +15,13 @@ import { useStyles } from '../../engine/useStyles';
 import { Box } from '../../primitives/Box';
 import { useNavigate } from '../../primitives/LinkProvider';
 import { Text } from '../../primitives/Text';
+import { signedInOnly } from '../welcome/WelcomeScreen';
 import { styles } from './SearchScreen.styles';
 import type { SearchEntry, SearchGroup } from './types';
 
 type State = { kind: 'idle' } | { kind: 'loading' } | { kind: 'done'; query: string; groups: SearchGroup[]; people: Viewer[] } | { kind: 'error' };
 
-export function SearchScreen({ topInset }: { topInset?: number }) {
+function SearchPage({ topInset }: { topInset?: number }) {
   const s = useStyles(styles);
   const { client, viewer, libraryChanged, libraryVersion } = useAppData();
   const navigate = useNavigate();
@@ -100,3 +101,6 @@ export function SearchScreen({ topInset }: { topInset?: number }) {
     </Page>
   );
 }
+
+/** Only for someone signed in: everyone else gets the welcome page. */
+export const SearchScreen = signedInOnly(SearchPage);

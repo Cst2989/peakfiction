@@ -2,17 +2,20 @@
 import { TitlePeeks } from '../components/TitlePeek/TitlePeek';
 import { ToastProvider } from '../components/Toast/Toast';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import { currentOrigin } from '../primitives/share';
 import { ApiError } from './client';
 import type { Client } from './client';
+import { KNOWN_KEY } from './known';
 import type { LibraryItem, Viewer } from './types';
 
 export type AppData = {
   client: Client;
   /** undefined while we are still finding out; null when signed out. */
   viewer: Viewer | null | undefined;
+  /** True when nobody is signed in, and while we are finding out for a browser that was not signed in last time. */
+  signedOut: boolean;
   /** Starts sign-in for a handle. Each app does this its own way. */
   signIn: (handle: string) => void | Promise<void>;
   signOut: () => Promise<void>;
@@ -37,6 +40,33 @@ export type AppDataProviderProps = {
   children: ReactNode;
 };
 
+type Root = { dataset: Record<string, string | undefined> };
+type Store = { getItem: (key: string) => string | null; setItem: (key: string, value: string) => void; removeItem: (key: string) => void };
+const browser = globalThis as { localStorage?: Store; document?: { documentElement?: Root } };
+function wasKnown(): boolean {
+  try {
+    // The phone app has no such store: it shows the app while it checks, as it always did.
+    return browser.localStorage ? browser.localStorage.getItem(KNOWN_KEY) === '1' : true;
+  } catch {
+    return false;
+  }
+}
+function setKnown(known: boolean): void {
+  try {
+    if (known) browser.localStorage?.setItem(KNOWN_KEY, '1');
+    else browser.localStorage?.removeItem(KNOWN_KEY);
+    const root = browser.document?.documentElement;
+    if (root) {
+      if (known) root.dataset.known = '1';
+      else delete root.dataset.known;
+    }
+  } catch {
+    // Private windows may refuse storage. The only cost is a moment of the welcome page.
+  }
+}
+/** Called as sign-in starts: the browser comes back signed in, and should open on the app, not on the welcome page. */
+export const expectSignIn = (): void => setKnown(true);
+const never = () => () => {};
 export function AppDataProvider({ client, signIn, onSignedOut, siteUrl, children }: AppDataProviderProps) {
   const [viewer, setViewer] = useState<Viewer | null | undefined>(undefined);
   const [libraryVersion, setLibraryVersion] = useState(0);
@@ -52,10 +82,17 @@ export function AppDataProvider({ client, signIn, onSignedOut, siteUrl, children
   useEffect(() => {
     void refreshViewer();
   }, [refreshViewer]);
+  // The server's pages are drawn signed out; the browser's own answer takes over once it is running.
+  const known = useSyncExternalStore(never, wasKnown, () => false);
+  useEffect(() => {
+    if (viewer !== undefined) setKnown(viewer !== null);
+  }, [viewer]);
+  const signedOut = viewer === null || (viewer === undefined && !known);
   const value = useMemo<AppData>(
     () => ({
       client,
       viewer,
+      signedOut,
       signIn,
       refreshViewer,
       shareUrl: (path: string) => `${(siteUrl ?? currentOrigin()).replace(/\/$/, '')}${path}`,
@@ -74,7 +111,7 @@ export function AppDataProvider({ client, signIn, onSignedOut, siteUrl, children
         }
       },
     }),
-    [client, viewer, signIn, refreshViewer, libraryVersion, onSignedOut, siteUrl, queries],
+    [client, viewer, signedOut, signIn, refreshViewer, libraryVersion, onSignedOut, siteUrl, queries],
   );
   return <QueryClientProvider client={queries}><Ctx.Provider value={value}><ToastProvider>{children}<TitlePeeks /></ToastProvider></Ctx.Provider></QueryClientProvider>;
 }

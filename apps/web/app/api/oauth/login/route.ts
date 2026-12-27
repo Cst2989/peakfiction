@@ -32,7 +32,7 @@ export function GET(request: Request): Promise<Response> {
       return new Response(null, { status: 302, headers });
     } catch (error) {
       console.error('sign-in could not start', error);
-      const back = new URL(appRedirect ?? `${config.publicUrl}/more`);
+      const back = new URL(appRedirect ?? `${config.publicUrl}/`);
       back.searchParams.set('error', 'We could not find that account. Check the handle and try again.');
       return Response.redirect(back, 302);
     }

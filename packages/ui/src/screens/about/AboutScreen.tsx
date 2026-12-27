@@ -21,7 +21,7 @@ export function AboutScreen({ topInset }: { topInset?: number }) {
           <Box style={s.group}>
             <Text as="p" style={s.text}>Peak Fiction is built on AT Protocol, the open network behind Bluesky. You sign in with your Bluesky or other AT Protocol account, and every entry, score, review, list and yearly goal is saved as a record in that account, on your own server.</Text>
             <Text as="p" style={s.text}>We keep a copy so pages load fast. If Peak Fiction went away, your library would still be in your account, readable by any other app.</Text>
-            <Text as="p" style={s.text}>Like posts on Bluesky, these records are public. Anyone can read a library by its handle. Hidden lists are kept off your profile and out of the feed.</Text>
+            <Text as="p" style={s.text}>Like posts on Bluesky, these records are public on the network, so other AT Protocol apps can read them. On Peak Fiction, your profile, activity, lists and reviews are shown only to people who are signed in. The one exception is the agent connection, which reads a library by its handle. Hidden lists are kept off your profile and out of the feed.</Text>
           </Box>
         </Section>
 

@@ -2,10 +2,12 @@
 import { useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import type { ThemeId } from '@peakfiction/tokens';
+import { THEME_STORAGE_KEY } from './keys';
+
+export { THEME_STORAGE_KEY };
 
 /** What the person picked: follow the device, or force one theme. */
 export type ThemeChoice = 'system' | ThemeId;
-export const THEME_STORAGE_KEY = 'pf_theme';
 
 const isChoice = (v: unknown): v is ThemeChoice => v === 'system' || v === 'light' || v === 'dark';
 const listeners = new Set<() => void>();

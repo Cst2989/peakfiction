@@ -28,6 +28,7 @@ import { useBreakpoint } from '../../engine/useBreakpoint';
 import { useStyles } from '../../engine/useStyles';
 import { Box } from '../../primitives/Box';
 import { Text } from '../../primitives/Text';
+import { signedInOnly } from '../welcome/WelcomeScreen';
 import { styles } from './HomeScreen.styles';
 
 /** What you are in the middle of, with one tap to count the next episode or chapter. */
@@ -146,40 +147,7 @@ function Starter({ have }: { have: boolean }) {
   );
 }
 
-const POINTS: ReadonlyArray<{ title: string; body: string }> = [
-  { title: 'Yours to keep', body: 'Your entries, scores and reviews are records in your own Bluesky account. Leave any time and they go with you.' },
-  { title: 'Find what is next', body: 'Pick nine titles you love and get one to try. See what airs this season and what the people you follow are watching.' },
-  { title: 'Bring your list', body: 'Import from MyAnimeList, AniList, Kitsu, Crunchyroll or Netflix. It takes a few minutes.' },
-  { title: 'Free and open', body: 'No ads and no tracking. The code is public, and ideas are welcome.' },
-];
-
-/** What a visitor who is not signed in reads first: what this is, why it is different, and the way in. */
-function Landing() {
-  const s = useStyles(styles);
-  return (
-    <Box as="section" style={s.landing} testID="home-landing">
-      <Box style={s.landingLead}>
-        <Text as="h2" style={s.landingTitle}>Track your anime and manga. The list stays yours.</Text>
-        <Text as="p" style={s.landingBody}>Keep track of what you watch and read: where you are, what you scored, what you thought. Peak Fiction is built on AT Protocol, the network behind Bluesky, so your library is saved in your account, not in ours.</Text>
-        <Box style={s.starterActions}>
-          <Button size="sm" href="/more" testID="home-sign-in">Sign in with Bluesky</Button>
-          <Button size="sm" variant="secondary" href="/discover" testID="home-browse">Browse the catalog</Button>
-          <Button size="sm" variant="secondary" href="/about" testID="home-about">How it works</Button>
-        </Box>
-      </Box>
-      <Box as="ul" style={s.points}>
-        {POINTS.map((p) => (
-          <Box as="li" key={p.title} style={s.point}>
-            <Text as="h3" style={s.pointTitle}>{p.title}</Text>
-            <Text as="p" style={s.note}>{p.body}</Text>
-          </Box>
-        ))}
-      </Box>
-    </Box>
-  );
-}
-
-export function HomeScreen({ topInset }: { topInset?: number }) {
+function HomePage({ topInset }: { topInset?: number; /** A problem from a sign-in that just failed: shown by the welcome page. */ error?: string }) {
   const s = useStyles(styles);
   const { client, viewer, libraryVersion } = useAppData();
   // Wide screens have room for bigger covers in the feed.
@@ -234,7 +202,6 @@ export function HomeScreen({ topInset }: { topInset?: number }) {
       <Box style={s.brand}>
         <Text as="h1" style={s.brandText}>Peak Fiction</Text>
       </Box>
-      {viewer === null ? <Landing /> : null}
       <Box style={s.columns}>
         {/* News leads on a phone, where the columns stack. On wide screens it heads the middle column. */}
         <Box style={s.rail}>{emptyLibrary && !wide ? <Starter have={false} /> : null}{viewer && !wide ? <ForYou /> : null}{yours}<GridTeaser stacked testID="home-grid-teaser" /><ChallengeSummary /></Box>
@@ -359,3 +326,6 @@ export function HomeScreen({ topInset }: { topInset?: number }) {
     </Page>
   );
 }
+
+/** Only for someone signed in: everyone else gets the welcome page. */
+export const HomeScreen = signedInOnly(HomePage);

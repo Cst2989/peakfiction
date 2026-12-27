@@ -17,12 +17,13 @@ import { entryDate, listHref, progressMeta, titleHref } from '../../data/format'
 import { useStyles } from '../../engine/useStyles';
 import { Box } from '../../primitives/Box';
 import { Text } from '../../primitives/Text';
+import { signedInOnly } from '../welcome/WelcomeScreen';
 import { styles } from './ProfileScreen.styles';
 
 type Filter = 'all' | Status;
 
 /** Someone's library, as anyone can see it. Their entries are public records in their own account. */
-export function ProfileScreen({ handle, topInset, onBack }: { handle: string; topInset?: number; /** Phone app: shows a Back button. */ onBack?: () => void }) {
+function ProfilePage({ handle, topInset, onBack }: { handle: string; topInset?: number; /** Phone app: shows a Back button. */ onBack?: () => void }) {
   const s = useStyles(styles);
   const { viewer } = useAppData();
   const [filter, setFilter] = useState<Filter>('all');
@@ -115,3 +116,6 @@ export function ProfileScreen({ handle, topInset, onBack }: { handle: string; to
     </Page>
   );
 }
+
+/** Only for someone signed in: everyone else gets the welcome page. */
+export const ProfileScreen = signedInOnly(ProfilePage);
