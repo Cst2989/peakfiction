@@ -123,7 +123,7 @@ function Starter({ have }: { have: boolean }) {
     <Section title={have ? 'While it is quiet' : 'Start here'}>
       <Box style={s.starter} testID="home-starter">
         <Text as="h3" style={s.starterTitle}>{have ? 'Bring over the rest of what you track' : 'Bring over what you already track'}</Text>
-        <Text as="p" style={s.note}>Import your list from MyAnimeList, AniList or Kitsu, or what you watched on Crunchyroll or Netflix. Your library, your progress and your picks in Discover fill in at once.</Text>
+        <Text as="p" style={s.note}>Import your list from MyAnimeList, AniList or Kitsu, or what you watched on Crunchyroll or Netflix. Your library and your picks in Discover fill in at once.</Text>
         <Box style={s.starterActions}>
           <Button size="sm" icon="import" href="/more" testID="starter-import">Import a list</Button>
           <Button size="sm" variant="secondary" href="/import/crunchyroll" testID="starter-crunchyroll">From Crunchyroll or Netflix</Button>
@@ -159,8 +159,8 @@ function Landing() {
   return (
     <Box as="section" style={s.landing} testID="home-landing">
       <Box style={s.landingLead}>
-        <Text as="h2" style={s.landingTitle}>Track the anime and manga you love. Keep the list yours.</Text>
-        <Text as="p" style={s.landingBody}>Peak Fiction keeps what you watch and read: where you are, what you scored, what you thought. It is built on AT Protocol, the network behind Bluesky, so your library is saved in your account and not locked in ours.</Text>
+        <Text as="h2" style={s.landingTitle}>Track your anime and manga. The list stays yours.</Text>
+        <Text as="p" style={s.landingBody}>Keep track of what you watch and read: where you are, what you scored, what you thought. Peak Fiction is built on AT Protocol, the network behind Bluesky, so your library is saved in your account, not in ours.</Text>
         <Box style={s.starterActions}>
           <Button size="sm" href="/more" testID="home-sign-in">Sign in with Bluesky</Button>
           <Button size="sm" variant="secondary" href="/discover" testID="home-browse">Browse the catalog</Button>

@@ -40,7 +40,7 @@ function SignIn({ error }: { error?: string }) {
   };
   return (
     <Box style={s.group}>
-      <Text as="p" style={s.text}>Sign in with your Bluesky or other atproto account. Your library is saved to that account, not to us, and you approve access on your own server.</Text>
+      <Text as="p" style={s.text}>Sign in with your Bluesky or other AT Protocol account. Your library is saved to that account, not to us, and you approve access on your own server.</Text>
       <Field kind="handle" value={handle} onChangeText={setHandle} onSubmit={go} label="Your handle" placeholder="name.bsky.social" testID="handle-input" />
       {problem ? <Text style={s.error} live="assertive" testID="sign-in-error">{problem}</Text> : null}
       <Box style={s.actions}>

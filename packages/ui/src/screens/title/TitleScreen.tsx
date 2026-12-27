@@ -336,7 +336,7 @@ function CommunitySection({ title, community }: { title: TitleDetail; community:
         </Box>
       </Section>
       <ElsewhereSection title={title} />
-      <SharePanel title="Share this title" body={`Know someone who would like ${title.title}? Send them this page.`} text={`${title.englishTitle} on Peak Fiction`} path={title.path} testID="title-share" />
+      <SharePanel title="Share this title" body={`Send this page to someone who would like ${title.title}.`} text={`${title.englishTitle} on Peak Fiction`} path={title.path} testID="title-share" />
       <Section title="Reviews">
         <Box style={s.stack}>
         {community.reviews.length === 0 ? (

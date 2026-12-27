@@ -6,7 +6,7 @@ export const TABS = [
   { key: 'my-fiction', label: 'My Fiction', icon: 'library', href: '/my-fiction', title: 'My Fiction', blurb: 'Nothing here yet. Add your first title and it shows up here.' },
   { key: 'discover', label: 'Discover', icon: 'discover', href: '/discover', title: 'Discover', blurb: 'Trending, this season and top rated.' },
   { key: 'search', label: 'Search', icon: 'search', href: '/search', title: 'Search', blurb: 'Find anime, manga and people. Every script works.', searchHint: 'Search anime, manga and people' },
-  { key: 'more', label: 'More', icon: 'more', href: '/more', title: 'More', blurb: 'Profile, import and export, settings.' },
+  { key: 'more', label: 'Account', icon: 'more', href: '/more', title: 'Account', blurb: 'Profile, import and export, settings.' },
 ] as const satisfies ReadonlyArray<NavItem & { title: string; blurb: string }>;
 
 export type TabKey = (typeof TABS)[number]['key'];

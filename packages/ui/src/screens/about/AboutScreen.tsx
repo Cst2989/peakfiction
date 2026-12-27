@@ -20,7 +20,7 @@ export function AboutScreen({ topInset }: { topInset?: number }) {
         <Section title="Your library is yours">
           <Box style={s.group}>
             <Text as="p" style={s.text}>Peak Fiction is built on AT Protocol, the open network behind Bluesky. You sign in with your Bluesky or other AT Protocol account, and every entry, score, review, list and yearly goal is saved as a record in that account, on your own server.</Text>
-            <Text as="p" style={s.text}>We keep a copy to make pages fast, and that is all it is: a copy. If Peak Fiction went away, your library would still be in your account, readable by any other app.</Text>
+            <Text as="p" style={s.text}>We keep a copy so pages load fast. If Peak Fiction went away, your library would still be in your account, readable by any other app.</Text>
             <Text as="p" style={s.text}>Like posts on Bluesky, these records are public. Anyone can read a library by its handle. Hidden lists are kept off your profile and out of the feed.</Text>
           </Box>
         </Section>
@@ -38,7 +38,7 @@ export function AboutScreen({ topInset }: { topInset?: number }) {
         <Section title="Open source">
           <Box style={s.group}>
             <Text as="p" style={s.text}>The code is public under the GNU Affero General Public License, version 3. You can read it, run your own copy and change it, as long as your changes stay open too.</Text>
-            <Text as="p" style={s.text}>Ideas and bug reports are welcome as issues on GitHub. That is how what comes next gets decided.</Text>
+            <Text as="p" style={s.text}>Ideas and bug reports are welcome as issues on GitHub. The most wanted ones get built first.</Text>
             <Box style={s.actions}>
               <Button size="sm" variant="secondary" icon="link" href={REPO_URL} testID="about-repo">Source code on GitHub</Button>
               <Button size="sm" variant="secondary" href={`${REPO_URL}/blob/main/LICENSE`} testID="about-licence">Read the licence</Button>
