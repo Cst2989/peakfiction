@@ -739,16 +739,33 @@ body { display: flex; flex-direction: column; }
 .ListScreen_addBody { gap: var(--space-3); }
 
 /* MoreScreen */
-.MoreScreen_column { gap: var(--space-6); width: 100%; max-width: var(--measure); }
 .MoreScreen_title { font-family: var(--font-display); font-size: 1.75rem; line-height: 1.1428571428571428; font-weight: 700; letter-spacing: -0.01em; color: var(--ink); }
+.MoreScreen_columns { gap: var(--space-6); width: 100%; }
+.MoreScreen_main { gap: var(--space-6); min-width: 0px; }
+.MoreScreen_aside { gap: var(--space-6); }
 .MoreScreen_group { gap: var(--space-3); }
-.MoreScreen_text { font-family: var(--font-sans); font-size: 0.9375rem; line-height: 1.4666666666666666; font-weight: 500; letter-spacing: normal; color: var(--ink-muted); }
+.MoreScreen_text { font-family: var(--font-sans); font-size: 0.9375rem; line-height: 1.4666666666666666; font-weight: 500; letter-spacing: normal; color: var(--ink-muted); max-width: var(--measure); }
 .MoreScreen_strong { font-family: var(--font-sans); font-size: 1rem; line-height: 1.375; font-weight: 800; letter-spacing: normal; color: var(--ink); }
 .MoreScreen_small { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink-muted); }
 .MoreScreen_error { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--danger); }
 .MoreScreen_actions { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.MoreScreen_card { padding: var(--space-4); border-radius: var(--radius-md); background-color: var(--surface); border-width: 1px; border-color: var(--line); gap: var(--space-4); }
+.MoreScreen_cardText { gap: var(--space-2); }
+.MoreScreen_profile { flex-direction: row; align-items: center; gap: var(--space-3); }
+.MoreScreen_who { flex: 1 1 0%; min-width: 0px; gap: var(--space-1); }
+.MoreScreen_manual { gap: var(--space-3); padding-top: var(--space-4); border-top-width: 1px; border-color: var(--line); }
+.MoreScreen_addressRow { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.MoreScreen_address { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink); flex-shrink: 1; }
+.MoreScreen_grid { gap: var(--space-3); }
+.MoreScreen_tile { padding: var(--space-4); border-radius: var(--radius-md); background-color: var(--surface); border-width: 1px; border-color: var(--line); gap: var(--space-3); }
+.MoreScreen_tileNote { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink-muted); flex-grow: 1; }
 .MoreScreen_source { gap: var(--space-1); padding-block: var(--space-3); border-bottom-width: 1px; border-color: var(--line); }
 .MoreScreen_sources { border-top-width: 1px; border-color: var(--line); }
+@media (min-width: 1024px) { .MoreScreen_columns { flex-direction: row; align-items: flex-start; gap: var(--space-7); } }
+@media (min-width: 1024px) { .MoreScreen_main { flex: 1 1 0%; } }
+@media (min-width: 1024px) { .MoreScreen_aside { width: var(--rail-width); } }
+@media (min-width: 1024px) { .MoreScreen_grid { flex-direction: row; flex-wrap: wrap; } }
+@media (min-width: 1024px) { .MoreScreen_tile { flex-basis: 45%; flex-grow: 1; } }
 
 /* ProfileScreen */
 .ProfileScreen_back { flex-direction: row; }

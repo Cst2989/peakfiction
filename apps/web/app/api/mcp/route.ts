@@ -1,4 +1,4 @@
-import { handleMcp, loadConfig, loadTagCounts } from '@peakfiction/server';
+import { MCP_PER_MINUTE, handleMcp, loadConfig, loadTagCounts } from '@peakfiction/server';
 import { HttpError, cached, db, limit } from '../../../lib/server';
 
 export const dynamic = 'force-dynamic';
@@ -11,7 +11,7 @@ const MAX_BODY = 100_000;
  */
 export async function POST(request: Request): Promise<Response> {
   try {
-    await limit(request, 'mcp', 30);
+    await limit(request, 'mcp', MCP_PER_MINUTE);
   } catch (error) {
     if (error instanceof HttpError) return Response.json({ jsonrpc: '2.0', id: null, error: { code: -32000, message: error.message } }, { status: 429 });
     throw error;

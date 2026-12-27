@@ -107,6 +107,10 @@ export function createClient({ baseUrl, token }: ClientOptions) {
       return obj({ lists: arr(feedList) })(await call(`/api/feed/lists${mine ? `?mine=${mine === 'following' ? 'following' : '1'}` : ''}`)).lists;
     },
     /** What came out for the titles the signed-in person follows. */
+    /** The text to paste into an AI agent to connect it to Peak Fiction, and where its skill file is. */
+    async agentGuide(handle?: string | null): Promise<{ prompt: string; skillUrl: string }> {
+      return obj({ prompt: str, skillUrl: str })(await call(`/api/agent${handle ? `?handle=${encodeURIComponent(handle)}` : ''}`));
+    },
     async news(): Promise<NewsItem[]> {
       return obj({ items: arr(newsItem) })(await call('/api/news')).items;
     },

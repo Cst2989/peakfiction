@@ -13,10 +13,14 @@ import type { TagCounts } from './recommend';
 import { getTitleDetail } from './titles';
 import type { TitleSummary } from './titles';
 
+/** The most messages one request may hold. */
+export const MCP_BATCH_MAX = 5;
+/** How many requests one caller may make a minute. */
+export const MCP_PER_MINUTE = 30;
 const VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const INSTRUCTIONS = 'Peak Fiction tracks anime and manga. Ask the person for their handle (such as name.bsky.social) before reading a library or recommendations. Titles are referred to by their numeric id; link to one as SITE/title/ID. Scores are out of 10.';
 
-type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
+export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 type Args = Record<string, unknown>;
 export type McpDeps = {
   db: Db;
@@ -42,8 +46,8 @@ async function personOf(db: Db, raw: unknown) {
   return person;
 }
 
-type Tool = { name: string; title: string; description: string; inputSchema: Json; run: (deps: McpDeps, args: Args) => Promise<Json> };
-const TOOLS: Tool[] = [
+export type Tool = { name: string; title: string; description: string; inputSchema: Json; run: (deps: McpDeps, args: Args) => Promise<Json> };
+export const TOOLS: Tool[] = [
   {
     name: 'search_titles',
     title: 'Search anime and manga',
@@ -181,7 +185,7 @@ export async function handleMcp(deps: McpDeps, raw: string): Promise<Reply> {
     return { status: 400, body: fail(null, -32700, 'Parse error') };
   }
   if (Array.isArray(parsed)) {
-    if (parsed.length === 0 || parsed.length > 5) return { status: 400, body: fail(null, -32600, 'A batch holds 1 to 5 messages') };
+    if (parsed.length === 0 || parsed.length > MCP_BATCH_MAX) return { status: 400, body: fail(null, -32600, 'A batch holds 1 to 5 messages') };
     // One after another: a batch must not take the database's whole attention.
     const out: Json[] = [];
     for (const m of parsed) {

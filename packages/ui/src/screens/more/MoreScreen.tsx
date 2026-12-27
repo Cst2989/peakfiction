@@ -1,14 +1,16 @@
 'use client';
 import { PastChallenges } from '../../components/Challenge/Challenge';
 import { useEffect, useState } from 'react';
+import { Avatar } from '../../components/Avatar/Avatar';
 import { Button } from '../../components/Button/Button';
 import { Choice, ChoiceGroup } from '../../components/Choice/Choice';
 import { Field } from '../../components/Field/Field';
 import { Page } from '../../components/Page/Page';
 import { Section } from '../../components/Section/Section';
+import { Skeleton } from '../../components/Skeleton/Skeleton';
 import { useAppData, useLoad } from '../../data/AppData';
 import { ApiError } from '../../data/client';
-import type { ImportResult } from '../../data/types';
+import type { ImportResult, Viewer } from '../../data/types';
 import { useToast } from '../../components/Toast/Toast';
 import { copyLink } from '../../primitives/share';
 import { useThemeChoice } from '../../engine/theme';
@@ -79,50 +81,6 @@ function Import() {
   return (
     <Box style={s.group}>
       <Text as="p" style={s.text}>Bring your list from another site. Titles you already have are updated, not doubled, so it is safe to import again.</Text>
-
-      <Box style={s.group}>
-        <Text as="h3" style={s.strong}>AniList</Text>
-        <Text as="p" style={s.small}>Enter your AniList username. Your list has to be public there. Scores, progress and dates come over; private notes do not.</Text>
-        <Field kind="handle" value={aniList} onChangeText={setAniList} onSubmit={fromAniList} label="AniList username" placeholder="AniList username" testID="anilist-name" />
-        <Box style={s.actions}>
-          <Button variant="secondary" icon="import" onPress={fromAniList} disabled={busy} testID="import-anilist">Import from AniList</Button>
-        </Box>
-      </Box>
-
-      <Box style={s.group}>
-        <Text as="h3" style={s.strong}>Kitsu</Text>
-        <Text as="p" style={s.small}>Enter your Kitsu username, or paste the link to your profile. Entries you marked private on Kitsu are left out.</Text>
-        <Field kind="handle" value={kitsu} onChangeText={setKitsu} onSubmit={fromKitsu} label="Kitsu username" placeholder="Kitsu username or profile link" testID="kitsu-name" />
-        <Box style={s.actions}>
-          <Button variant="secondary" icon="import" onPress={fromKitsu} disabled={busy} testID="import-kitsu">Import from Kitsu</Button>
-        </Box>
-      </Box>
-
-      <Box style={s.group}>
-        <Text as="h3" style={s.strong}>Crunchyroll and Netflix</Text>
-        <Text as="p" style={s.small}>Bring over the anime you watched: which shows, how far you got, what you finished. Crunchyroll uses a small Chrome extension; Netflix uses the file it lets you download.</Text>
-        <Box style={s.actions}>
-          <Button variant="secondary" icon="import" href="/import/crunchyroll" testID="import-crunchyroll">Import what you watched</Button>
-        </Box>
-      </Box>
-
-      <Box style={s.group}>
-        <Text as="h3" style={s.strong}>MyAnimeList</Text>
-        <Text as="p" style={s.small}>Sign in on MyAnimeList, then open myanimelist.net/panel.php?go=export in your browser. Export your anime list, then your manga list, and choose each file here. The page is easy to miss in MyAnimeList's menus, so the address is the quickest way.</Text>
-        <FilePicker
-          accept=".xml,.gz,application/xml,text/xml,application/gzip"
-          onText={(xml) => run(client.importMal(xml))}
-          onError={(message) => setState({ kind: 'error', message })}
-          fallback={<Text style={s.small} testID="import-web-only">Importing a file works in the web version for now. Sign in there with the same handle and your list shows up here too.</Text>}
-        >
-          {(open) => (
-            <Box style={s.actions}>
-              <Button variant="secondary" icon="import" onPress={open} disabled={busy} testID="import-choose">Choose export file</Button>
-            </Box>
-          )}
-        </FilePicker>
-      </Box>
-
       {state.kind === 'busy' ? <Text style={s.small} live="polite">Importing. Large lists take a minute.</Text> : null}
       {state.kind === 'error' ? <Text style={s.error} live="assertive" testID="import-error">{state.message}</Text> : null}
       {state.kind === 'done' ? (
@@ -135,6 +93,50 @@ function Import() {
           <Box style={s.actions}><Button size="sm" href="/my-fiction">Open My Fiction</Button></Box>
         </Box>
       ) : null}
+      <Box style={s.grid}>
+        <Box style={s.tile}>
+          <Text as="h3" style={s.strong}>AniList</Text>
+          <Text as="p" style={s.tileNote}>Enter your AniList username. Your list has to be public there. Scores, progress and dates come over; private notes do not.</Text>
+          <Field kind="handle" value={aniList} onChangeText={setAniList} onSubmit={fromAniList} label="AniList username" placeholder="AniList username" testID="anilist-name" />
+          <Box style={s.actions}>
+            <Button size="sm" variant="secondary" icon="import" onPress={fromAniList} disabled={busy} testID="import-anilist">Import from AniList</Button>
+          </Box>
+        </Box>
+
+        <Box style={s.tile}>
+          <Text as="h3" style={s.strong}>Kitsu</Text>
+          <Text as="p" style={s.tileNote}>Enter your Kitsu username, or paste the link to your profile. Entries you marked private on Kitsu are left out.</Text>
+          <Field kind="handle" value={kitsu} onChangeText={setKitsu} onSubmit={fromKitsu} label="Kitsu username" placeholder="Kitsu username or profile link" testID="kitsu-name" />
+          <Box style={s.actions}>
+            <Button size="sm" variant="secondary" icon="import" onPress={fromKitsu} disabled={busy} testID="import-kitsu">Import from Kitsu</Button>
+          </Box>
+        </Box>
+
+        <Box style={s.tile}>
+          <Text as="h3" style={s.strong}>Crunchyroll and Netflix</Text>
+          <Text as="p" style={s.tileNote}>Bring over the anime you watched: which shows, how far you got, what you finished. Crunchyroll uses a small Chrome extension; Netflix uses the file it lets you download.</Text>
+          <Box style={s.actions}>
+            <Button size="sm" variant="secondary" icon="import" href="/import/crunchyroll" testID="import-crunchyroll">Import what you watched</Button>
+          </Box>
+        </Box>
+
+        <Box style={s.tile}>
+          <Text as="h3" style={s.strong}>MyAnimeList</Text>
+          <Text as="p" style={s.tileNote}>Sign in on MyAnimeList, then open myanimelist.net/panel.php?go=export in your browser. Export your anime list, then your manga list, and choose each file here. The page is easy to miss in MyAnimeList's menus, so the address is the quickest way.</Text>
+          <FilePicker
+            accept=".xml,.gz,application/xml,text/xml,application/gzip"
+            onText={(xml) => run(client.importMal(xml))}
+            onError={(message) => setState({ kind: 'error', message })}
+            fallback={<Text style={s.small} testID="import-web-only">Importing a file works in the web version for now. Sign in there with the same handle and your list shows up here too.</Text>}
+          >
+            {(open) => (
+              <Box style={s.actions}>
+                <Button size="sm" variant="secondary" icon="import" onPress={open} disabled={busy} testID="import-choose">Choose export file</Button>
+              </Box>
+            )}
+          </FilePicker>
+        </Box>
+      </Box>
     </Box>
   );
 }
@@ -145,24 +147,48 @@ const THEMES: { value: ThemeChoice; label: string }[] = [
   { value: 'dark', label: 'Dark' },
 ];
 
-/** How to let an AI assistant read the catalog, your library and your picks. */
+/** Gets an AI agent set up with Peak Fiction: one prompt to paste that connects it and explains what it can do, and a skill to keep. */
 function Assistant() {
   const s = useStyles(styles);
-  const { shareUrl, viewer } = useAppData();
+  const { client, shareUrl, viewer } = useAppData();
   const toast = useToast();
+  const handle = viewer?.handle ?? null;
+  // Loaded ahead of the press: a browser only lets a page copy while it is answering the press itself.
+  const guide = useLoad(() => client.agentGuide(handle), [handle], `agent-guide:${handle ?? ''}`);
   // The site's own address is only known in the browser, so the full link is filled in once the page is there.
   const [address, setAddress] = useState('/api/mcp');
   useEffect(() => setAddress(shareUrl('/api/mcp')), [shareUrl]);
+  const ready = guide.state === 'done';
+  const copy = (what: string, done: string) => void copyLink(what).then((r) => {
+    // On a phone this opens the share sheet, which says for itself what happened.
+    if (r !== 'shared') toast(r === 'copied' ? done : 'Could not copy. Try again.');
+  });
   return (
-    <Section title="Use with Claude">
-      <Box style={s.group}>
-        <Text as="p" style={s.small}>Connect Peak Fiction to Claude and ask it things like "what should I watch next?" or "what did I score highest this year?". It can search the catalog, read a library and get recommendations. It cannot change anything.</Text>
-        <Text as="p" style={s.small}>In Claude, open Settings, then Connectors, choose "Add custom connector" and paste this address{viewer?.handle ? `. Then tell it your handle, ${viewer.handle}` : ''}.</Text>
-        <Text style={s.strong} testID="mcp-address">{address}</Text>
-        <Box style={s.actions}>
-          <Button size="sm" variant="secondary" icon="link" onPress={() => void copyLink(address).then((done) => toast(done === 'copied' ? 'Address copied' : 'Could not copy. Select the address and copy it by hand.'))} testID="mcp-copy">Copy address</Button>
+    <Section title="Onboard your agent">
+      <Box style={s.card} testID="agent-card">
+        <Box style={s.cardText}>
+          <Text as="p" style={s.text}>Get Claude or another AI agent set up with Peak Fiction. Then ask it "what should I watch next?" or "what did I score highest this year?".</Text>
+          <Text as="p" style={s.small}>The prompt connects the agent, tells it everything it can do{handle ? `, gives it your handle (${handle})` : ''} and points it to the skill. It can search the catalog, read a library and get recommendations. It cannot change anything.</Text>
         </Box>
-        <Text as="p" style={s.small}>Libraries on Peak Fiction are public, as everything on AT Protocol is, so this needs no password and anyone can read a library by its handle. Hidden lists are not included.</Text>
+        {guide.state === 'error' ? (
+          <Box style={s.actions}>
+            <Text as="p" style={s.error}>The prompt did not load.</Text>
+            <Button size="sm" variant="secondary" onPress={guide.reload} testID="agent-retry">Try again</Button>
+          </Box>
+        ) : (
+          <Box style={s.actions}>
+            <Button size="sm" icon="copy" disabled={!ready} onPress={() => { if (ready) copy(guide.data.prompt, 'Prompt copied. Paste it into your agent.'); }} testID="agent-copy">Copy a prompt for your agent</Button>
+            <Button size="sm" variant="secondary" icon="download" href={ready ? guide.data.skillUrl : '/agent/SKILL.md'} testID="agent-skill">Get the skill</Button>
+          </Box>
+        )}
+        <Box style={s.manual}>
+          <Text as="p" style={s.small}>Or connect by hand: in the Claude app open Settings, then Connectors, choose "Add custom connector" and paste this address.</Text>
+          <Box style={s.addressRow}>
+            <Text style={s.address} testID="mcp-address">{address}</Text>
+            <Button size="sm" variant="secondary" icon="link" onPress={() => copy(address, 'Address copied')} testID="mcp-copy">Copy address</Button>
+          </Box>
+          <Text as="p" style={s.small}>Libraries are public, as everything on AT Protocol is, so this needs no password and anyone can read a library by its handle. Hidden lists are not included.</Text>
+        </Box>
       </Box>
     </Section>
   );
@@ -201,32 +227,50 @@ function Sources() {
   );
 }
 
+/** Who is signed in, with the way to their public page and the way out. */
+function Profile({ viewer }: { viewer: Viewer }) {
+  const s = useStyles(styles);
+  const { signOut } = useAppData();
+  const [busy, setBusy] = useState(false);
+  const name = viewer.displayName ?? viewer.handle ?? 'You';
+  return (
+    <Box style={s.card}>
+      <Box style={s.profile}>
+        <Avatar name={name} src={viewer.avatarUrl} />
+        <Box style={s.who}>
+          <Text style={s.strong} numberOfLines={1}>{name}</Text>
+          <Text style={s.small} numberOfLines={1} testID="signed-in-as">{viewer.handle ? `@${viewer.handle}` : viewer.did}</Text>
+        </Box>
+      </Box>
+      <Text as="p" style={s.small}>Your entries are records in this account, not with us. Signing out here does not delete them.</Text>
+      <Box style={s.actions}>
+        {viewer.handle ? <Button size="sm" variant="secondary" href={`/profile/${viewer.handle}`} testID="open-profile">Open your profile</Button> : null}
+        <Button size="sm" variant="secondary" disabled={busy} testID="sign-out" onPress={() => { setBusy(true); void signOut().finally(() => setBusy(false)); }}>Sign out</Button>
+      </Box>
+    </Box>
+  );
+}
+
 export function MoreScreen({ topInset, error }: { topInset?: number; /** A problem from a sign-in that just failed. */ error?: string }) {
   const s = useStyles(styles);
-  const { viewer, signOut } = useAppData();
-  const [busy, setBusy] = useState(false);
+  const { viewer } = useAppData();
   return (
     <Page testID="screen-more" topInset={topInset}>
-      <Box style={s.column}>
-        <Text as="h1" style={s.title}>More</Text>
-        <Section title="Account">
-          {viewer === undefined ? <Text style={s.text}>Loading…</Text> : null}
-          {viewer === null ? <SignIn error={error} /> : null}
-          {viewer ? (
-            <Box style={s.group}>
-              <Text style={s.strong} testID="signed-in-as">{viewer.handle ? `@${viewer.handle}` : viewer.did}</Text>
-              <Text style={s.small}>Your entries are records in this account. Signing out here does not delete them.</Text>
-              <Box style={s.actions}>
-                <Button variant="secondary" disabled={busy} testID="sign-out" onPress={() => { setBusy(true); void signOut().finally(() => setBusy(false)); }}>Sign out</Button>
-              </Box>
-            </Box>
-          ) : null}
-        </Section>
-        <PastChallenges />
-        {viewer ? <Section title="Import your list"><Import /></Section> : null}
-        <Assistant />
-        <Appearance />
-        <Sources />
+      <Text as="h1" style={s.title}>Account</Text>
+      {/* What you do here on the left; what you set once and leave on the right. On a phone the right follows the left. */}
+      <Box style={s.columns}>
+        <Box style={s.main}>
+          {viewer === undefined ? <Skeleton kind="rows" count={2} label="Loading your account" /> : null}
+          {viewer === null ? <Box style={s.card}><SignIn error={error} /></Box> : null}
+          {viewer ? <Profile viewer={viewer} /> : null}
+          <Assistant />
+          {viewer ? <Section title="Import your list"><Import /></Section> : null}
+        </Box>
+        <Box style={s.aside}>
+          <Appearance />
+          <PastChallenges />
+          <Sources />
+        </Box>
       </Box>
     </Page>
   );
