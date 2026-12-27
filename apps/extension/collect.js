@@ -7,7 +7,10 @@ export async function collect() {
   if (!auth) return { ok: false, reason: 'no-token' };
   const origin = 'https://www.crunchyroll.com';
   const get = async (path) => {
-    const res = await fetch(path.startsWith('http') ? path : origin + path, { headers: { authorization: auth }, credentials: 'include' });
+    // The sign-in is only ever sent to Crunchyroll itself, whatever address the next page names.
+    const url = new URL(path, origin);
+    if (url.origin !== origin) throw new Error('unknown-shape');
+    const res = await fetch(url, { headers: { authorization: auth }, credentials: 'include' });
     if (res.status === 401 || res.status === 403) throw new Error('signed-out');
     if (!res.ok) throw new Error(`crunchyroll-${res.status}`);
     return res.json();

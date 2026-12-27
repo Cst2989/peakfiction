@@ -15,11 +15,11 @@ jobs:
   refresh:
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    env:
-      DATABASE_URL: ${{ secrets.DATABASE_URL }}
     steps:
       - name: Stop when the secret is not set
         id: ready
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
           if [ -z "$DATABASE_URL" ]; then echo "DATABASE_URL is not set as a repository secret. Skipping."; echo "go=no" >> "$GITHUB_OUTPUT"; else echo "go=yes" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v4
@@ -38,4 +38,7 @@ jobs:
         run: pnpm install --frozen-lockfile --filter @peakfiction/catalog...
       - name: Refresh
         if: steps.ready.outputs.go == 'yes'
+        # Only this step sees the database: installing packages runs other people's scripts.
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: ./scripts/daily-catalog.sh

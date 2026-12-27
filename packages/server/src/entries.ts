@@ -139,6 +139,40 @@ export async function listLibrary(db: Db, did: string, opts: { publicView?: bool
   return rows.map((r) => ({ title: summarize(r.title, names.get(r.title.id) ?? []), entry: viewOf(r.entry) }));
 }
 
+/** How many rows one page of a library holds, at most. */
+export const LIBRARY_PAGE = 30;
+export type LibraryFacts = { total: number; counts: Record<Status, number>; /** Average of the scores given, to one decimal. */ average: number | null; /** How many were scored 10. */ peaks: number };
+export type LibraryPage = { items: LibraryItem[]; /** The offset of the page after this one, or null at the end. */ next: number | null };
+
+/** One page of a library, newest change first. Screens ask for what they show, not for everything. */
+export async function libraryPage(db: Db, did: string, opts: { status?: Status; offset?: number; limit?: number; publicView?: boolean } = {}): Promise<LibraryPage> {
+  const limit = Math.min(Math.max(Math.trunc(opts.limit ?? LIBRARY_PAGE), 1), 100);
+  const offset = Math.min(Math.max(Math.trunc(opts.offset ?? 0), 0), 5000);
+  // One more than asked for tells us whether another page follows, without a second count.
+  const rows = await db.select({ entry, title }).from(entry).innerJoin(title, eq(title.id, entry.titleId))
+    .where(and(eq(entry.did, did), opts.status ? eq(entry.status, opts.status) : undefined, opts.publicView ? eq(title.nsfw, false) : undefined))
+    .orderBy(desc(entry.updatedAt), entry.rkey).limit(limit + 1).offset(offset);
+  const page = rows.slice(0, limit);
+  const names = await nativeNames(db, page.map((r) => r.title.id));
+  return { items: page.map((r) => ({ title: summarize(r.title, names.get(r.title.id) ?? []), entry: viewOf(r.entry) })), next: rows.length > limit ? offset + limit : null };
+}
+
+/** The numbers shown above a library: how many in each status, the average score and how many Peaks. One query. */
+export async function libraryFacts(db: Db, did: string, opts: { publicView?: boolean } = {}): Promise<LibraryFacts> {
+  const [row] = await db.select({
+    total: sql<number>`count(*)::int`,
+    inProgress: sql<number>`count(*) filter (where ${entry.status} = 'inProgress')::int`,
+    planned: sql<number>`count(*) filter (where ${entry.status} = 'planned')::int`,
+    completed: sql<number>`count(*) filter (where ${entry.status} = 'completed')::int`,
+    onHold: sql<number>`count(*) filter (where ${entry.status} = 'onHold')::int`,
+    dropped: sql<number>`count(*) filter (where ${entry.status} = 'dropped')::int`,
+    average: sql<number | null>`round(avg(${entry.score})::numeric, 1)::float8`,
+    peaks: sql<number>`count(*) filter (where ${entry.score} = 10)::int`,
+  }).from(entry).innerJoin(title, eq(title.id, entry.titleId)).where(and(eq(entry.did, did), opts.publicView ? eq(title.nsfw, false) : undefined));
+  const r = row ?? { total: 0, inProgress: 0, planned: 0, completed: 0, onHold: 0, dropped: 0, average: null, peaks: 0 };
+  return { total: r.total, counts: { inProgress: r.inProgress, planned: r.planned, completed: r.completed, onHold: r.onHold, dropped: r.dropped }, average: r.average, peaks: r.peaks };
+}
+
 export type Person = { did: string; handle: string | null; displayName: string | null; avatarUrl: string | null };
 const personOf = (row: typeof actor.$inferSelect): Person => ({ did: row.did, handle: row.handle, displayName: row.displayName, avatarUrl: row.avatarUrl });
 

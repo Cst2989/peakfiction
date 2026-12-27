@@ -95,6 +95,7 @@ const remember = (key: string, data: unknown) => {
   remembered.set(key, data);
   if (remembered.size > 60) remembered.delete(remembered.keys().next().value as string);
 };
+const inFlight = new Map<string, Promise<unknown>>();
 /** Forget everything remembered: used when the person signs out, so nothing of theirs lingers. */
 export const forgetLoaded = (): void => remembered.clear();
 
@@ -115,7 +116,19 @@ export function useLoad<T>(load: () => Promise<T>, deps: readonly unknown[], key
       shownKey.current = key;
       setResult(key !== undefined && remembered.has(key) ? { state: 'done', data: remembered.get(key) as T } : { state: 'loading' });
     }
-    latest.current().then(
+    // Two parts of one screen asking for the same thing share one request.
+    const sameAsk = key === undefined ? null : `${key}|${JSON.stringify(deps)}|${tick}`;
+    let asked = sameAsk !== null ? (inFlight.get(sameAsk) as Promise<T> | undefined) : undefined;
+    if (!asked) {
+      asked = latest.current();
+      if (sameAsk !== null) {
+        const mine = asked;
+        inFlight.set(sameAsk, mine);
+        const done = () => { if (inFlight.get(sameAsk) === mine) inFlight.delete(sameAsk); };
+        mine.then(done, done);
+      }
+    }
+    asked.then(
       (data) => {
         if (key !== undefined) remember(key, data);
         if (live) setResult({ state: 'done', data });

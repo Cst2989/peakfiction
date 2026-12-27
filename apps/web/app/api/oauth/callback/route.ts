@@ -1,5 +1,5 @@
-import { createAppSession, createLoginCode, handleOf, isAllowedAppRedirect, refreshProfile, syncFollows, syncRepo, upsertActor } from '@peakfiction/server';
-import { SESSION_COOKIE, app } from '../../../../lib/server';
+import { createAppSession, createLoginCode, handleOf, isAllowedAppRedirect, isAppChallenge, refreshProfile, syncFollows, syncRepo, upsertActor } from '@peakfiction/server';
+import { LOGIN_COOKIE, SESSION_COOKIE, app, cookieOf } from '../../../../lib/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,16 +14,28 @@ export async function GET(request: Request): Promise<Response> {
   let appRedirect: string | null = null;
   try {
     const { session, state } = await oauth.callback(new URL(request.url).searchParams);
+    let challenge: string | null = null;
+    let nonce: string | null = null;
     try {
       const parsed: unknown = state ? JSON.parse(state) : null;
-      const candidate = typeof parsed === 'object' && parsed !== null && 'appRedirect' in parsed ? parsed.appRedirect : null;
+      const field = (name: string): unknown => (typeof parsed === 'object' && parsed !== null && name in parsed ? (parsed as Record<string, unknown>)[name] : null);
+      const candidate = field('appRedirect');
       if (typeof candidate === 'string' && isAllowedAppRedirect(config, candidate)) appRedirect = candidate;
+      const c = field('challenge');
+      if (isAppChallenge(c)) challenge = c;
+      const n = field('nonce');
+      if (typeof n === 'string') nonce = n;
     } catch {
       appRedirect = null;
     }
-    // The handle is public information; a failure here must not block sign-in.
-    const handleName = await handleOf(session);
-    await upsertActor(db, session.did, handleName ? { handle: handleName } : {});
+    // A phone sign-in needs the app's proof; a web one must finish in the browser that started it.
+    if (appRedirect ? challenge === null : nonce === null || nonce.length < 16 || cookieOf(request, LOGIN_COOKIE) !== nonce) {
+      await oauth.revoke(session.did).catch(() => {});
+      return fail(appRedirect);
+    }
+    // Only a handle proven to be theirs is kept; a failure here must not block sign-in.
+    const handleName = await handleOf(oauth, session.did);
+    await upsertActor(db, session.did, { handle: handleName });
     // Their public name and picture. Sign-in does not depend on it.
     await refreshProfile(db, session.did, { force: true }).catch(() => {});
     // Bring in what they already have. Sign-in still succeeds if this fails; the indexer catches up.
@@ -33,18 +45,15 @@ export async function GET(request: Request): Promise<Response> {
 
     if (appRedirect) {
       const back = new URL(appRedirect);
-      back.searchParams.set('code', await createLoginCode(db, session.did));
+      back.searchParams.set('code', await createLoginCode(db, session.did, challenge ?? ''));
       return Response.redirect(back, 302);
     }
     const { token, expiresAt } = await createAppSession(db, session.did);
     const secure = config.publicUrl.startsWith('https://') ? '; Secure' : '';
-    return new Response(null, {
-      status: 302,
-      headers: {
-        location: `${config.publicUrl}/my-fiction`,
-        'set-cookie': `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Expires=${expiresAt.toUTCString()}${secure}`,
-      },
-    });
+    const headers = new Headers({ location: `${config.publicUrl}/my-fiction` });
+    headers.append('set-cookie', `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Expires=${expiresAt.toUTCString()}${secure}`);
+    headers.append('set-cookie', `${LOGIN_COOKIE}=; Path=/api/oauth; HttpOnly; SameSite=Lax; Max-Age=0${secure}`);
+    return new Response(null, { status: 302, headers });
   } catch (error) {
     console.error('sign-in callback failed', error);
     return fail(appRedirect);

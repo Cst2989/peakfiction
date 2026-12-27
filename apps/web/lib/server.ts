@@ -19,14 +19,26 @@ export function app() {
 export const db = (): Db => app().db;
 
 export const SESSION_COOKIE = 'pf_session';
+/** Set when a web sign-in starts and checked when it ends, so both happen in the same browser. */
+export const LOGIN_COOKIE = 'pf_login';
+
+export function cookieOf(request: Request, name: string): string | null {
+  const match = (request.headers.get('cookie') ?? '').split(/;\s*/).find((c) => c.startsWith(`${name}=`));
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match.slice(name.length + 1));
+  } catch {
+    return null;
+  }
+}
 
 /** The session token: a cookie in browsers, a bearer token from the phone app. */
 export function tokenOf(request: Request): { token: string; from: 'cookie' | 'bearer' } | null {
   const auth = request.headers.get('authorization');
   if (auth?.startsWith('Bearer ')) return { token: auth.slice(7).trim(), from: 'bearer' };
-  const cookie = request.headers.get('cookie') ?? '';
-  const match = cookie.split(/;\s*/).find((c) => c.startsWith(`${SESSION_COOKIE}=`));
-  return match ? { token: decodeURIComponent(match.slice(SESSION_COOKIE.length + 1)), from: 'cookie' } : null;
+  const match = (request.headers.get('cookie') ?? '').includes(`${SESSION_COOKIE}=`);
+  const token = match ? cookieOf(request, SESSION_COOKIE) : null;
+  return token ? { token, from: 'cookie' } : null;
 }
 
 // A small memory inside one server process. It saves trips to the database, which
@@ -51,13 +63,38 @@ export function forget(...prefixes: string[]): void {
   for (const key of kept.keys()) if (prefixes.some((p) => key.startsWith(p))) kept.delete(key);
 }
 
+// A brake on the costly doors that need no sign-in. Each copy of the server counts on its own,
+// so the true ceiling is this times the number of copies: it stops a loop, not a determined crowd.
+const hits: Map<string, { n: number; until: number }> = ((globalThis as typeof globalThis & { __pfHits?: Map<string, { n: number; until: number }> }).__pfHits ??= new Map());
+
+/** The caller's address as the host reports it. Never trusted for anything but counting. */
+export const callerOf = (request: Request): string =>
+  request.headers.get('x-nf-client-connection-ip') ?? (request.headers.get('x-forwarded-for') ?? '').split(',')[0]?.trim() ?? 'unknown';
+
+/** Allows `perMinute` requests a minute for one caller on one kind of request; past that, 429. */
+export function limit(request: Request, kind: string, perMinute: number): void {
+  const key = `${kind}:${callerOf(request) || 'unknown'}`;
+  const now = Date.now();
+  const hit = hits.get(key);
+  if (!hit || hit.until < now) {
+    if (hits.size > 5000) for (const [k, v] of hits) if (v.until < now) hits.delete(k);
+    if (hits.size > 5000) hits.clear();
+    hits.set(key, { n: 1, until: now + 60_000 });
+    return;
+  }
+  hit.n++;
+  if (hit.n > perMinute) throw new HttpError(429, 'Too many requests. Wait a minute and try again.');
+}
+
 /**
  * Who is asking, for pages that only read. Remembered for half a minute per session,
  * so a signed-out session can still read for that long. Anything that writes uses requireViewer, which always checks.
  */
 export async function viewerDid(request: Request): Promise<string | null> {
   const found = tokenOf(request);
-  return found ? cached(`session:${found.token}`, 30, () => sessionDid(db(), found.token)) : null;
+  // A token of ours is 43 characters; anything else is not looked up or remembered.
+  if (!found || !/^[A-Za-z0-9_-]{43}$/.test(found.token)) return null;
+  return cached(`session:${found.token}`, 30, () => sessionDid(db(), found.token));
 }
 
 export class HttpError extends Error {
@@ -78,7 +115,13 @@ export async function requireViewer(request: Request): Promise<string> {
   if (found.from === 'cookie' && request.method !== 'GET') {
     const origin = request.headers.get('origin');
     const host = request.headers.get('host');
-    if (!origin || !host || new URL(origin).host !== host) throw new HttpError(403, 'Request did not come from this site');
+    let from: string | null = null;
+    try {
+      from = origin ? new URL(origin).host : null;
+    } catch {
+      from = null;
+    }
+    if (!from || !host || from !== host) throw new HttpError(403, 'Request did not come from this site');
   }
   return did;
 }
@@ -98,14 +141,36 @@ export const json = (body: unknown, status = 200): Response => Response.json(bod
  * For answers that are the same for everyone. Netlify's network keeps a copy for `seconds`
  * and may hand out a slightly old one while it fetches a new one. Browsers always ask again.
  */
-export const publicJson = (body: unknown, seconds: number): Response =>
+export const publicJson = (body: unknown, seconds: number, opts: { /** The same address answers differently signed in: keep the signed-out copy away from signed-in readers. */ signedOutOnly?: boolean } = {}): Response =>
   Response.json(body, {
     headers: {
       'cache-control': 'public, max-age=0, must-revalidate',
       'netlify-cdn-cache-control': `public, s-maxage=${seconds}, stale-while-revalidate=${seconds * 5}`,
-      'netlify-vary': 'query',
+      'netlify-vary': opts.signedOutOnly ? `query,cookie=${SESSION_COOKIE},header=authorization` : 'query',
     },
   });
+
+/**
+ * Whether to skip the remembered answer. Only for someone signed in, who has just changed
+ * something: otherwise anyone could make every request the slow kind by adding a word to the address.
+ */
+export async function wantsFresh(request: Request): Promise<boolean> {
+  return new URL(request.url).searchParams.has('fresh') && (await viewerDid(request)) !== null;
+}
+
+/**
+ * A handle or account id from an address. Handles are the same in any case, account ids are not:
+ * folding an id's case would let a wrong-case address store "nobody" under the real one's key.
+ */
+export function refOf(raw: string): { ref: string; key: string } {
+  let ref: string;
+  try {
+    ref = decodeURIComponent(raw);
+  } catch {
+    throw new HttpError(400, 'That address is not valid');
+  }
+  return { ref, key: ref.startsWith('did:') ? ref : ref.toLowerCase() };
+}
 
 /** Runs a handler and turns known errors into clear responses. Unknown ones are logged, not leaked. */
 export async function handle(run: () => Promise<Response>): Promise<Response> {

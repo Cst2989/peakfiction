@@ -19,7 +19,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     plcUrl: env.ATPROTO_PLC_URL || undefined,
     handleResolver: env.ATPROTO_HANDLE_RESOLVER || undefined,
     allowHttp: env.ATPROTO_ALLOW_HTTP === '1',
-    appRedirectPrefixes: (env.APP_REDIRECT_PREFIXES || 'peakfiction://,exp://').split(',').map((s) => s.trim()).filter(Boolean),
+    // exp:// is Expo Go: any project opened in it could receive the sign-in code, so it is only
+    // ever allowed on a developer machine, whatever the setting says.
+    appRedirectPrefixes: (env.APP_REDIRECT_PREFIXES || 'peakfiction://,exp://').split(',').map((s) => s.trim()).filter(Boolean).filter((p) => !p.startsWith('exp') || isLoopback(publicUrl)),
   };
 }
 

@@ -95,6 +95,16 @@ export const entry: Check<Entry> = obj<Entry>({
 });
 export const viewer: Check<Viewer> = obj<Viewer>({ did: str, handle: nullable(str), displayName: nullable(str), avatarUrl: nullable(str) });
 export const libraryItem: Check<LibraryItem> = obj<LibraryItem>({ title: titleSummary, entry });
+/** The numbers above a library. */
+export type LibraryFacts = { total: number; counts: Record<Status, number>; average: number | null; peaks: number };
+export const libraryFacts: Check<LibraryFacts> = obj<LibraryFacts>({
+  total: num,
+  counts: obj<Record<Status, number>>({ inProgress: num, planned: num, completed: num, onHold: num, dropped: num }),
+  average: nullable(num),
+  peaks: num,
+});
+/** One page of a library. `next` is the offset to ask for after it, or null at the end. */
+export type LibraryPage = { items: LibraryItem[]; next: number | null; facts: LibraryFacts };
 export const activity: Check<Activity> = obj<Activity>({ title: titleSummary, entry, actor: viewer, following: bool });
 export const rankedTitle: Check<RankedTitle> = obj<RankedTitle>({ title: titleSummary, readers: num, average: nullable(num) });
 export const dataSource: Check<DataSource> = obj<DataSource>({ name: str, url: str, licence: str, licenceUrl: str, attribution: str });

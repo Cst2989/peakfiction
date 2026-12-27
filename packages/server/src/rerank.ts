@@ -70,6 +70,9 @@ export function aiSettings(env: Record<string, string | undefined>): AiSettings 
 /** What a person is shown about the paid model: whether it is on, and how many picks they have used today. */
 export type AiUse = { enabled: boolean; used: number; limit: number | null };
 
+const EVERYONE = '*';
+/** Paid picks a day across all people. Always on, unlike the per-person limit: it is the backstop on the bill. */
+export const AI_EVERYONE_DAILY = 500;
 const today = (): string => new Date().toISOString().slice(0, 10);
 
 /** How many paid picks a person has had today (UTC). */
@@ -83,9 +86,16 @@ export async function aiUsedToday(db: Db, did: string): Promise<number> {
  * With no limit every use is counted and allowed. With one, a use past it is refused and not
  * counted: the caller then answers with our own model, which costs nothing.
  */
-export async function takeAiTurn(db: Db, did: string, limit: number | null): Promise<{ allowed: boolean; used: number }> {
+export async function takeAiTurn(db: Db, did: string, limit: number | null, everyoneLimit: number = AI_EVERYONE_DAILY): Promise<{ allowed: boolean; used: number }> {
   const within = limit === null ? sql`` : sql`where ai_use.count < ${limit}`;
   if (limit !== null && limit <= 0) return { allowed: false, used: await aiUsedToday(db, did) };
+  // First the ceiling for everyone together, kept under a name no account can have. Accounts are
+  // free to make, so a limit per person alone does not bound the bill.
+  const all = (await db.execute(sql`
+    insert into ai_use (did, day, count) values (${EVERYONE}, ${today()}, 1)
+    on conflict (did, day) do update set count = ai_use.count + 1 where ai_use.count < ${everyoneLimit}
+    returning count`)) as unknown as Array<{ count: number }>;
+  if (!all[0]) return { allowed: false, used: await aiUsedToday(db, did) };
   const rows = (await db.execute(sql`
     insert into ai_use (did, day, count) values (${did}, ${today()}, 1)
     on conflict (did, day) do update set count = ai_use.count + 1 ${within}

@@ -171,6 +171,8 @@ export async function syncRepo(db: Db, session: OAuthSession): Promise<{ indexed
   return { indexed, skipped };
 }
 
+const TIME_US = /"time_us":(\d{10,17})/;
+
 /**
  * Reads the event stream from where we stopped, for a fixed time, then stops.
  * For hosts that cannot keep a process running: call it on a schedule.
@@ -183,14 +185,33 @@ export async function drainJetstream(db: Db, opts: { endpoint?: string; forMs: n
   url.searchParams.append('wantedCollections', GOAL_COLLECTION);
   const start = await readCursor(db);
   if (start) url.searchParams.set('cursor', String(start - 5_000_000));
+  // How far the stream has been read, counting events that are not ours. The stream also carries
+  // every account's handle and status changes; if only our own events moved the cursor, a quiet
+  // spell would leave it far behind, and each run would replay the same old stretch and never finish.
+  let read = start;
   let last = start;
   let applied = 0;
   let chain: Promise<void> = Promise.resolve();
   await new Promise<void>((resolve) => {
     const socket = new WebSocket(url);
+    let over = false;
+    const end = () => {
+      if (over) return;
+      over = true;
+      clearTimeout(timer);
+      clearTimeout(giveUp);
+      resolve();
+    };
     const timer = setTimeout(() => socket.close(), opts.forMs);
+    // A close that is never answered must not hold the request open until the host kills it.
+    const giveUp = setTimeout(end, opts.forMs + 2_000);
     socket.addEventListener('message', (message) => {
-      if (typeof message.data !== 'string') return;
+      if (over || typeof message.data !== 'string') return;
+      const at = TIME_US.exec(message.data);
+      // Never past now: a cursor in the future would skip everything until then.
+      if (at) read = Math.max(read ?? 0, Math.min(Number(at[1]), Date.now() * 1000));
+      // Most of the stream is other accounts' handle changes: skipped without the cost of reading them fully.
+      if (!message.data.includes('"kind":"commit"')) return;
       const event = parseJetstreamEvent(message.data);
       if (!event) return;
       // One at a time, in order, so a later event never lands before an earlier one.
@@ -200,14 +221,13 @@ export async function drainJetstream(db: Db, opts: { endpoint?: string; forMs: n
       }).catch((error: unknown) => console.error('could not index event', error));
     });
     socket.addEventListener('error', () => socket.close());
-    socket.addEventListener('close', () => {
-      clearTimeout(timer);
-      resolve();
-    });
+    socket.addEventListener('close', end);
   });
-  await chain;
-  // With nothing new, still move forward, so the stream is not replayed from far back next time.
-  const cursor = last ?? null;
+  // Events of ours still being applied get a few seconds; what is left is read again next run.
+  const settled = await Promise.race([chain.then(() => true), new Promise<boolean>((r) => setTimeout(() => r(false), 5_000))]);
+  // Everything applied: move to where the stream was read. Otherwise only as far as what was applied.
+  const reached = settled ? read : last;
+  const cursor = reached && Number.isSafeInteger(reached) ? reached : null;
   if (cursor && cursor !== start) await writeCursor(db, cursor);
   return { applied, cursor };
 }

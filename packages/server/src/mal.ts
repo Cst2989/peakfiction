@@ -24,13 +24,15 @@ const STATUS: Record<string, Status> = {
   '1': 'inProgress', '2': 'completed', '3': 'onHold', '4': 'dropped', '6': 'planned',
 };
 
+/** A numbered character, or the replacement mark when the number is not a character at all. */
+const codePoint = (n: number): string => (Number.isInteger(n) && n > 0 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff) ? String.fromCodePoint(n) : '\ufffd');
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 const decode = (raw: string): string => {
   const cdata = /^<!\[CDATA\[([\s\S]*)\]\]>$/.exec(raw.trim());
   if (cdata) return cdata[1] ?? '';
   return raw.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, name: string) => {
-    if (name.startsWith('#x') || name.startsWith('#X')) return String.fromCodePoint(parseInt(name.slice(2), 16) || 0xfffd);
-    if (name.startsWith('#')) return String.fromCodePoint(parseInt(name.slice(1), 10) || 0xfffd);
+    if (name.startsWith('#x') || name.startsWith('#X')) return codePoint(parseInt(name.slice(2), 16));
+    if (name.startsWith('#')) return codePoint(parseInt(name.slice(1), 10));
     return ENTITIES[name.toLowerCase()] ?? whole;
   }).trim();
 };
@@ -62,8 +64,14 @@ export function parseMalExport(xml: string): MalItem[] {
     ['anime', 'series_animedb_id', 'series_title', 'my_watched_episodes'],
     ['manga', 'manga_mangadb_id', 'manga_title', 'my_read_chapters'],
   ] as const) {
-    for (const m of xml.matchAll(new RegExp(`<${media}>([\\s\\S]*?)</${media}>`, 'g'))) {
-      const block = m[1] ?? '';
+    // Walked by position, not by pattern: a file of openings with no closings would otherwise be re-read from each one.
+    const open = `<${media}>`;
+    const close = `</${media}>`;
+    for (let at = xml.indexOf(open); at !== -1; ) {
+      const end = xml.indexOf(close, at + open.length);
+      if (end === -1) break;
+      const block = xml.slice(at + open.length, end);
+      at = xml.indexOf(open, end + close.length);
       const malId = field(block, idTag);
       const status = STATUS[field(block, 'my_status').toLowerCase()];
       if (!/^\d{1,9}$/.test(malId) || !status || seen.has(`${media}:${malId}`)) continue;

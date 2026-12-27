@@ -710,6 +710,7 @@ body { display: flex; flex-direction: column; }
 .LibraryScreen_newList { flex-direction: row; align-items: center; gap: var(--space-2); max-width: var(--measure); }
 .LibraryScreen_newListField { flex: 1 1 0%; }
 .LibraryScreen_problem { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--danger); }
+.LibraryScreen_more { flex-direction: row; align-items: center; gap: var(--space-3); padding-block: var(--space-3); }
 .LibraryScreen_emptyActions { flex-direction: row; margin-top: var(--space-3); }
 
 /* ListScreen */

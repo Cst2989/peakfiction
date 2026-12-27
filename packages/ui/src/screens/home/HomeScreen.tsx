@@ -17,7 +17,8 @@ import { RankRow } from '../../components/RankRow/RankRow';
 import { Section } from '../../components/Section/Section';
 import { Skeleton } from '../../components/Skeleton/Skeleton';
 import { Tabs } from '../../components/Tabs/Tabs';
-import { useAppData, useLoad, useMyLibrary } from '../../data/AppData';
+import { useAppData, useLoad } from '../../data/AppData';
+import { ApiError } from '../../data/client';
 import { mixIn, rowKey } from '../../data/mixIn';
 import { useFeed } from '../../data/useFeed';
 import type { FeedScope } from '../../data/useFeed';
@@ -154,7 +155,16 @@ export function HomeScreen({ topInset }: { topInset?: number }) {
   const [filter, setFilter] = useState<FeedFilter>(lastPick.filter);
   const [scope, setScope] = useState<FeedScope>(lastPick.scope);
   const fresh = libraryVersion || undefined;
-  const library = useMyLibrary();
+  // Only the five in progress, and the count of everything: not the whole library.
+  // Asked for at the same time as "who is signed in", not after it; signed out, it is simply empty.
+  const library = useLoad(
+    () => (viewer === null ? Promise.resolve(null) : client.libraryPage({ status: 'inProgress', limit: 5 }).catch((error: unknown) => {
+      if (error instanceof ApiError && error.status === 401) return null;
+      throw error;
+    })),
+    [viewer === null, libraryVersion],
+    'library-home',
+  );
   const pickScope = (next: FeedScope) => { lastPick.scope = next; setScope(next); };
   const pickFilter = (next: FeedFilter) => { lastPick.filter = next; setFilter(next); };
   const feed = useFeed({ media: filter === 'all' ? undefined : filter, scope: viewer ? scope : 'everyone' });
@@ -169,16 +179,16 @@ export function HomeScreen({ topInset }: { topInset?: number }) {
     if (hasNew && atTop) applyNew();
   }, [hasNew, atTop, applyNew]);
   const discover = useLoad(() => client.discover(fresh), [libraryVersion], 'discover');
-  const mine = library.state === 'done' ? library.data : [];
-  const inProgress = mine.filter((i) => i.entry.status === 'inProgress').slice(0, 5);
+  const inProgress = library.state === 'done' && library.data ? library.data.items : [];
+  const owned = library.state === 'done' && library.data ? library.data.facts.total : 0;
   const season = discover.state === 'done' ? discover.data.season : null;
   const mostAdded = discover.state === 'done' && discover.data.popular.length >= 3 ? discover.data.popular.map((p) => p.title) : [];
   const peak = discover.state === 'done' ? discover.data.peak : [];
-  const emptyLibrary = viewer && library.state === 'done' && mine.length === 0;
+  const emptyLibrary = viewer && library.state === 'done' && library.data !== null && owned === 0;
   const filterWord = filter === 'anime' ? 'anime' : filter === 'manga' ? 'manga' : '';
 
   // Never blank: until we know who is here and what they have, a skeleton holds the place.
-  const yours = viewer !== null && mine.length > 0 ? (
+  const yours = viewer !== null && owned > 0 ? (
     <InProgress items={inProgress} />
   ) : viewer === undefined || (viewer && library.state === 'loading') ? (
     <Section title="In progress"><Skeleton kind="rows" count={3} cover="sm" label="Loading your library" testID="yours-loading" /></Section>
@@ -309,7 +319,7 @@ export function HomeScreen({ topInset }: { topInset?: number }) {
               </Box>
             </Section>
           ) : null}
-          {viewer && !emptyLibrary && library.state === 'done' && mine.length < 20 ? (
+          {viewer && !emptyLibrary && library.state === 'done' && library.data !== null && owned < 20 ? (
             <Panel
               title="Bring your list"
               body="Import your list from AniList, Kitsu or MyAnimeList. Every entry is saved to your own account, not ours."

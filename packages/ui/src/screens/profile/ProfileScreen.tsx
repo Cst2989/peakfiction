@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Avatar } from '../../components/Avatar/Avatar';
 import { Button } from '../../components/Button/Button';
 import { ListCard, ListGrid } from '../../components/ListCard/ListCard';
@@ -10,7 +10,9 @@ import { STATUSES, statusWord } from '../../components/Status/status';
 import type { Status } from '../../components/Status/status';
 import { Tabs } from '../../components/Tabs/Tabs';
 import { TitleRow } from '../../components/TitleRow/TitleRow';
-import { useAppData, useLoad } from '../../data/AppData';
+import { useAppData } from '../../data/AppData';
+import { useLibrary } from '../../data/useLibrary';
+import { EndReached } from '../../primitives/EndReached';
 import { entryDate, listHref, progressMeta, titleHref } from '../../data/format';
 import { useStyles } from '../../engine/useStyles';
 import { Box } from '../../primitives/Box';
@@ -22,72 +24,89 @@ type Filter = 'all' | Status;
 /** Someone's library, as anyone can see it. Their entries are public records in their own account. */
 export function ProfileScreen({ handle, topInset, onBack }: { handle: string; topInset?: number; /** Phone app: shows a Back button. */ onBack?: () => void }) {
   const s = useStyles(styles);
-  const { client, viewer, libraryVersion } = useAppData();
+  const { viewer } = useAppData();
   const [filter, setFilter] = useState<Filter>('all');
-  const loaded = useLoad(() => client.person(handle), [handle, libraryVersion], `person:${handle.toLowerCase()}`);
-  const items = loaded.state === 'done' ? loaded.data.items : [];
-  const person = loaded.state === 'done' ? loaded.data.person : null;
-  const name = person ? person.displayName ?? person.handle ?? 'Someone' : '';
+  const loaded = useLibrary({ handle }, filter === 'all' ? null : filter);
+  const { items, person } = loaded;
+  // Who they are and the counts stay up while another filter loads.
+  const [about, setAbout] = useState<{ handle: string; person: NonNullable<typeof person>; lists: typeof loaded.lists; facts: NonNullable<typeof loaded.facts> } | null>(null);
+  useEffect(() => {
+    if (person && loaded.facts) setAbout({ handle, person, lists: loaded.lists, facts: loaded.facts });
+  }, [handle, person, loaded.lists, loaded.facts]);
+  const shown = about && about.handle === handle ? about : null;
+  const name = shown ? shown.person.displayName ?? shown.person.handle ?? 'Someone' : '';
+  const total = shown?.facts.total ?? 0;
   const tabs = [
-    { key: 'all' as Filter, label: 'All', count: items.length },
-    ...STATUSES.map((status) => ({ key: status as Filter, label: statusWord(status), count: items.filter((i) => i.entry.status === status).length })),
+    { key: 'all' as Filter, label: 'All', count: total },
+    ...STATUSES.map((status) => ({ key: status as Filter, label: statusWord(status), count: shown?.facts.counts[status] ?? 0 })),
   ];
-  const shown = filter === 'all' ? items : items.filter((i) => i.entry.status === filter);
-  const scored = items.filter((i) => i.entry.score !== null);
-  const average = scored.length > 0 ? (scored.reduce((sum, i) => sum + (i.entry.score ?? 0), 0) / scored.length).toFixed(1) : null;
-  const peaks = items.filter((i) => i.entry.score === 10).length;
-  const facts = [`${items.length} ${items.length === 1 ? 'title' : 'titles'}`, average ? `average score ${average}` : null, peaks > 0 ? `${peaks} rated Peak` : null].filter(Boolean).join(' · ');
+  const average = shown?.facts.average ?? null;
+  const peaks = shown?.facts.peaks ?? 0;
+  const facts = [`${total} ${total === 1 ? 'title' : 'titles'}`, average !== null ? `average score ${average.toFixed(1)}` : null, peaks > 0 ? `${peaks} rated Peak` : null].filter(Boolean).join(' · ');
   return (
     <Page testID="screen-profile" topInset={topInset}>
       {onBack ? <Box style={s.back}><Button variant="ghost" size="sm" onPress={onBack} testID="back">Back</Button></Box> : null}
-      {loaded.state === 'loading' ? <Skeleton kind="rows" count={8} cover="sm" label="Loading this library" testID="profile-loading" /> : null}
-      {loaded.state === 'error' ? (
+      {loaded.state === 'loading' && !shown ? <Skeleton kind="rows" count={8} cover="sm" label="Loading this library" testID="profile-loading" /> : null}
+      {loaded.state === 'error' && !shown ? (
         <>
           <Text as="h1" style={s.name}>Nobody here by that name</Text>
           <Text as="p" style={s.note} testID="profile-error">Only people who have signed in to Peak Fiction have a page. Check the spelling of the handle.</Text>
           <Box style={s.actions}><Button size="sm" href="/search">Search</Button></Box>
         </>
       ) : null}
-      {person ? (
+      {shown ? (
         <>
           <Box style={s.head}>
-            <Avatar name={name} src={person.avatarUrl} />
+            <Avatar name={name} src={shown.person.avatarUrl} />
             <Box style={s.names}>
               <Text as="h1" style={s.name} numberOfLines={2}>{name}</Text>
-              {person.handle ? <Text style={s.handle} testID="profile-handle">{`@${person.handle}${viewer?.did === person.did ? ' · this is you' : ''}`}</Text> : null}
+              {shown.person.handle ? <Text style={s.handle} testID="profile-handle">{`@${shown.person.handle}${viewer?.did === shown.person.did ? ' · this is you' : ''}`}</Text> : null}
               <Text style={s.summary} testID="profile-summary">{facts}</Text>
             </Box>
           </Box>
-          {loaded.state === 'done' && loaded.data.lists.length > 0 ? (
+          {shown.lists.length > 0 ? (
             <Section title="Lists">
               <ListGrid testID="profile-lists">
-                {loaded.data.lists.map((l) => <ListCard key={l.rkey} name={l.name} count={l.count} description={l.description} covers={l.covers} href={listHref(person, l.rkey)} testID={`list-${l.rkey}`} />)}
+                {shown.lists.map((l) => <ListCard key={l.rkey} name={l.name} count={l.count} description={l.description} covers={l.covers} href={listHref(shown.person, l.rkey)} testID={`list-${l.rkey}`} />)}
               </ListGrid>
             </Section>
           ) : null}
-          {items.length === 0 ? (
+          {total === 0 ? (
             <Text as="p" style={s.note}>Nothing in this library yet.</Text>
           ) : (
             <>
               <Tabs items={tabs} selected={filter} onSelect={setFilter} label="Filter by status" />
-              {shown.length > 0 ? (
-                <Box as="ul" style={s.list} testID="profile-list">
-                  {shown.map(({ title, entry }) => (
-                    <TitleRow
-                      key={title.id}
-                      id={String(title.id)}
-                      title={title.title}
-                      cover={title.cover}
-                      nativeTitle={title.nativeTitle ?? undefined}
-                      meta={progressMeta(title, entry)}
-                      media={title.media}
-                      status={entry.status}
-                      date={entryDate(entry)}
-                      score={entry.score ?? undefined}
-                      href={titleHref(title.id)}
-                    />
-                  ))}
-                </Box>
+              {loaded.state === 'loading' ? (
+                <Skeleton kind="rows" count={6} cover="sm" label="Loading this library" testID="profile-loading" />
+              ) : loaded.state === 'error' ? (
+                <Text as="p" style={s.note}>{loaded.message}</Text>
+              ) : items.length > 0 ? (
+                <>
+                  <Box as="ul" style={s.list} testID="profile-list">
+                    {items.map(({ title, entry }) => (
+                      <TitleRow
+                        key={title.id}
+                        id={String(title.id)}
+                        title={title.title}
+                        cover={title.cover}
+                        nativeTitle={title.nativeTitle ?? undefined}
+                        meta={progressMeta(title, entry)}
+                        media={title.media}
+                        status={entry.status}
+                        date={entryDate(entry)}
+                        score={entry.score ?? undefined}
+                        href={titleHref(title.id)}
+                      />
+                    ))}
+                  </Box>
+                  {loaded.loadingMore ? <Skeleton kind="rows" count={3} cover="sm" label="Loading more" testID="profile-more-loading" /> : null}
+                  {loaded.moreFailed ? (
+                    <Box style={s.actions}>
+                      <Button size="sm" variant="secondary" onPress={loaded.retryMore} testID="profile-retry">Try again</Button>
+                    </Box>
+                  ) : null}
+                  {loaded.hasMore && !loaded.moreFailed ? <EndReached key={items.length} onReach={loaded.loadMore} testID="profile-end" /> : null}
+                </>
               ) : <Text as="p" style={s.note}>No titles with this status.</Text>}
             </>
           )}

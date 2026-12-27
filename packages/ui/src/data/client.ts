@@ -6,8 +6,8 @@ import { STATUSES } from '../components/Status/status';
 import type { Status } from '../components/Status/status';
 import { arr, bool, nullable, num, obj, str } from './check';
 import { challenge, pastChallenge, browsePage, recommendations, gridAnswer, aiUse, feedList, newsItem, pickedTitle } from './types';
-import { crunchyPreview, titlePeek } from './types';
-import type { CrunchyPreview, NewsItem, TitlePeek } from './types';
+import { crunchyPreview, libraryFacts, titlePeek } from './types';
+import type { CrunchyPreview, LibraryPage, NewsItem, TitlePeek } from './types';
 import type { Challenge, PastChallenge, BrowsePage, Recommendations, GridAnswer, AiUse, FeedList, PickedTitle } from './types';
 import { activity, community, dataSource, entry, libraryItem, listDetail, listSummary, rankedTitle, sharedEntry, titleDetail, titleSummary, viewer } from './types';
 import type { Community, ListDetail, ListPatch, ListSummary, SharedEntry } from './types';
@@ -89,9 +89,10 @@ export function createClient({ baseUrl, token }: ClientOptions) {
     async removeEntry(id: number): Promise<void> {
       await call(`/api/titles/${id}/entry`, { method: 'DELETE' });
     },
-    /** Someone's public library, by handle or account id. */
-    async person(ref: string): Promise<{ person: Viewer; items: LibraryItem[]; lists: ListSummary[] }> {
-      return obj({ person: viewer, items: arr(libraryItem), lists: arr(listSummary) })(await call(`/api/people/${encodeURIComponent(ref)}`));
+    /** One page of someone's public library, by handle or account id, with who they are and their lists. */
+    async person(ref: string, opts: { status?: Status | null; offset?: number } = {}): Promise<LibraryPage & { person: Viewer; lists: ListSummary[] }> {
+      const query = [opts.status ? `status=${opts.status}` : '', opts.offset ? `offset=${opts.offset}` : ''].filter(Boolean).join('&');
+      return obj({ person: viewer, items: arr(libraryItem), lists: arr(listSummary), next: nullable(num), facts: libraryFacts })(await call(`/api/people/${encodeURIComponent(ref)}${query ? `?${query}` : ''}`));
     },
     /** The signed-in person's lists. With a title id, also which of them hold that title. */
     async lists(titleId?: number): Promise<{ lists: ListSummary[]; holding: string[] }> {
@@ -147,8 +148,14 @@ export function createClient({ baseUrl, token }: ClientOptions) {
     async review(owner: string, titleId: number): Promise<SharedEntry> {
       return sharedEntry(await call(`/api/reviews/${encodeURIComponent(owner)}/${titleId}`));
     },
+    /** The whole library at once. Heavy: only for screens that sort and search all of it. Lists should use `libraryPage`. */
     async library(): Promise<LibraryItem[]> {
       return obj({ items: arr(libraryItem) })(await call('/api/library')).items;
+    },
+    /** One page of the signed-in person's library, newest change first, with the counts shown above it. */
+    async libraryPage(opts: { status?: Status | null; offset?: number; limit?: number } = {}): Promise<LibraryPage> {
+      const query = ['page=1', opts.status ? `status=${opts.status}` : '', opts.offset ? `offset=${opts.offset}` : '', opts.limit ? `limit=${opts.limit}` : ''].filter(Boolean).join('&');
+      return obj({ items: arr(libraryItem), next: nullable(num), facts: libraryFacts })(await call(`/api/library?${query}`));
     },
     /**
      * One page of the feed. `before` is the `next` of the page above it.
@@ -213,8 +220,12 @@ export function createClient({ baseUrl, token }: ClientOptions) {
       await call('/api/oauth/logout', { method: 'POST' });
     },
     /** Phone app: swap the one-time code from sign-in for a session token. */
-    async exchange(code: string): Promise<string> {
-      return obj({ token: str })(await call('/api/oauth/exchange', { method: 'POST', body: { code } })).token;
+    /** Phone app: the secret to keep and its fingerprint to send along, asked for before sign-in opens. */
+    async appStart(): Promise<{ verifier: string; challenge: string }> {
+      return obj({ verifier: str, challenge: str })(await call('/api/oauth/app-start', { method: 'POST' }));
+    },
+    async exchange(code: string, verifier: string): Promise<string> {
+      return obj({ token: str })(await call('/api/oauth/exchange', { method: 'POST', body: { code, verifier } })).token;
     },
   };
 }

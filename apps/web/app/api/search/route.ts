@@ -1,6 +1,6 @@
 import { MAX_QUERY, MIN_QUERY, searchTitles } from '@peakfiction/catalog';
 import { searchPeople, statusesFor } from '@peakfiction/server';
-import { HttpError, cached, db, handle, json, viewerDid } from '../../../lib/server';
+import { HttpError, cached, db, handle, json, viewerDid, limit } from '../../../lib/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,6 +10,7 @@ export const dynamic = 'force-dynamic';
  */
 export function GET(request: Request): Promise<Response> {
   return handle(async () => {
+    limit(request, 'search', 90);
     const q = (new URL(request.url).searchParams.get('q') ?? '').trim();
     if (q.length < MIN_QUERY || q.length > MAX_QUERY) throw new HttpError(400, `q must be ${MIN_QUERY} to ${MAX_QUERY} characters`);
     const groups = await cached(`search:${q.toLowerCase()}`, 600, () => searchTitles(db(), q));

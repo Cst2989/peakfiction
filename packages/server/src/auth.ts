@@ -4,7 +4,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { NodeOAuthClient } from '@atproto/oauth-client-node';
 import type { NodeSavedSession, NodeSavedState } from '@atproto/oauth-client-node';
-import { eq, lt, schema } from '@peakfiction/catalog';
+import { eq, lt, sql, schema } from '@peakfiction/catalog';
 import type { Db } from '@peakfiction/catalog';
 import { isLoopback } from './config';
 import type { Config } from './config';
@@ -78,6 +78,8 @@ const hash = (token: string): string => createHash('sha256').update(token).diges
 export async function createAppSession(db: Db, did: string): Promise<{ token: string; expiresAt: Date }> {
   const token = newToken();
   const expiresAt = new Date(Date.now() + SESSION_DAYS * 86_400_000);
+  // Sessions past their date are of no use to anyone but a thief.
+  await db.delete(schema.appSession).where(lt(schema.appSession.expiresAt, new Date()));
   await db.insert(schema.appSession).values({ tokenHash: hash(token), did, expiresAt });
   return { token, expiresAt };
 }
@@ -89,34 +91,57 @@ export async function sessionDid(db: Db, token: string | null | undefined): Prom
   return row.did;
 }
 
-export async function endAppSession(db: Db, token: string): Promise<void> {
-  await db.delete(schema.appSession).where(eq(schema.appSession.tokenHash, hash(token)));
+/** Ends one session. Says whether that was the person's last one, so their atproto tokens can be given up too. */
+export async function endAppSession(db: Db, token: string): Promise<{ did: string | null; last: boolean }> {
+  const [row] = await db.delete(schema.appSession).where(eq(schema.appSession.tokenHash, hash(token))).returning();
+  if (!row) return { did: null, last: false };
+  const [left] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.appSession).where(eq(schema.appSession.did, row.did));
+  return { did: row.did, last: (left?.n ?? 0) === 0 };
 }
 
-/** A code the phone app swaps for a session. Works once, for two minutes. */
-export async function createLoginCode(db: Db, did: string): Promise<string> {
+const challengeOf = (verifier: string): string => createHash('sha256').update(verifier).digest('base64url');
+
+/**
+ * What the phone app asks for before it opens sign-in: a secret it keeps (`verifier`) and
+ * its fingerprint (`challenge`), which travels with the sign-in. The one-time code only works
+ * together with the secret, so another app that catches the code on its way back cannot use it.
+ */
+export function newAppProof(): { verifier: string; challenge: string } {
+  const verifier = newToken();
+  return { verifier, challenge: challengeOf(verifier) };
+}
+export const isAppChallenge = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9_-]{43}$/.test(v);
+
+/** A code the phone app swaps for a session. Works once, for two minutes, and only with the secret behind `challenge`. */
+export async function createLoginCode(db: Db, did: string, challenge: string): Promise<string> {
   const code = newToken();
   await db.delete(schema.loginCode).where(lt(schema.loginCode.expiresAt, new Date()));
-  await db.insert(schema.loginCode).values({ codeHash: hash(code), did, expiresAt: new Date(Date.now() + CODE_SECONDS * 1000) });
+  await db.insert(schema.loginCode).values({ codeHash: hash(`${code}:${challenge}`), did, expiresAt: new Date(Date.now() + CODE_SECONDS * 1000) });
   return code;
 }
 
-export async function redeemLoginCode(db: Db, code: string): Promise<string | null> {
-  if (!code || code.length > 200) return null;
-  const [row] = await db.delete(schema.loginCode).where(eq(schema.loginCode.codeHash, hash(code))).returning();
+export async function redeemLoginCode(db: Db, code: string, verifier: string): Promise<string | null> {
+  if (!code || code.length > 200 || !verifier || verifier.length > 200) return null;
+  const [row] = await db.delete(schema.loginCode).where(eq(schema.loginCode.codeHash, hash(`${code}:${challengeOf(verifier)}`))).returning();
   if (!row || row.expiresAt.getTime() < Date.now()) return null;
   return row.did;
 }
 
+/** An account id we are willing to look up: the two kinds atproto has, and never a bare address or a port. */
+export const isSignInDid = (v: string): boolean => /^did:plc:[a-z2-7]{24}$/.test(v) || (/^did:web:[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(v) && v.length <= 300);
+
 /** Only deep links into our own app may receive a login code. */
 export const isAllowedAppRedirect = (config: Config, url: string): boolean => config.appRedirectPrefixes.some((prefix) => url.startsWith(prefix));
 
-/** The person's current handle, read from their repository. Null when it cannot be read. */
-export async function handleOf(session: import('@atproto/oauth-client-node').OAuthSession): Promise<string | null> {
+/**
+ * The person's handle, only when it is proven both ways: their account names the handle, and
+ * the handle's own domain names their account. A server can claim any handle for its accounts;
+ * an unproven one is not stored, or anyone could take over someone else's profile address.
+ */
+export async function handleOf(oauth: NodeOAuthClient, did: string): Promise<string | null> {
   try {
-    const { Agent } = await import('@atproto/api');
-    const repo = await new Agent(session).com.atproto.repo.describeRepo({ repo: session.did });
-    return repo.data.handle;
+    const found = await oauth.identityResolver.resolve(did, { noCache: true });
+    return found.did === did && found.handle !== 'handle.invalid' ? found.handle : null;
   } catch {
     return null;
   }

@@ -14,6 +14,7 @@ export const styles = defineStyles('LibraryScreen', {
     newList: { flexDirection: 'row', alignItems: 'center', gap: t.space[2], maxWidth: t.layout.measure },
     newListField: { flex: 1 },
     problem: { textStyle: 'body-sm', color: t.color.danger },
+    more: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingBlock: t.space[3] },
     emptyActions: { flexDirection: 'row', marginTop: t.space[3] },
   },
 });

@@ -1,5 +1,5 @@
 import { getGoalOf, isChallengeYear, listChallengers, parseGoalInput, setGoal } from '@peakfiction/server';
-import { HttpError, bodyOf, cached, db, forget, handle, json, repoSession, requireViewer, viewerDid } from '../../../lib/server';
+import { HttpError, bodyOf, cached, db, forget, handle, json, repoSession, requireViewer, viewerDid, wantsFresh } from '../../../lib/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,7 +15,7 @@ export function GET(request: Request): Promise<Response> {
   return handle(async () => {
     const year = yearOf(request);
     const did = await viewerDid(request);
-    const fresh = new URL(request.url).searchParams.has('fresh');
+    const fresh = await wantsFresh(request);
     const [everyone, mine] = await Promise.all([
       cached(`challenge:${year}`, 60, () => listChallengers(db(), year), { skipRead: fresh }),
       did ? getGoalOf(db(), did, year) : null,

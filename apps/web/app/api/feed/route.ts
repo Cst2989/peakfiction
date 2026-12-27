@@ -1,5 +1,5 @@
 import { everyoneStream, followedHere, followsAreStale, listFeed, syncFollows } from '@peakfiction/server';
-import { cached, db, forget, handle, json, publicJson, repoSession, viewerDid } from '../../../lib/server';
+import { cached, db, forget, handle, json, publicJson, repoSession, viewerDid, wantsFresh } from '../../../lib/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,7 +18,8 @@ export function GET(request: Request): Promise<Response> {
     const media: 'anime' | 'manga' | undefined = raw === 'anime' || raw === 'manga' ? raw : undefined;
     const before = (params.get('before') ?? '').slice(0, 500) || null;
     const query = { limit: 20, media, before };
-    const shared = () => cached(`feed:${media ?? 'all'}:${before ?? ''}`, 20, () => everyoneStream(db(), query), { skipRead: params.has('fresh') });
+    const fresh = await wantsFresh(request);
+    const shared = () => cached(`feed:${media ?? 'all'}:${before ?? ''}`, 20, () => everyoneStream(db(), query), { skipRead: fresh });
     const mine = params.get('mine');
     const did = mine ? await viewerDid(request) : null;
     if (!did) {

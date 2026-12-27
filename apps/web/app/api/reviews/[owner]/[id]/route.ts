@@ -1,5 +1,5 @@
 import { findPerson, getSharedEntry } from '@peakfiction/server';
-import { HttpError, cached, db, handle, idParam, json } from '../../../../../lib/server';
+import { HttpError, cached, db, handle, idParam, json, refOf } from '../../../../../lib/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -7,9 +7,9 @@ export const dynamic = 'force-dynamic';
 export function GET(_request: Request, { params }: { params: Promise<{ owner: string; id: string }> }): Promise<Response> {
   return handle(async () => {
     const { owner, id } = await params;
-    const ref = decodeURIComponent(owner);
+    const { ref, key } = refOf(owner);
     const titleId = idParam(id);
-    const found = await cached(`review:${ref.toLowerCase()}:${titleId}`, 20, async () => {
+    const found = await cached(`review:${key}:${titleId}`, 20, async () => {
       const person = await findPerson(db(), ref);
       return person ? getSharedEntry(db(), person.did, titleId) : null;
     });

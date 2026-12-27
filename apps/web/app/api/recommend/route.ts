@@ -25,6 +25,6 @@ export function GET(request: Request): Promise<Response> {
     const picks = await cached(`rec:${key}:${offset}`, did ? 300 : 3600, () => picksAt(db(), order, offset, PICKS_PAGE));
     const body = { ...base, picks, next: offset + PICKS_PAGE < order.length ? offset + PICKS_PAGE : null };
     // Signed out, everyone gets the same list, so it can be kept by the browser and the network edge too.
-    return did ? json(body) : publicJson(body, 600);
+    return did ? json(body) : publicJson(body, 600, { signedOutOnly: true });
   });
 }

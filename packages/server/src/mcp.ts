@@ -181,8 +181,13 @@ export async function handleMcp(deps: McpDeps, raw: string): Promise<Reply> {
     return { status: 400, body: fail(null, -32700, 'Parse error') };
   }
   if (Array.isArray(parsed)) {
-    if (parsed.length === 0 || parsed.length > 20) return { status: 400, body: fail(null, -32600, 'A batch holds 1 to 20 messages') };
-    const out = (await Promise.all(parsed.map((m) => answer(deps, m)))).filter((r): r is Json => r !== null);
+    if (parsed.length === 0 || parsed.length > 5) return { status: 400, body: fail(null, -32600, 'A batch holds 1 to 5 messages') };
+    // One after another: a batch must not take the database's whole attention.
+    const out: Json[] = [];
+    for (const m of parsed) {
+      const r = await answer(deps, m);
+      if (r !== null) out.push(r);
+    }
     return out.length === 0 ? { status: 202, body: null } : { status: 200, body: out };
   }
   const one = await answer(deps, parsed);

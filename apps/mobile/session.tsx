@@ -18,7 +18,9 @@ function SignInBridge({ children, onToken }: { children: (signIn: (handle: strin
   const client = useMemo(() => createClient({ baseUrl: API }), []);
   const signIn = async (handle: string) => {
     const back = Linking.createURL('auth');
-    const start = `${API}/api/oauth/login?handle=${encodeURIComponent(handle)}&app_redirect=${encodeURIComponent(back)}`;
+    // The secret stays here; only its fingerprint goes through the browser. The code that comes back is useless without it.
+    const proof = await client.appStart();
+    const start = `${API}/api/oauth/login?handle=${encodeURIComponent(handle)}&app_redirect=${encodeURIComponent(back)}&challenge=${proof.challenge}`;
     const result = await WebBrowser.openAuthSessionAsync(start, back);
     if (result.type !== 'success') return; // Closed by the person: nothing to report.
     const params = new URL(result.url).searchParams;
@@ -26,7 +28,7 @@ function SignInBridge({ children, onToken }: { children: (signIn: (handle: strin
     if (problem) throw new Error(problem.slice(0, 200));
     const code = params.get('code');
     if (!code) throw new Error('Sign-in did not finish. Try again.');
-    await onToken(await client.exchange(code));
+    await onToken(await client.exchange(code, proof.verifier));
   };
   return <>{children(signIn)}</>;
 }

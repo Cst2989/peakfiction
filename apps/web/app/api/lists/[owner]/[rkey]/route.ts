@@ -1,5 +1,5 @@
 import { deleteList, findPerson, getList, parseListInput, updateList } from '@peakfiction/server';
-import { HttpError, bodyOf, cached, db, forget, handle, json, repoSession, requireViewer, viewerDid } from '../../../../../lib/server';
+import { HttpError, bodyOf, cached, db, forget, handle, json, repoSession, requireViewer, viewerDid, refOf } from '../../../../../lib/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,8 +9,8 @@ type Ctx = { params: Promise<{ owner: string; rkey: string }> };
 export function GET(request: Request, { params }: Ctx): Promise<Response> {
   return handle(async () => {
     const { owner, rkey } = await params;
-    const ref = decodeURIComponent(owner);
-    const person = await cached(`who:${ref.toLowerCase()}`, 60, () => findPerson(db(), ref));
+    const { ref, key } = refOf(owner);
+    const person = await cached(`who:${key}`, 60, () => findPerson(db(), ref));
     if (!person) throw new HttpError(404, 'No such list');
     const mine = (await viewerDid(request)) === person.did;
     const list = mine ? await getList(db(), person.did, rkey) : await cached(`list:${person.did}:${rkey}`, 20, () => getList(db(), person.did, rkey, { publicView: true }));

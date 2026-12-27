@@ -7,7 +7,32 @@ import type { NextConfig } from 'next';
 const rootEnv = join(process.cwd(), '..', '..', '.env');
 if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 
+const dev = process.env.NODE_ENV !== 'production';
+// What a page may load and where it may be shown. Scripts and styles only from this site
+// (the framework needs its own inline ones), pictures from any https address since covers
+// and avatars live on other sites, no plugins, and no other site may put us in a frame.
+const csp = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' https: data: blob:",
+  "font-src 'self' data:",
+  `connect-src 'self'${dev ? ' ws:' : ''}`,
+  "object-src 'none'",
+  "base-uri 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+const securityHeaders = [
+  { key: 'Content-Security-Policy', value: csp },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'X-Frame-Options', value: 'DENY' },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()' },
+  { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains; preload' },
+];
+
 const config: NextConfig = {
+  headers: async () => [{ source: '/:path*', headers: securityHeaders }],
   // These packages ship TypeScript source.
   transpilePackages: ['@peakfiction/ui', '@peakfiction/tokens', '@peakfiction/catalog', '@peakfiction/server'],
   serverExternalPackages: ['postgres', '@atproto/oauth-client-node', '@atproto/api', '@atproto/lexicon'],
