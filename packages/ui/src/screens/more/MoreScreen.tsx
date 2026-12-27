@@ -99,10 +99,10 @@ function Import() {
       </Box>
 
       <Box style={s.group}>
-        <Text as="h3" style={s.strong}>Crunchyroll</Text>
-        <Text as="p" style={s.small}>Bring over your watch history: which shows, how far you got, what you finished. It uses a small Chrome extension, since Crunchyroll has no export.</Text>
+        <Text as="h3" style={s.strong}>Crunchyroll and Netflix</Text>
+        <Text as="p" style={s.small}>Bring over the anime you watched: which shows, how far you got, what you finished. Crunchyroll uses a small Chrome extension; Netflix uses the file it lets you download.</Text>
         <Box style={s.actions}>
-          <Button variant="secondary" icon="import" href="/import/crunchyroll" testID="import-crunchyroll">Import from Crunchyroll</Button>
+          <Button variant="secondary" icon="import" href="/import/crunchyroll" testID="import-crunchyroll">Import what you watched</Button>
         </Box>
       </Box>
 

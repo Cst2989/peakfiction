@@ -122,10 +122,10 @@ function Starter({ have }: { have: boolean }) {
     <Section title={have ? 'While it is quiet' : 'Start here'}>
       <Box style={s.starter} testID="home-starter">
         <Text as="h3" style={s.starterTitle}>{have ? 'Bring over the rest of what you track' : 'Bring over what you already track'}</Text>
-        <Text as="p" style={s.note}>Import your list from MyAnimeList, AniList or Kitsu, or your watch history from Crunchyroll. Your library, your progress and your picks in Discover fill in at once.</Text>
+        <Text as="p" style={s.note}>Import your list from MyAnimeList, AniList or Kitsu, or what you watched on Crunchyroll or Netflix. Your library, your progress and your picks in Discover fill in at once.</Text>
         <Box style={s.starterActions}>
           <Button size="sm" icon="import" href="/more" testID="starter-import">Import a list</Button>
-          <Button size="sm" variant="secondary" href="/import/crunchyroll" testID="starter-crunchyroll">From Crunchyroll</Button>
+          <Button size="sm" variant="secondary" href="/import/crunchyroll" testID="starter-crunchyroll">From Crunchyroll or Netflix</Button>
           <Button size="sm" variant="secondary" icon="search" href="/search" testID="starter-search">Find a title</Button>
         </Box>
       </Box>

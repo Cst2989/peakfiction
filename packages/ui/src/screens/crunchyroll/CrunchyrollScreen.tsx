@@ -15,6 +15,7 @@ import { useToast } from '../../components/Toast/Toast';
 import { useAppData } from '../../data/AppData';
 import { ApiError } from '../../data/client';
 import { titleHref } from '../../data/format';
+import { parseNetflixCsv } from '../../data/netflix';
 import type { CrunchyMatch, CrunchyPreview } from '../../data/types';
 import { useStyles } from '../../engine/useStyles';
 import { Box } from '../../primitives/Box';
@@ -34,6 +35,11 @@ type State =
 
 /** How many matches the preview shows before "Show more". */
 const FIRST = 20;
+const NETFLIX_STEPS = [
+  'On netflix.com, open Account, then your profile, then "Viewing activity".',
+  'At the bottom of that page, choose "Download all". You get a file named NetflixViewingHistory.csv.',
+  'Choose that file here. You see a preview before anything is saved.',
+];
 const STEPS = [
   'Add the Peak Fiction extension to Chrome.',
   'Open crunchyroll.com and sign in there.',
@@ -41,10 +47,11 @@ const STEPS = [
 ];
 
 const SCORES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
-type RowProps = { match: CrunchyMatch; score: number | null; onScore: (score: number | null) => void; onRemove: () => void; busy: boolean };
+type Source = 'Crunchyroll' | 'Netflix';
+type RowProps = { match: CrunchyMatch; source: Source; score: number | null; onScore: (score: number | null) => void; onRemove: () => void; busy: boolean };
 
 /** One show from the history: what will be saved, a score to give it, and a way to leave it out. */
-function MatchRow({ match, score, onScore, onRemove, busy }: RowProps) {
+function MatchRow({ match, source, score, onScore, onRemove, busy }: RowProps) {
   const s = useStyles(styles);
   const t = match.title;
   const where = match.status === 'completed' ? statusWord('completed', 'anime') : `${statusWord(match.status, 'anime')}, episode ${match.progress}${t.total ? ` of ${t.total}` : ''}`;
@@ -54,7 +61,7 @@ function MatchRow({ match, score, onScore, onRemove, busy }: RowProps) {
       <Box style={s.rowBody}>
         <Pressable style={s.rowName} href={titleHref(t.id)}>
           <Text style={s.rowTitle} numberOfLines={1}>{t.title}</Text>
-          <Text style={s.rowMeta} numberOfLines={1}>{`${where} · on Crunchyroll as ${match.from}`}</Text>
+          <Text style={s.rowMeta} numberOfLines={1}>{`${where} · on ${source} as ${match.from}`}</Text>
         </Pressable>
         {/* Only a show watched to the end gets a score here: judging one halfway is for later. */}
         {match.score !== null ? <Text style={s.rowMeta}>{`You scored it ${match.score}`}</Text> : match.status === 'completed' ? (
@@ -85,9 +92,11 @@ export function CrunchyrollScreen({ topInset }: { topInset?: number }) {
   const [removed, setRemoved] = useState<ReadonlySet<number>>(new Set());
   // Shows that are already in the library and up to date stay folded away: a second run is a sync, and only what changed matters.
   const [showKept, setShowKept] = useState(false);
+  const [source, setSource] = useState<Source>('Crunchyroll');
   const signedIn = Boolean(viewer);
 
-  const match = (groups: unknown) => {
+  const match = (groups: unknown, from: Source = 'Crunchyroll') => {
+    setSource(from);
     setState({ kind: 'matching' });
     setShowing(FIRST);
     setScores({});
@@ -105,12 +114,14 @@ export function CrunchyrollScreen({ topInset }: { topInset?: number }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signedIn]);
 
-  const fromFile = (text: string) => {
+  // Two kinds of file: Netflix's own viewing activity download, and a history saved by the extension.
+  const fromFile = (text: string, fileName: string) => {
     try {
+      if (fileName.toLowerCase().endsWith('.csv')) { match(parseNetflixCsv(text), 'Netflix'); return; }
       const parsed: unknown = JSON.parse(text);
       match(typeof parsed === 'object' && parsed !== null && 'groups' in parsed ? (parsed as { groups: unknown }).groups : parsed);
-    } catch {
-      setState({ kind: 'error', message: 'That file is not a history saved by the Peak Fiction extension.' });
+    } catch (error) {
+      setState({ kind: 'error', message: error instanceof Error && fileName.toLowerCase().endsWith('.csv') ? error.message : 'That file is not a history saved by the Peak Fiction extension.' });
     }
   };
   const save = (preview: CrunchyPreview) => {
@@ -119,7 +130,7 @@ export function CrunchyrollScreen({ topInset }: { topInset?: number }) {
     client.saveCrunchyroll(items, (done) => setState((now) => (now.kind === 'saving' ? { ...now, done } : now))).then(
       (result) => {
         libraryChanged();
-        toast(`Saved ${result.saved} anime from Crunchyroll`);
+        toast(`Saved ${result.saved} anime from ${source}`);
         setState({ kind: 'done', saved: result.saved, failed: result.failed });
       },
       (error: unknown) => setState({ kind: 'error', message: error instanceof ApiError ? error.message : 'The import did not finish. Try again: nothing is doubled.' }),
@@ -144,30 +155,50 @@ export function CrunchyrollScreen({ topInset }: { topInset?: number }) {
       <Box style={s.back}><Button variant="ghost" size="sm" href="/more" testID="back-more">More</Button></Box>
       <Box style={s.main}>
         <Box style={s.head}>
-          <Text as="h1" style={s.title}>Import from Crunchyroll</Text>
-          <Text as="p" style={s.lead}>Bring over what you watched there: which shows, how far you got, and what you finished. Crunchyroll keeps no scores, so those stay empty for you to fill in. Run it again any time: only what is new or changed shows up.</Text>
+          <Text as="h1" style={s.title}>Import what you watched</Text>
+          <Text as="p" style={s.lead}>Bring over your anime from Crunchyroll or Netflix: which shows, how far you got, and what you finished. Neither keeps scores, so you give those here. Run it again any time: only what is new or changed shows up.</Text>
         </Box>
         {viewer === undefined ? <Skeleton kind="rows" count={3} cover="xs" label="Loading" /> : null}
         {viewer === null ? <Panel title="Sign in first" body="The import saves to your own account, so we need to know whose it is." action={<Button size="sm" href="/more" testID="crunchy-sign-in">Sign in</Button>} /> : null}
 
         {viewer && state.kind === 'waiting' ? (
           <>
-            <Box style={s.steps} testID="crunchy-steps">
-              {STEPS.map((step, i) => (
-                <Box key={step} style={s.step}>
-                  <Text style={s.stepMark}>{String(i + 1)}</Text>
-                  <Text style={s.stepText}>{step}</Text>
-                </Box>
-              ))}
-            </Box>
-            <Text as="p" style={s.note}>Crunchyroll has no export of its own, so the extension reads your history in your own browser while you are signed in. Your Crunchyroll password never reaches us, and nothing is saved until you have seen the preview and said yes.</Text>
-            <FilePicker accept=".json,application/json" onText={fromFile} onError={(message) => setState({ kind: 'error', message })} fallback={<Text style={s.note}>This import works in the web version, in Chrome.</Text>}>
-              {(open) => (
-                <Box style={s.actions}>
-                  <Button size="sm" variant="secondary" icon="import" onPress={open} testID="crunchy-file">Choose a history file instead</Button>
-                </Box>
-              )}
-            </FilePicker>
+            <Section title="From Crunchyroll">
+              <Box style={s.steps} testID="crunchy-steps">
+                {STEPS.map((step, i) => (
+                  <Box key={step} style={s.step}>
+                    <Text style={s.stepMark}>{String(i + 1)}</Text>
+                    <Text style={s.stepText}>{step}</Text>
+                  </Box>
+                ))}
+              </Box>
+              <Text as="p" style={s.note}>Crunchyroll has no export of its own, so the extension reads your history in your own browser while you are signed in. Your Crunchyroll password never reaches us, and nothing is saved until you have seen the preview and said yes.</Text>
+              <FilePicker accept=".json,application/json" onText={fromFile} onError={(message) => setState({ kind: 'error', message })} fallback={<Text style={s.note}>This import works in the web version, in Chrome.</Text>}>
+                {(open) => (
+                  <Box style={s.actions}>
+                    <Button size="sm" variant="secondary" icon="import" onPress={open} testID="crunchy-file">Choose a history file instead</Button>
+                  </Box>
+                )}
+              </FilePicker>
+            </Section>
+            <Section title="From Netflix">
+              <Box style={s.steps} testID="netflix-steps">
+                {NETFLIX_STEPS.map((step, i) => (
+                  <Box key={step} style={s.step}>
+                    <Text style={s.stepMark}>{String(i + 1)}</Text>
+                    <Text style={s.stepText}>{step}</Text>
+                  </Box>
+                ))}
+              </Box>
+              <Text as="p" style={s.note}>Netflix lets you download this file yourself, so no extension is needed. Only anime is picked out of it: a show is kept when its name matches an anime in our catalog exactly. A live-action remake with the same name would match too, so remove it in the preview. Netflix lists every episode you started, so a show may count as further along than you are.</Text>
+              <FilePicker accept=".csv,text/csv" onText={fromFile} onError={(message) => setState({ kind: 'error', message })} fallback={<Text style={s.note}>This import works in the web version.</Text>}>
+                {(open) => (
+                  <Box style={s.actions}>
+                    <Button size="sm" variant="secondary" icon="import" onPress={open} testID="netflix-file">Choose the Netflix file</Button>
+                  </Box>
+                )}
+              </FilePicker>
+            </Section>
           </>
         ) : null}
 
@@ -178,13 +209,13 @@ export function CrunchyrollScreen({ topInset }: { topInset?: number }) {
         {preview ? (
           <>
             <Section title="What we found">
-              <Text style={s.strong} testID="crunchy-summary">{kept === 0 ? `${preview.matches.length} of ${preview.found} seasons matched` : differ === 0 ? 'Your library is up to date with Crunchyroll' : `${differ} new or changed since your library was last updated`}</Text>
+              <Text style={s.strong} testID="crunchy-summary">{kept === 0 ? `${preview.matches.length} of ${preview.found} seasons matched` : differ === 0 ? `Your library is up to date with ${source}` : `${differ} new or changed since your library was last updated`}</Text>
               <Text as="p" style={s.note}>
                 {changes === 0
                   ? 'Nothing to save: every show that matched is already in your library and at least as far along.'
                   : [
                     fresh.length > 0 ? `${fresh.length} will be added to My Fiction.` : '',
-                    moved.length > 0 ? `${moved.length} you already have will move forward to where you are on Crunchyroll, keeping your score and review.` : '',
+                    moved.length > 0 ? `${moved.length} you already have will move forward to where you are on ${source}, keeping your score and review.` : '',
                     scored > 0 ? `${scored} get the score you gave here.` : 'Score the ones you finished as you go: tap a number, tap it again to clear.',
                     'Nothing is added twice.',
                   ].filter(Boolean).join(' ')}
@@ -194,6 +225,7 @@ export function CrunchyrollScreen({ topInset }: { topInset?: number }) {
                   <MatchRow
                     key={m.title.id}
                     match={m}
+                    source={source}
                     busy={false}
                     score={scores[m.title.id] ?? null}
                     onScore={(n) => setScores((now) => { const next = { ...now }; if (n === null) delete next[m.title.id]; else next[m.title.id] = n; return next; })}
@@ -223,7 +255,9 @@ export function CrunchyrollScreen({ topInset }: { topInset?: number }) {
             </Section>
             {preview.unmatched.length > 0 ? (
               <Section title="Not matched">
-                <Text as="p" style={s.note} testID="crunchy-unmatched">{`We only add a show when its name matches exactly, so a wrong one never lands in your library. These ${preview.found - preview.matches.length} did not: ${preview.unmatched.slice(0, 40).join(', ')}${preview.unmatched.length > 40 ? ', and more' : ''}. You can add them from Search.`}</Text>
+                <Text as="p" style={s.note} testID="crunchy-unmatched">{source === 'Netflix'
+                  ? `${preview.found - preview.matches.length} entries in the file were left out: they are not anime, or they go by a different name in our catalog. If an anime is missing, add it from Search.`
+                  : `We only add a show when its name matches exactly, so a wrong one never lands in your library. These ${preview.found - preview.matches.length} did not: ${preview.unmatched.slice(0, 40).join(', ')}${preview.unmatched.length > 40 ? ', and more' : ''}. You can add them from Search.`}</Text>
               </Section>
             ) : null}
           </>
