@@ -771,6 +771,8 @@ body { display: flex; flex-direction: column; }
 .MoreScreen_actions { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .MoreScreen_card { padding: var(--space-4); border-radius: var(--radius-md); background-color: var(--surface); border-width: 1px; border-color: var(--line); gap: var(--space-4); }
 .MoreScreen_cardText { gap: var(--space-2); }
+.MoreScreen_records { border-top-width: 1px; border-color: var(--line); }
+.MoreScreen_record { gap: var(--space-2); padding-block: var(--space-3); border-bottom-width: 1px; border-color: var(--line); }
 .MoreScreen_profile { flex-direction: row; align-items: center; gap: var(--space-3); }
 .MoreScreen_who { flex: 1 1 0%; min-width: 0px; gap: var(--space-1); }
 .MoreScreen_manual { gap: var(--space-3); padding-top: var(--space-4); border-top-width: 1px; border-color: var(--line); }

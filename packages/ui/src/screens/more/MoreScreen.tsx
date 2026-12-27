@@ -252,6 +252,41 @@ function Profile({ viewer }: { viewer: Viewer }) {
   );
 }
 
+/** The kinds of record Peak Fiction writes to an account, by the name they have there. */
+const RECORDS: ReadonlyArray<{ type: string; holds: string }> = [
+  { type: 'app.peakfiction.entry', holds: 'One per title: status, progress, score, review and dates.' },
+  { type: 'app.peakfiction.list', holds: 'One per list: its name, description and the titles in it.' },
+  { type: 'app.peakfiction.goal', holds: 'One per year: how many anime and manga you aim to finish.' },
+];
+/** A public viewer for AT Protocol records. Not ours: any such viewer shows the same thing. */
+const RECORD_VIEWER = 'https://pdsls.dev/at://';
+
+/** What AT Protocol is, where a library is kept, and where its owner can look at the records themselves. */
+function YourData() {
+  const s = useStyles(styles);
+  const { viewer } = useAppData();
+  return (
+    <Section title="Where your data lives">
+      <Box style={s.card} testID="data-card">
+        <Box style={s.cardText}>
+          <Text as="p" style={s.text}>Peak Fiction runs on AT Protocol, the open network behind Bluesky. Your account there lives on a server you chose, and apps like this one read and write records in it with your permission.</Text>
+          <Text as="p" style={s.small}>When you add a title, score it or make a list, the record is written to your account first. We keep a copy so pages load fast. Delete an entry here and it is deleted from your account too. If Peak Fiction went away, your library would still be there for any other app to read.</Text>
+        </Box>
+        <Box as="ul" style={s.records}>
+          {RECORDS.map((r) => (
+            <Box as="li" key={r.type} style={s.record}>
+              <Text style={s.address}>{r.type}</Text>
+              <Text style={s.small}>{r.holds}</Text>
+              {viewer ? <Box style={s.actions}><Button size="sm" variant="secondary" icon="link" href={`${RECORD_VIEWER}${viewer.did}/${r.type}`} testID={`data-${r.type.split('.').pop() ?? ''}`}>See these records</Button></Box> : null}
+            </Box>
+          ))}
+        </Box>
+        <Text as="p" style={s.small}>{viewer ? 'The links open pdsls.dev, an independent viewer for AT Protocol accounts. It shows the records as they are stored, and it is public: anyone can look up any account the same way.' : 'Sign in and this shows links to your own records, as they are stored in your account.'}</Text>
+      </Box>
+    </Section>
+  );
+}
+
 function About() {
   const s = useStyles(styles);
   return (
@@ -277,6 +312,7 @@ export function MoreScreen({ topInset, error }: { topInset?: number; /** A probl
           {viewer === undefined ? <Skeleton kind="rows" count={2} label="Loading your account" /> : null}
           {viewer === null ? <Box style={s.card}><SignIn error={error} /></Box> : null}
           {viewer ? <Profile viewer={viewer} /> : null}
+          <YourData />
           <Assistant />
           {viewer ? <Section title="Import your list"><Import /></Section> : null}
         </Box>

@@ -18,6 +18,8 @@ export const styles = defineStyles('MoreScreen', {
     actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: t.space[3] },
     card: { ...card, gap: t.space[4] },
     cardText: { gap: t.space[2] },
+    records: { borderTopWidth: 1, borderColor: t.color.line },
+    record: { gap: t.space[2], paddingBlock: t.space[3], borderBottomWidth: 1, borderColor: t.color.line },
     profile: { flexDirection: 'row', alignItems: 'center', gap: t.space[3] },
     who: { flex: 1, minWidth: 0, gap: t.space[1] },
     // The slower way in, kept under the quick one and set apart from it.
