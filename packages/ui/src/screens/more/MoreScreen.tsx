@@ -19,6 +19,7 @@ import { useStyles } from '../../engine/useStyles';
 import { Box } from '../../primitives/Box';
 import { FilePicker } from '../../primitives/FilePicker';
 import { Text } from '../../primitives/Text';
+import { REPO_URL } from '../about/AboutScreen';
 import { styles } from './MoreScreen.styles';
 
 function SignIn({ error }: { error?: string }) {
@@ -251,6 +252,19 @@ function Profile({ viewer }: { viewer: Viewer }) {
   );
 }
 
+function About() {
+  const s = useStyles(styles);
+  return (
+    <Section title="About">
+      <Text as="p" style={s.small}>Peak Fiction is free and open source, under the AGPL 3.0 licence.</Text>
+      <Box style={s.actions}>
+        <Button size="sm" variant="secondary" href="/about" testID="more-about">About and privacy</Button>
+        <Button size="sm" variant="secondary" icon="link" href={REPO_URL} testID="more-repo">Source code</Button>
+      </Box>
+    </Section>
+  );
+}
+
 export function MoreScreen({ topInset, error }: { topInset?: number; /** A problem from a sign-in that just failed. */ error?: string }) {
   const s = useStyles(styles);
   const { viewer } = useAppData();
@@ -270,6 +284,7 @@ export function MoreScreen({ topInset, error }: { topInset?: number; /** A probl
           <Appearance />
           <PastChallenges />
           <Sources />
+          <About />
         </Box>
       </Box>
     </Page>

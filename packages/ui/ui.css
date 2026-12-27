@@ -595,6 +595,14 @@ body { display: flex; flex-direction: column; }
 .PlaceholderScreen_blurb { font-family: var(--font-sans); font-size: 0.9375rem; line-height: 1.4666666666666666; font-weight: 500; letter-spacing: normal; color: var(--ink-muted); }
 .PlaceholderScreen_actions { flex-direction: row; margin-top: var(--space-3); }
 
+/* AboutScreen */
+.AboutScreen_column { gap: var(--space-6); width: 100%; max-width: var(--measure); }
+.AboutScreen_title { font-family: var(--font-display); font-size: 1.75rem; line-height: 1.1428571428571428; font-weight: 700; letter-spacing: -0.01em; color: var(--ink); }
+.AboutScreen_lead { font-family: var(--font-sans); font-size: 0.9375rem; line-height: 1.4666666666666666; font-weight: 500; letter-spacing: normal; color: var(--ink); }
+.AboutScreen_group { gap: var(--space-3); }
+.AboutScreen_text { font-family: var(--font-sans); font-size: 0.9375rem; line-height: 1.4666666666666666; font-weight: 500; letter-spacing: normal; color: var(--ink-muted); }
+.AboutScreen_actions { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+
 /* BrowseScreen */
 .BrowseScreen_back { flex-direction: row; }
 .BrowseScreen_head { gap: var(--space-1); }
@@ -683,6 +691,13 @@ body { display: flex; flex-direction: column; }
 /* HomeScreen */
 .HomeScreen_brand { flex-direction: row; }
 .HomeScreen_brandText { font-family: var(--font-display); font-size: 1.0625rem; line-height: 1.2941176470588236; font-weight: 800; letter-spacing: -0.01em; color: var(--ink); }
+.HomeScreen_landing { gap: var(--space-5); padding-bottom: var(--space-6); border-bottom-width: 1px; border-color: var(--line); }
+.HomeScreen_landingLead { gap: var(--space-4); }
+.HomeScreen_landingTitle { font-family: var(--font-display); font-size: 1.75rem; line-height: 1.1428571428571428; font-weight: 700; letter-spacing: -0.01em; color: var(--ink); }
+.HomeScreen_landingBody { font-family: var(--font-sans); font-size: 0.9375rem; line-height: 1.4666666666666666; font-weight: 500; letter-spacing: normal; color: var(--ink-muted); max-width: var(--measure); }
+.HomeScreen_points { gap: var(--space-4); }
+.HomeScreen_point { gap: var(--space-1); padding-top: var(--space-3); border-top-width: 1px; border-color: var(--line); }
+.HomeScreen_pointTitle { font-family: var(--font-sans); font-size: 1rem; line-height: 1.375; font-weight: 800; letter-spacing: normal; color: var(--ink); }
 .HomeScreen_columns { gap: var(--space-6); }
 .HomeScreen_rail { gap: var(--space-6); }
 .HomeScreen_more { flex-direction: row; align-items: center; gap: var(--space-3); padding-block: var(--space-3); }
@@ -694,6 +709,11 @@ body { display: flex; flex-direction: column; }
 .HomeScreen_starterTitle { font-family: var(--font-sans); font-size: 1rem; line-height: 1.375; font-weight: 800; letter-spacing: normal; color: var(--ink); }
 .HomeScreen_starterActions { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 @media (min-width: 1024px) { .HomeScreen_brand { display: none; } }
+@media (min-width: 1024px) { .HomeScreen_landing { flex-direction: row; align-items: flex-start; gap: var(--space-7); padding-block: var(--space-5); } }
+@media (min-width: 1024px) { .HomeScreen_landingLead { flex: 1 1 0%; } }
+@media (min-width: 1024px) { .HomeScreen_landingTitle { font-family: var(--font-display); font-size: 2.5rem; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; } }
+@media (min-width: 1024px) { .HomeScreen_points { flex: 1 1 0%; flex-direction: row; flex-wrap: wrap; gap: var(--space-5); } }
+@media (min-width: 1024px) { .HomeScreen_point { flex-basis: 40%; flex-grow: 1; } }
 @media (min-width: 1024px) { .HomeScreen_columns { flex-direction: row; align-items: flex-start; gap: var(--space-7); } }
 @media (min-width: 1024px) { .HomeScreen_rail { width: var(--rail-width); } }
 @media (min-width: 1024px) { .HomeScreen_main { flex: 1 1 0%; } }

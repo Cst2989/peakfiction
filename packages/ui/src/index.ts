@@ -47,6 +47,7 @@ export type { Client } from './data/client';
 export type * from './data/types';
 export { CrunchyrollScreen } from './screens/crunchyroll/CrunchyrollScreen';
 export { MoreScreen } from './screens/more/MoreScreen';
+export { AboutScreen, REPO_URL } from './screens/about/AboutScreen';
 export { ListScreen } from './screens/list/ListScreen';
 export { ReviewScreen } from './screens/review/ReviewScreen';
 export { Challenge, ChallengeMeter, ChallengeSummary, PastChallenges } from './components/Challenge/Challenge';

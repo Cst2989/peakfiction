@@ -146,6 +146,39 @@ function Starter({ have }: { have: boolean }) {
   );
 }
 
+const POINTS: ReadonlyArray<{ title: string; body: string }> = [
+  { title: 'Yours to keep', body: 'Your entries, scores and reviews are records in your own Bluesky account. Leave any time and they go with you.' },
+  { title: 'Find what is next', body: 'Pick nine titles you love and get one to try. See what airs this season and what the people you follow are watching.' },
+  { title: 'Bring your list', body: 'Import from MyAnimeList, AniList, Kitsu, Crunchyroll or Netflix. It takes a few minutes.' },
+  { title: 'Free and open', body: 'No ads and no tracking. The code is public, and ideas are welcome.' },
+];
+
+/** What a visitor who is not signed in reads first: what this is, why it is different, and the way in. */
+function Landing() {
+  const s = useStyles(styles);
+  return (
+    <Box as="section" style={s.landing} testID="home-landing">
+      <Box style={s.landingLead}>
+        <Text as="h2" style={s.landingTitle}>Track the anime and manga you love. Keep the list yours.</Text>
+        <Text as="p" style={s.landingBody}>Peak Fiction keeps what you watch and read: where you are, what you scored, what you thought. It is built on AT Protocol, the network behind Bluesky, so your library is saved in your account and not locked in ours.</Text>
+        <Box style={s.starterActions}>
+          <Button size="sm" href="/more" testID="home-sign-in">Sign in with Bluesky</Button>
+          <Button size="sm" variant="secondary" href="/discover" testID="home-browse">Browse the catalog</Button>
+          <Button size="sm" variant="secondary" href="/about" testID="home-about">How it works</Button>
+        </Box>
+      </Box>
+      <Box as="ul" style={s.points}>
+        {POINTS.map((p) => (
+          <Box as="li" key={p.title} style={s.point}>
+            <Text as="h3" style={s.pointTitle}>{p.title}</Text>
+            <Text as="p" style={s.note}>{p.body}</Text>
+          </Box>
+        ))}
+      </Box>
+    </Box>
+  );
+}
+
 export function HomeScreen({ topInset }: { topInset?: number }) {
   const s = useStyles(styles);
   const { client, viewer, libraryVersion } = useAppData();
@@ -194,12 +227,6 @@ export function HomeScreen({ topInset }: { topInset?: number }) {
     <Section title="In progress"><Skeleton kind="rows" count={3} cover="sm" label="Loading your library" testID="yours-loading" /></Section>
   ) : emptyLibrary ? null : viewer ? (
     <InProgress items={inProgress} />
-  ) : viewer === null ? (
-    <Panel
-      title="Track anime and manga"
-      body="Keep a library of what you watch and read, with your scores and reviews. It is saved to your own account, so it stays yours."
-      action={<Button size="sm" href="/more" testID="home-sign-in">Sign in</Button>}
-    />
   ) : null;
 
   return (
@@ -207,6 +234,7 @@ export function HomeScreen({ topInset }: { topInset?: number }) {
       <Box style={s.brand}>
         <Text as="h1" style={s.brandText}>Peak Fiction</Text>
       </Box>
+      {viewer === null ? <Landing /> : null}
       <Box style={s.columns}>
         {/* News leads on a phone, where the columns stack. On wide screens it heads the middle column. */}
         <Box style={s.rail}>{emptyLibrary && !wide ? <Starter have={false} /> : null}{viewer && !wide ? <ForYou /> : null}{yours}<GridTeaser stacked testID="home-grid-teaser" /><ChallengeSummary /></Box>
