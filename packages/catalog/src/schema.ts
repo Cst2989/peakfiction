@@ -387,3 +387,62 @@ export const rateHit = pgTable('rate_hit', {
   slot: bigint('slot', { mode: 'number' }).notNull(),
   count: integer('count').notNull().default(0),
 }, (t) => [primaryKey({ columns: [t.key, t.slot] }), index('rate_hit_slot').on(t.slot)]);
+
+/**
+ * Something a person is told about a title they follow: a new chapter, a series that started
+ * airing, a new season or a new manga that belongs with one of theirs. One row per person per
+ * piece of news. The three "sent" dates are the outbox: empty means that channel has not had it yet.
+ */
+export const notification = pgTable(
+  'notification',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    did: text('did').notNull(),
+    kind: text('kind', { enum: ['chapters', 'airing', 'season', 'manga'] }).notNull(),
+    /** The title the news is about. */
+    titleId: bigint('title_id', { mode: 'number' }).notNull().references(() => title.id, { onDelete: 'cascade' }),
+    /** Tells two pieces of news about one title apart: the chapter number, or empty. */
+    mark: text('mark').notNull().default(''),
+    /** The title in their library that is the reason they are told, when it is not the title itself. */
+    becauseId: bigint('because_id', { mode: 'number' }).references(() => title.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    readAt: timestamp('read_at', { withTimezone: true }),
+    emailAt: timestamp('email_at', { withTimezone: true }),
+    pushAt: timestamp('push_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('notification_once').on(t.did, t.kind, t.titleId, t.mark),
+    index('notification_did_created').on(t.did, t.createdAt),
+    index('notification_email_due').on(t.createdAt).where(sql`email_at is null`),
+    index('notification_push_due').on(t.createdAt).where(sql`push_at is null`),
+  ],
+);
+
+/** How a person wants to be told. The address is theirs to give: an atproto account does not come with one. */
+export const notifySetting = pgTable('notify_setting', {
+  did: text('did').primaryKey(),
+  email: text('email'),
+  /** Set when they opened the link we sent to that address. Nothing is mailed before. */
+  emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
+  /** Hash of the code in that link, and of the one in every mail's "stop these" link. */
+  emailTokenHash: text('email_token_hash'),
+  emailOn: boolean('email_on').notNull().default(true),
+  pushOn: boolean('push_on').notNull().default(true),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** A browser or phone that agreed to receive push messages for a person. */
+export const pushTarget = pgTable(
+  'push_target',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    did: text('did').notNull(),
+    kind: text('kind', { enum: ['web', 'expo'] }).notNull(),
+    /** Web: the push service address. Phone: the Expo push token. */
+    endpoint: text('endpoint').notNull(),
+    p256dh: text('p256dh'),
+    auth: text('auth'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('push_target_endpoint').on(t.endpoint), index('push_target_did').on(t.did)],
+);

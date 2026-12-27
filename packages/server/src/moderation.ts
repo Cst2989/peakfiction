@@ -25,6 +25,9 @@ export async function removeAccount(db: Db, did: string): Promise<void> {
   await db.execute(sql`delete from entry where did = ${did}`);
   await db.execute(sql`delete from follow where did = ${did} or subject = ${did}`);
   await db.execute(sql`delete from follow_sync where did = ${did}`);
+  await db.execute(sql`delete from notification where did = ${did}`);
+  await db.execute(sql`delete from push_target where did = ${did}`);
+  await db.execute(sql`delete from notify_setting where did = ${did}`);
   await db.execute(sql`delete from app_session where did = ${did}`);
   await db.execute(sql`delete from login_code where did = ${did}`);
   await db.execute(sql`delete from oauth_session where did = ${did}`);

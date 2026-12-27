@@ -6,7 +6,8 @@ import { STATUSES } from '../components/Status/status';
 import type { Status } from '../components/Status/status';
 import { arr, bool, nullable, num, obj, str } from './check';
 import { challenge, pastChallenge, browsePage, recommendations, gridAnswer, aiUse, feedList, newsItem, pickedTitle } from './types';
-import { crunchyPreview, libraryFacts, titlePeek } from './types';
+import { crunchyPreview, libraryFacts, notice, titlePeek } from './types';
+import type { Notice } from './types';
 import type { CrunchyPreview, LibraryPage, NewsItem, TitlePeek } from './types';
 import type { Challenge, PastChallenge, BrowsePage, Recommendations, GridAnswer, AiUse, FeedList, PickedTitle } from './types';
 import { activity, community, dataSource, entry, libraryItem, listDetail, listSummary, rankedTitle, sharedEntry, titleDetail, titleSummary, viewer } from './types';
@@ -107,6 +108,18 @@ export function createClient({ baseUrl, token }: ClientOptions) {
       return obj({ lists: arr(feedList) })(await call(`/api/feed/lists${mine ? `?mine=${mine === 'following' ? 'following' : '1'}` : ''}`)).lists;
     },
     /** What came out for the titles the signed-in person follows. */
+    /** The signed-in person's notifications, newest first. `before` is the last answer's `next`. */
+    async notices(before?: number): Promise<{ items: Notice[]; unread: number; next: number | null }> {
+      return obj({ items: arr(notice), unread: num, next: nullable(num) })(await call(`/api/notifications${before ? `?before=${before}` : ''}`));
+    },
+    /** How many notifications are unread: the number on the bell. */
+    async unread(): Promise<number> {
+      return obj({ unread: num })(await call('/api/notifications?count=1')).unread;
+    },
+    /** Marks notifications read: the ones named, or all of them. */
+    async markRead(ids?: number[]): Promise<void> {
+      await call('/api/notifications', { method: 'POST', body: ids ? { ids } : {} });
+    },
     async news(): Promise<NewsItem[]> {
       return obj({ items: arr(newsItem) })(await call('/api/news')).items;
     },

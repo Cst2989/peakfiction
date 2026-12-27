@@ -15,6 +15,8 @@ export const ICONS: Record<IconName, readonly IconShape[]> = {
   ],
   discover: [{ tag: 'path', d: 'M3 20l6-11 4 6 3-4 5 9z' }],
   search: [{ tag: 'circle', cx: 11, cy: 11, r: 7 }, { tag: 'path', d: 'M20 20l-4-4' }],
+  bell: [{ tag: 'path', d: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2' }, { tag: 'path', d: 'M10 21h4' }],
+  account: [{ tag: 'circle', cx: 12, cy: 8, r: 4 }, { tag: 'path', d: 'M4 21a8 8 0 0 1 16 0' }],
   more: [{ tag: 'circle', cx: 5, cy: 12, r: 1.5 }, { tag: 'circle', cx: 12, cy: 12, r: 1.5 }, { tag: 'circle', cx: 19, cy: 12, r: 1.5 }],
   plus: [{ tag: 'path', d: 'M12 5v14M5 12h14' }],
   minus: [{ tag: 'path', d: 'M5 12h14' }],

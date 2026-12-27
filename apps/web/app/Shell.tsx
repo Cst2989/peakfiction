@@ -3,7 +3,7 @@ import NextLink from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useMemo } from 'react';
 import type { ReactNode } from 'react';
-import { AppDataProvider, AppNav, AppShell, LinkProvider, TABS, createClient } from '@peakfiction/ui';
+import { AppDataProvider, AppShell, LinkProvider, MainNav, TABS, createClient } from '@peakfiction/ui';
 import type { LinkComponentProps } from '@peakfiction/ui';
 
 function Link({ href, children, ...rest }: LinkComponentProps) {
@@ -24,7 +24,7 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <LinkProvider component={Link} navigate={(href) => router.push(href)}>
       <AppDataProvider client={client} signIn={signIn}>
-        <AppShell nav={<AppNav items={TABS} current={current} />}>{children}</AppShell>
+        <AppShell nav={<MainNav current={current} />}>{children}</AppShell>
       </AppDataProvider>
     </LinkProvider>
   );

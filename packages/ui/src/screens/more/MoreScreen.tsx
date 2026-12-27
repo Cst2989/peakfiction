@@ -208,7 +208,7 @@ export function MoreScreen({ topInset, error }: { topInset?: number; /** A probl
   return (
     <Page testID="screen-more" topInset={topInset}>
       <Box style={s.column}>
-        <Text as="h1" style={s.title}>More</Text>
+        <Text as="h1" style={s.title}>Account</Text>
         <Section title="Account">
           {viewer === undefined ? <Text style={s.text}>Loading…</Text> : null}
           {viewer === null ? <SignIn error={error} /> : null}

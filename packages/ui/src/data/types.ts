@@ -160,6 +160,9 @@ export const feedList: Check<FeedList> = obj<FeedList>({ owner: viewer, list: li
 export const pickedTitle = pick;
 
 /** Something that came out for a title the reader follows. */
+/** One notification: news about a title the reader follows. */
+export type Notice = { id: number; kind: 'chapters' | 'airing' | 'season' | 'manga'; title: TitleSummary; headline: string; detail: string; at: string; read: boolean };
+export const notice: Check<Notice> = obj<Notice>({ id: num, kind: oneOf(['chapters', 'airing', 'season', 'manga'] as const), title: titleSummary, headline: str, detail: str, at: str, read: bool });
 export type NewsItem = { kind: 'chapters' | 'airing' | 'season'; title: TitleSummary; headline: string; detail: string; at: string | null };
 export const newsItem: Check<NewsItem> = obj<NewsItem>({ kind: oneOf(['chapters', 'airing', 'season'] as const), title: titleSummary, headline: str, detail: str, at: nullable(str) });
 

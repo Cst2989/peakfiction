@@ -36,7 +36,22 @@ export const itemStyles = defineStyles('AppNavItem', {
   slots: {
     cell: { flexGrow: 1, flexBasis: 0 },
     root: { minHeight: t.layout.tabbarHeight, alignItems: 'center', justifyContent: 'center', gap: t.space[1] },
+    iconBox: { position: 'relative', paddingInline: t.space[2], paddingTop: t.space[1] },
     icon: { width: 24, height: 24, color: t.color.inkMuted },
+    badge: {
+      position: 'absolute',
+      top: 0,
+      // Sits on the icon's upper corner, not over its middle.
+      insetInlineStart: '56%',
+      minWidth: t.space[4],
+      height: t.space[4],
+      paddingInline: t.space[1],
+      borderRadius: t.radius.pill,
+      backgroundColor: t.color.summit,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    badgeText: { textStyle: 'count', color: t.color.onSummit },
     label: { textStyle: 'tab', color: t.color.inkMuted },
     hint: { display: 'none', flex: 1 },
     hintText: { textStyle: 'body-sm', color: t.color.inkMuted },
@@ -53,14 +68,14 @@ export const itemStyles = defineStyles('AppNavItem', {
     current: {
       true: { icon: { color: t.color.summit }, label: { color: t.color.summit }, marker: { backgroundColor: t.color.summit } },
     },
-    kind: { link: {}, search: {} },
+    kind: { link: {}, search: {}, icon: {} },
   },
   media: {
     lg: {
       slots: {
         cell: { flexGrow: 0, flexBasis: 'auto' },
         root: { flexDirection: 'row', minHeight: t.layout.topbarHeight, paddingInline: t.space[3], gap: t.space[2] },
-        icon: { display: 'none' },
+        iconBox: { display: 'none' },
         label: { textStyle: 'nav', color: t.color.inkMuted },
         marker: { top: 'auto', bottom: 0, insetInlineStart: t.space[3], insetInlineEnd: t.space[3], width: 'auto' },
       },
@@ -68,6 +83,13 @@ export const itemStyles = defineStyles('AppNavItem', {
         // On desktop only the marker is purple. The label just goes from muted to ink.
         current: { true: { label: { color: t.color.ink } } },
         kind: {
+          // The bell and the account: an icon each, after the search field.
+          icon: {
+            root: { paddingInline: t.space[2] },
+            iconBox: { display: 'flex' },
+            label: { display: 'none' },
+            marker: { insetInlineStart: t.space[2], insetInlineEnd: t.space[2] },
+          },
           search: {
             cell: { flexGrow: 1, flexBasis: 0, paddingInline: t.space[3] },
             root: {
@@ -77,7 +99,8 @@ export const itemStyles = defineStyles('AppNavItem', {
               borderRadius: t.radius.md,
               backgroundColor: t.color.surfaceRaised,
             },
-            icon: { display: 'flex', width: t.layout.iconSm, height: t.layout.iconSm, color: t.color.inkMuted },
+            iconBox: { display: 'flex' },
+            icon: { width: t.layout.iconSm, height: t.layout.iconSm, color: t.color.inkMuted },
             label: { display: 'none' },
             hint: { display: 'flex' },
             marker: { display: 'none' },
@@ -86,5 +109,5 @@ export const itemStyles = defineStyles('AppNavItem', {
       },
     },
   },
-  states: { hovered: { label: { color: t.color.ink } } },
+  states: { hovered: { label: { color: t.color.ink }, icon: { color: t.color.ink } } },
 });

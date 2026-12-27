@@ -9,7 +9,8 @@ export const styles = defineStyles('NewsRow', {
     headline: { textStyle: 'heading-sm', color: t.color.ink },
     title: { textStyle: 'body-sm', color: t.color.ink },
     detail: { textStyle: 'body-sm', color: t.color.inkMuted },
+    dot: { width: t.space[2], height: t.space[2], borderRadius: t.radius.pill, backgroundColor: t.color.summit },
   },
-  variants: { last: { true: { root: { borderBottomWidth: 0 } }, false: {} } },
+  variants: { last: { true: { root: { borderBottomWidth: 0 } }, false: {} }, unread: { true: {}, false: { headline: { color: t.color.inkMuted } } } },
   states: { hovered: { headline: { color: t.color.summit } } },
 });

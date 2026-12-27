@@ -1,7 +1,7 @@
 import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '@peakfiction/tokens';
-import { AppNav, TABS, useBreakpoint, useThemeId } from '@peakfiction/ui';
+import { MainNav, TABS, useBreakpoint, useThemeId } from '@peakfiction/ui';
 import type { TabKey } from '@peakfiction/ui';
 
 // Route file name for each tab key.
@@ -20,8 +20,7 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: colors[theme].bg },
       }}
       tabBar={({ state, navigateToTab }) => (
-        <AppNav
-          items={TABS}
+        <MainNav
           current={keyFor(state.routes[state.index]?.name ?? 'index')}
           onSelect={(key) => {
             const route = state.routes.find((r) => r.name === routeFor(key as TabKey));

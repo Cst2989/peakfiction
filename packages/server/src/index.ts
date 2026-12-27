@@ -3,6 +3,7 @@ export * from './config';
 export * from './browse';
 export * from './entries';
 export * from './moderation';
+export * from './notify';
 export * from './feed';
 export * from './recommend';
 export * from './rerank';

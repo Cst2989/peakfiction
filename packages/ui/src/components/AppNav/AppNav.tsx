@@ -13,12 +13,16 @@ export type NavItem = {
   href: string;
   /** Desktop draws this item as a search field showing this text. */
   searchHint?: string;
+  /** Desktop draws only the icon, at the end of the bar. Its label is still read out. */
+  iconOnly?: boolean;
 };
 
 export type AppNavProps = {
   items: readonly NavItem[];
   /** Key of the current item. */
   current: string;
+  /** A count to show on an item, by its key: unread notifications on the bell. Nothing is drawn for 0. */
+  badges?: Readonly<Record<string, number>>;
   /** When given, called on press and the link does not navigate by itself (native tab navigators). */
   onSelect?: (key: string) => void;
   /** Safe-area insets in px: under the bar on phones, above it when it is a top bar. */
@@ -26,8 +30,8 @@ export type AppNavProps = {
   topInset?: number;
 };
 
-function Item({ item, current, onSelect }: { item: NavItem; current: boolean; onSelect?: (key: string) => void }) {
-  const s = useStyles(itemStyles, { current, kind: item.searchHint ? 'search' : 'link' });
+function Item({ item, current, badge = 0, onSelect }: { item: NavItem; current: boolean; badge?: number; onSelect?: (key: string) => void }) {
+  const s = useStyles(itemStyles, { current, kind: item.searchHint ? 'search' : item.iconOnly ? 'icon' : 'link' });
   return (
     <Box as="li" style={s.cell}>
       <Pressable
@@ -35,11 +39,14 @@ function Item({ item, current, onSelect }: { item: NavItem; current: boolean; on
         href={item.href}
         onPress={onSelect ? () => onSelect(item.key) : undefined}
         current={current}
-        label={item.label}
+        label={badge > 0 ? `${item.label}, ${badge} new` : item.label}
         testID={`nav-${item.key}`}
       >
         <Box style={s.marker} hidden />
-        <Icon name={item.icon} style={s.icon} />
+        <Box style={s.iconBox}>
+          <Icon name={item.icon} style={s.icon} />
+          {badge > 0 ? <Box style={s.badge} testID={`nav-${item.key}-badge`}><Text style={s.badgeText}>{badge > 9 ? '9+' : String(badge)}</Text></Box> : null}
+        </Box>
         <Text style={s.label}>{item.label}</Text>
         {item.searchHint ? (
           <Box style={s.hint} hidden>
@@ -51,8 +58,8 @@ function Item({ item, current, onSelect }: { item: NavItem; current: boolean; on
   );
 }
 
-/** The main navigation: the same five places on every screen size. */
-export function AppNav({ items, current, onSelect, bottomInset = 0, topInset = 0 }: AppNavProps) {
+/** The main navigation: the same places on every screen size. */
+export function AppNav({ items, current, badges, onSelect, bottomInset = 0, topInset = 0 }: AppNavProps) {
   const s = useStyles(navStyles);
   const dynamic = bottomInset || topInset ? { paddingBottom: bottomInset || undefined, paddingTop: topInset || undefined } : undefined;
   return (
@@ -63,7 +70,7 @@ export function AppNav({ items, current, onSelect, bottomInset = 0, topInset = 0
         </Box>
         <Box as="ul" style={s.list}>
           {items.map((item) => (
-            <Item key={item.key} item={item} current={item.key === current} onSelect={onSelect} />
+            <Item key={item.key} item={item} current={item.key === current} badge={badges?.[item.key]} onSelect={onSelect} />
           ))}
         </Box>
       </Box>
