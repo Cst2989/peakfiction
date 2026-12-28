@@ -5,10 +5,10 @@ import type { SearchGroup } from '../screens/search/types';
 import { STATUSES } from '../components/Status/status';
 import type { Status } from '../components/Status/status';
 import { arr, bool, nullable, num, obj, str } from './check';
-import { challenge, pastChallenge, browsePage, recommendations, gridAnswer, aiUse, feedList, newsItem, pickedTitle } from './types';
+import { challenge, pastChallenge, browsePage, showcase, recommendations, gridAnswer, aiUse, feedList, newsItem, pickedTitle } from './types';
 import { crunchyPreview, libraryFacts, titlePeek } from './types';
 import type { CrunchyPreview, LibraryPage, NewsItem, TitlePeek } from './types';
-import type { Challenge, PastChallenge, BrowsePage, Recommendations, GridAnswer, AiUse, FeedList, PickedTitle } from './types';
+import type { Challenge, PastChallenge, BrowsePage, Showcase, Recommendations, GridAnswer, AiUse, FeedList, PickedTitle } from './types';
 import { activity, community, dataSource, entry, libraryItem, listDetail, listSummary, rankedTitle, sharedEntry, titleDetail, titleSummary, viewer } from './types';
 import type { Community, ListDetail, ListPatch, ListSummary, SharedEntry } from './types';
 import type { Activity, DataSource, Entry, EntryInput, ImportResult, LibraryItem, RankedTitle, TitleDetail, TitleSummary, Viewer } from './types';
@@ -168,6 +168,10 @@ export function createClient({ baseUrl, token }: ClientOptions) {
     async feed(opts: { media?: 'anime' | 'manga'; fresh?: number; before?: string; /** Signed in: `ranked` moves people you follow on Bluesky up, `following` shows only them. */ mine?: 'ranked' | 'following' } = {}): Promise<{ items: Activity[]; next: string | null }> {
       const query = [opts.mine ? `mine=${opts.mine === 'following' ? 'following' : '1'}` : '', opts.media ? `media=${opts.media}` : '', opts.before ? `before=${encodeURIComponent(opts.before)}` : '', opts.fresh ? `fresh=${opts.fresh}` : ''].filter(Boolean).join('&');
       return obj({ items: arr(activity), next: nullable(str) })(await call(`/api/feed${query ? `?${query}` : ''}`));
+    },
+    /** Widely known titles with covers, for the welcome page. Needs no sign-in. */
+    async showcase(): Promise<Showcase> {
+      return showcase(await call('/api/showcase'));
     },
     /** Titles that share a tag or a creator, the most widely known first. */
     async browse(by: { tag: string } | { creator: string }, opts: { media: 'anime' | 'manga'; offset?: number }): Promise<BrowsePage> {

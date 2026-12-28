@@ -1,4 +1,4 @@
-import { and, asc, eq, schema, sql, coverSrc, coverSrcLarge } from '@peakfiction/catalog';
+import { and, asc, desc, eq, schema, sql, coverSrc, coverSrcLarge } from '@peakfiction/catalog';
 import { KITSU_RIGHTS, fillSynopses } from './synopsis';
 import type { Db } from '@peakfiction/catalog';
 import type { Media } from './lexicon';
@@ -287,6 +287,30 @@ export async function listSeason(db: Db, now = new Date(), limit = 24): Promise<
     .orderBy(sql`(select count(*) from title_external_id e where e.title_id = ${title.id}) desc`, asc(title.id))
     .limit(limit);
   return { label, titles: rows.map((r) => summarize(r.row, [])) };
+}
+
+/** Widely known titles with a cover, for the welcome page's pictures. The same for everyone. */
+export type Showcase = { anime: TitleSummary[]; manga: TitleSummary[] };
+export async function listShowcase(db: Db): Promise<Showcase> {
+  const top = async (media: 'anime' | 'manga', limit: number): Promise<TitleSummary[]> => {
+    const rows = await db
+      .select({ row: title })
+      .from(title)
+      .where(and(eq(title.media, media), eq(title.nsfw, false), sql`${title.coverUrl} is not null`, sql`${title.removedAt} is null`))
+      .orderBy(desc(title.popularity), asc(title.id))
+      .limit(limit * 4);
+    // One entry per series: a second season or a later part opens with the same words as the first.
+    const seen = new Set<string>();
+    const kept = rows.filter((r) => {
+      const stem = r.row.titleMain.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').slice(0, 2).join(' ');
+      if (seen.has(stem)) return false;
+      seen.add(stem);
+      return true;
+    });
+    return kept.slice(0, limit).map((r) => summarize(r.row, []));
+  };
+  const [anime, manga] = await Promise.all([top('anime', 14), top('manga', 10)]);
+  return { anime, manga };
 }
 
 export async function listSources(db: Db) {

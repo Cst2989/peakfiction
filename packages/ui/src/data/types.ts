@@ -141,6 +141,9 @@ export type PastChallenge = { year: number; anime: Tally; manga: Tally };
 export const pastChallenge: Check<PastChallenge> = obj<PastChallenge>({ year: num, anime: tally, manga: tally });
 
 /** Titles that share a tag or a creator, a page at a time. */
+/** Widely known titles with covers, for the welcome page's pictures. */
+export type Showcase = { anime: TitleSummary[]; manga: TitleSummary[] };
+export const showcase: Check<Showcase> = obj<Showcase>({ anime: arr(titleSummary), manga: arr(titleSummary) });
 export type BrowsePage = { name: string; counts: { anime: number; manga: number }; items: TitleSummary[]; next: number | null };
 export const browsePage: Check<BrowsePage> = obj<BrowsePage>({ name: str, counts: obj({ anime: num, manga: num }), items: arr(titleSummary), next: nullable(num) });
 

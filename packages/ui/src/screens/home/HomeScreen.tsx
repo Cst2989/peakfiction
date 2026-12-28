@@ -23,7 +23,7 @@ import { mixIn, rowKey } from '../../data/mixIn';
 import { useFeed } from '../../data/useFeed';
 import type { FeedScope } from '../../data/useFeed';
 import { activityVerb, ago, listHref, profileHref, titleHref, titleMeta, unitOf } from '../../data/format';
-import type { Activity, FeedList as ListInFeed, LibraryItem, NewsItem } from '../../data/types';
+import type { Activity, FeedList as ListInFeed, LibraryItem, NewsItem, Showcase } from '../../data/types';
 import { useBreakpoint } from '../../engine/useBreakpoint';
 import { useStyles } from '../../engine/useStyles';
 import { Box } from '../../primitives/Box';
@@ -147,7 +147,7 @@ function Starter({ have }: { have: boolean }) {
   );
 }
 
-function HomePage({ topInset }: { topInset?: number; /** A problem from a sign-in that just failed: shown by the welcome page. */ error?: string }) {
+function HomePage({ topInset }: { topInset?: number; /** A problem from a sign-in that just failed: shown by the welcome page. */ error?: string; /** Titles for the welcome page's pictures. */ showcase?: Showcase | null }) {
   const s = useStyles(styles);
   const { client, viewer, libraryVersion } = useAppData();
   // Wide screens have room for bigger covers in the feed.
