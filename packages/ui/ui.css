@@ -917,6 +917,10 @@ body { display: flex; flex-direction: column; }
 .WelcomeArt_pickLabel { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--summit); font-weight: 700; }
 .WelcomeArt_pickTitle { font-family: var(--font-sans); font-size: 1rem; line-height: 1.375; font-weight: 800; letter-spacing: normal; color: var(--ink); }
 .WelcomeArt_pickWhy { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink-muted); }
+.WelcomeArt_source { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--space-3); padding-block: var(--space-3); border-bottom-width: 1px; border-color: var(--line); }
+.WelcomeArt_sourceLast { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--space-3); padding-top: var(--space-3); }
+.WelcomeArt_sourceName { font-family: var(--font-sans); font-size: 0.875rem; line-height: 1.4285714285714286; font-weight: 800; letter-spacing: normal; color: var(--ink); }
+.WelcomeArt_sourceHow { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink-muted); }
 .WelcomeArt_chat { gap: var(--space-3); }
 .WelcomeArt_asked { align-self: flex-end; max-width: 85%; padding: var(--space-3); border-radius: var(--radius-md); background-color: var(--summit); }
 .WelcomeArt_askedText { font-family: var(--font-sans); font-size: 0.9375rem; line-height: 1.4666666666666666; font-weight: 500; letter-spacing: normal; color: var(--on-summit); }
@@ -943,13 +947,22 @@ body { display: flex; flex-direction: column; }
 .WelcomeScreen_error { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--danger); }
 .WelcomeScreen_actions { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .WelcomeScreen_heroArt { width: 100%; }
+.WelcomeScreen_stats { flex-direction: row; flex-wrap: wrap; gap: var(--space-5); padding-block: var(--space-5); border-top-width: 1px; border-bottom-width: 1px; border-color: var(--line); }
+.WelcomeScreen_stat { flex-basis: 40%; flex-grow: 1; gap: var(--space-1); }
+.WelcomeScreen_statNumber { font-family: var(--font-display); font-size: 1.75rem; line-height: 1.1428571428571428; font-weight: 700; letter-spacing: -0.01em; color: var(--ink); }
+.WelcomeScreen_statLabel { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink-muted); }
 .WelcomeScreen_parts { gap: var(--space-7); padding-top: var(--space-5); }
-.WelcomeScreen_part { gap: var(--space-5); }
-.WelcomeScreen_partText { gap: var(--space-3); }
+.WelcomeScreen_part { gap: var(--space-5); padding-block: var(--space-5); }
+.WelcomeScreen_partText { gap: var(--space-4); }
+.WelcomeScreen_checks { gap: var(--space-3); }
+.WelcomeScreen_check { flex-direction: row; align-items: flex-start; gap: var(--space-3); }
+.WelcomeScreen_checkMark { width: var(--icon-sm); height: var(--icon-sm); flex-shrink: 0; color: var(--summit); }
+.WelcomeScreen_checkText { font-family: var(--font-sans); font-size: 0.9375rem; line-height: 1.4666666666666666; font-weight: 500; letter-spacing: normal; color: var(--ink); flex: 1 1 0%; }
+.WelcomeScreen_cta { flex-direction: row; padding-top: var(--space-2); }
 .WelcomeScreen_partTitle { font-family: var(--font-display); font-size: 1.75rem; line-height: 1.1428571428571428; font-weight: 700; letter-spacing: -0.01em; color: var(--ink); }
 .WelcomeScreen_partBody { font-family: var(--font-sans); font-size: 0.9375rem; line-height: 1.4666666666666666; font-weight: 500; letter-spacing: normal; color: var(--ink-muted); max-width: var(--measure); }
 .WelcomeScreen_partArt { width: 100%; }
-.WelcomeScreen_more { gap: var(--space-5); padding-top: var(--space-6); border-top-width: 1px; border-color: var(--line); }
+.WelcomeScreen_more { gap: var(--space-5); padding-block: var(--space-6); border-top-width: 1px; border-color: var(--line); }
 .WelcomeScreen_points { gap: var(--space-5); }
 .WelcomeScreen_point { gap: var(--space-2); }
 .WelcomeScreen_pointTitle { font-family: var(--font-sans); font-size: 1rem; line-height: 1.375; font-weight: 800; letter-spacing: normal; color: var(--ink); }
@@ -963,9 +976,13 @@ body { display: flex; flex-direction: column; }
 @media (min-width: 1024px) { .WelcomeScreen_lead { flex: 1 1 0%; gap: var(--space-5); } }
 @media (min-width: 1024px) { .WelcomeScreen_title { font-family: var(--font-display); font-size: 2.5rem; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; } }
 @media (min-width: 1024px) { .WelcomeScreen_heroArt { flex: 1 1 0%; width: auto; } }
+@media (min-width: 1024px) { .WelcomeScreen_stats { flex-wrap: nowrap; justify-content: space-between; gap: var(--space-6); padding-block: var(--space-6); } }
+@media (min-width: 1024px) { .WelcomeScreen_stat { flex-basis: auto; flex-grow: 0; } }
+@media (min-width: 1024px) { .WelcomeScreen_statNumber { font-family: var(--font-display); font-size: 2.5rem; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; } }
 @media (min-width: 1024px) { .WelcomeScreen_parts { padding-top: var(--space-7); } }
-@media (min-width: 1024px) { .WelcomeScreen_part { flex-direction: row; align-items: center; gap: var(--space-7); } }
-@media (min-width: 1024px) { .WelcomeScreen_partText { flex: 1 1 0%; gap: var(--space-4); } }
+@media (min-width: 1024px) { .WelcomeScreen_part { flex-direction: row; align-items: center; gap: var(--space-7); padding-block: var(--space-7); } }
+@media (min-width: 1024px) { .WelcomeScreen_partText { flex: 1 1 0%; gap: var(--space-5); } }
+@media (min-width: 1024px) { .WelcomeScreen_more { padding-block: var(--space-7); } }
 @media (min-width: 1024px) { .WelcomeScreen_partArt { flex: 1 1 0%; width: auto; } }
 @media (min-width: 1024px) { .WelcomeScreen_points { flex-direction: row; gap: var(--space-6); } }
 @media (min-width: 1024px) { .WelcomeScreen_point { flex: 1 1 0%; } }

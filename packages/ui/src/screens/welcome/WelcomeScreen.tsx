@@ -4,13 +4,13 @@ import type { ComponentType, ReactNode } from 'react';
 import { Button } from '../../components/Button/Button';
 import { Field } from '../../components/Field/Field';
 import { Page } from '../../components/Page/Page';
-import { Tag, TagGroup } from '../../components/Tag/Tag';
 import { expectSignIn, useAppData, useLoad } from '../../data/AppData';
 import type { Showcase } from '../../data/types';
 import { useStyles } from '../../engine/useStyles';
 import { Box } from '../../primitives/Box';
 import { Text } from '../../primitives/Text';
-import { AgentArt, CoverWall, FeedArt, GridArt, ProgressDemo, shownFrom } from './art';
+import { Icon } from '../../primitives/Icon';
+import { AgentArt, CoverWall, FeedArt, GridArt, ImportArt, ProgressDemo, shownFrom } from './art';
 import { styles } from './WelcomeScreen.styles';
 
 const REPO = 'https://github.com/Cst2989/peakfiction';
@@ -44,21 +44,41 @@ function SignInForm({ error, id = '' }: { error?: string; /** Added to the test 
   );
 }
 
-const SOURCES = ['MyAnimeList', 'AniList', 'Kitsu', 'Crunchyroll', 'Netflix'] as const;
-
-/** One thing the app does: the words on one side, a working piece of the app on the other. */
-function Part({ title, body, flip = false, children }: { title: string; body: string; /** The picture comes first on wide screens. */ flip?: boolean; children: ReactNode }) {
+/** One thing the app does: what it is, why it matters, a way in, and a working piece of the app beside it. */
+function Part({ title, body, points, cta, onStart, flip = false, testID, children }: { title: string; body: string; /** Short facts, each true of the app. */ points: readonly string[]; /** What the button says. It leads to the sign-in form. */ cta: string; onStart: () => void; /** The picture comes first on wide screens. */ flip?: boolean; testID: string; children: ReactNode }) {
   const s = useStyles(styles, { flip });
   return (
-    <Box as="section" style={s.part}>
+    <Box as="section" style={s.part} testID={testID}>
       <Box style={s.partText}>
         <Text as="h2" style={s.partTitle}>{title}</Text>
         <Text as="p" style={s.partBody}>{body}</Text>
+        <Box as="ul" style={s.checks}>
+          {points.map((point) => (
+            <Box as="li" key={point} style={s.check}>
+              <Icon name="check" style={s.checkMark} />
+              <Text style={s.checkText}>{point}</Text>
+            </Box>
+          ))}
+        </Box>
+        <Box style={s.cta}><Button onPress={onStart} testID={`${testID}-start`}>{cta}</Button></Box>
       </Box>
       <Box style={s.partArt}>{children}</Box>
     </Box>
   );
 }
+
+const page = globalThis as { document?: { querySelector: (q: string) => { scrollIntoView?: (o: { behavior: 'smooth'; block: 'center' }) => void; focus?: (o: { preventScroll: boolean }) => void } | null } };
+/** Every button on the page leads to the one sign-in form: bring it into view and put the cursor in it. */
+function toSignIn(): void {
+  const field = page.document?.querySelector('[data-testid="handle-input"]');
+  field?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+  field?.focus?.({ preventScroll: true });
+}
+
+/** A whole number as people write it: 309,722. */
+const written = (n: number): string => String(Math.trunc(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+/** People and entries are shown once there are enough for the number to mean something. */
+const WORTH_SHOWING = { members: 100, entries: 1000 } as const;
 
 export type WelcomeProps = {
   topInset?: number;
@@ -73,6 +93,8 @@ export function WelcomeScreen({ topInset, error, showcase }: WelcomeProps) {
   const s = useStyles(styles);
   const { client } = useAppData();
   const loaded = useLoad(() => (showcase ? Promise.resolve(showcase) : client.showcase()), [], 'showcase');
+  const data = showcase ?? (loaded.state === 'done' ? loaded.data : null);
+  const stats = data?.stats ?? null;
   const shown = shownFrom(showcase ?? (loaded.state === 'done' ? loaded.data : null));
   // The wall mixes both kinds, so anime and manga sit side by side.
   const wall = shown.anime.slice(0, 8).flatMap((a, i) => { const m = shown.manga[i]; return m ? [a, m] : [a]; });
@@ -94,45 +116,91 @@ export function WelcomeScreen({ topInset, error, showcase }: WelcomeProps) {
         <Box style={s.heroArt}><CoverWall titles={wall} /></Box>
       </Box>
 
+      <Box as="ul" style={s.stats} testID="welcome-stats">
+        {stats ? <Box as="li" style={s.stat}><Text style={s.statNumber}>{written(stats.anime)}</Text><Text style={s.statLabel}>anime in the catalog</Text></Box> : null}
+        {stats ? <Box as="li" style={s.stat}><Text style={s.statNumber}>{written(stats.manga)}</Text><Text style={s.statLabel}>manga, manhwa and light novels</Text></Box> : null}
+        {stats && stats.members >= WORTH_SHOWING.members ? <Box as="li" style={s.stat}><Text style={s.statNumber}>{written(stats.members)}</Text><Text style={s.statLabel}>people keeping a list here</Text></Box> : null}
+        {stats && stats.entries >= WORTH_SHOWING.entries ? <Box as="li" style={s.stat}><Text style={s.statNumber}>{written(stats.entries)}</Text><Text style={s.statLabel}>titles tracked so far</Text></Box> : null}
+        <Box as="li" style={s.stat}><Text style={s.statNumber}>5</Text><Text style={s.statLabel}>places to import your list from</Text></Box>
+        <Box as="li" style={s.stat}><Text style={s.statNumber}>0</Text><Text style={s.statLabel}>ads, trackers or paid tiers</Text></Box>
+      </Box>
+
       <Box style={s.parts}>
-        <Part title="One tap, saved where you can keep it" body="Count the next episode or chapter from your home page. Each tap writes a record to your own Bluesky account, not to our database. If you leave, or if we shut down, your library stays with you and any other app can read it.">
+        <Part
+          testID="part-track"
+          title="Keep your place in one tap"
+          body="Your home page lists everything you are in the middle of. Finish an episode or a chapter, tap once, and you are done. Try the buttons here: they work."
+          points={['Every tap is saved to your own Bluesky account, not to our database.', 'Scores out of 10 and reviews are saved the same way.', 'If you leave, or if we shut down, your library stays with you and other apps can read it.']}
+          cta="Start tracking free"
+          onStart={toSignIn}
+        >
           <ProgressDemo shown={shown} />
         </Part>
-        <Part flip title="Nine you love in, one to try next out" body="Build a 3x3 of your favourites and get a single recommendation, with the reason it fits. Mark it seen, save it for later, or ask for another.">
+        <Part
+          flip
+          testID="part-grid"
+          title="Nine favourites in, one pick out"
+          body="Not sure what to start? Build a 3x3 of titles you love and get a single recommendation back, with the reason it fits you."
+          points={['Mark the pick as seen, save it for later, or ask for another.', 'It never suggests something that is already in your library.', 'Works for anime and for manga.']}
+          cta="Build your 3x3"
+          onStart={toSignIn}
+        >
           <GridArt shown={shown} />
         </Part>
-        <Part title="See what the people you follow are into" body="The feed shows what people you already follow on Bluesky are watching and reading, with their scores and reviews. There is no second list of follows to build.">
+        <Part
+          testID="part-feed"
+          title="See what your people are watching"
+          body="Your feed shows what the people you follow are watching and reading right now, with their scores and their reviews."
+          points={['It uses the follows you already have on Bluesky. There is no second list to build.', 'Add anything you see to your own list in one tap.', 'Share your own reviews and lists back to Bluesky when you want to.']}
+          cta="See your feed"
+          onStart={toSignIn}
+        >
           <FeedArt shown={shown} />
         </Part>
-        <Part flip title="Your AI agent can read your list" body="Connect Claude or another agent with one copied prompt. It can search the catalog, look at your library and suggest what to watch or read next.">
+        <Part
+          flip
+          testID="part-agent"
+          title="Let your AI agent read your list"
+          body="Ask Claude, or any other agent, what to watch next and get an answer based on what you have actually seen and how you scored it."
+          points={['One copied prompt from your Account page sets it up.', 'It can search the catalog, read your library and fetch your recommendations.', 'It is read-only: an agent can look, but it can never change your list.']}
+          cta="Connect your agent"
+          onStart={toSignIn}
+        >
           <AgentArt shown={shown} />
+        </Part>
+        <Part
+          testID="part-import"
+          title="Bring the list you already have"
+          body="Years of watching should not have to be typed in again. Import your list and pick up where you left off."
+          points={['Progress and scores come with it.', 'MyAnimeList by export file, AniList and Kitsu by username.', 'Crunchyroll and Netflix history through the browser extension.']}
+          cta="Import my list"
+          onStart={toSignIn}
+        >
+          <ImportArt />
         </Part>
 
         <Box as="section" style={s.more} testID="welcome-reasons">
-          <Text as="h2" style={s.partTitle}>And the rest of a good tracker</Text>
+          <Text as="h2" style={s.partTitle}>Everything else a tracker should do</Text>
           <Box as="ul" style={s.points}>
-            <Box as="li" style={s.point}>
-              <Text as="h3" style={s.pointTitle}>Bring the list you already have</Text>
-              <Text as="p" style={s.pointBody}>Import your progress and scores, so you do not start from nothing.</Text>
-              <TagGroup label="Where you can import from">
-                {SOURCES.map((name) => <Tag key={name}>{name}</Tag>)}
-              </TagGroup>
-            </Box>
             <Box as="li" style={s.point}>
               <Text as="h3" style={s.pointTitle}>Discover what to start</Text>
               <Text as="p" style={s.pointBody}>See what is airing this season, what people here add most and what they rate highest. Open any tag or creator to find more like it.</Text>
             </Box>
             <Box as="li" style={s.point}>
-              <Text as="h3" style={s.pointTitle}>Lists, reviews and a yearly goal</Text>
-              <Text as="p" style={s.pointBody}>Group titles into lists, write reviews, post either to Bluesky, and set how much you want to finish this year.</Text>
+              <Text as="h3" style={s.pointTitle}>Lists and reviews</Text>
+              <Text as="p" style={s.pointBody}>Group titles into lists, write what you thought, and share either one with a link that shows a proper preview.</Text>
+            </Box>
+            <Box as="li" style={s.point}>
+              <Text as="h3" style={s.pointTitle}>A goal for the year</Text>
+              <Text as="p" style={s.pointBody}>Set how many anime and manga you want to finish this year and watch the bar fill as you go.</Text>
             </Box>
           </Box>
         </Box>
 
         <Box as="section" style={s.close} testID="welcome-close">
           <Box style={s.closeText}>
-            <Text as="h2" style={s.partTitle}>Start your list</Text>
-            <Text as="p" style={s.partBody}>Sign in with the Bluesky account you already have. It takes one step, and everything you add is yours to keep.</Text>
+            <Text as="h2" style={s.partTitle}>Start your list today</Text>
+            <Text as="p" style={s.partBody}>Sign in with the Bluesky account you already have. It takes one step, it is free, and everything you add is yours to keep.</Text>
           </Box>
           <Box style={s.closeForm}><SignInForm id="-end" /></Box>
         </Box>

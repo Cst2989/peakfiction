@@ -290,27 +290,49 @@ export async function listSeason(db: Db, now = new Date(), limit = 24): Promise<
 }
 
 /** Widely known titles with a cover, for the welcome page's pictures. The same for everyone. */
-export type Showcase = { anime: TitleSummary[]; manga: TitleSummary[] };
+/** `stats` are counted, never rounded up: how many titles the catalog holds, and how many people and entries Peak Fiction has seen. */
+export type Showcase = { anime: TitleSummary[]; manga: TitleSummary[]; stats: { anime: number; manga: number; members: number; entries: number } };
+/** A later season, a part or a film of something: the welcome page shows a series once, by its first entry. */
+const SEQUEL = /\b(season|part|movie|film|ova|special|recap|\d+(st|nd|rd|th))\b|-hen\b|:\s*the\s+/i;
 export async function listShowcase(db: Db): Promise<Showcase> {
   const top = async (media: 'anime' | 'manga', limit: number): Promise<TitleSummary[]> => {
     const rows = await db
       .select({ row: title })
       .from(title)
-      .where(and(eq(title.media, media), eq(title.nsfw, false), sql`${title.coverUrl} is not null`, sql`${title.removedAt} is null`))
+      .where(and(eq(title.media, media), eq(title.nsfw, false), sql`${title.coverUrl} is not null`, sql`${title.removedAt} is null`, media === 'anime' ? eq(title.format, 'tv') : sql`true`))
       .orderBy(desc(title.popularity), asc(title.id))
-      .limit(limit * 4);
-    // One entry per series: a second season or a later part opens with the same words as the first.
+      .limit(limit * 6);
+    // One entry per series: a second season opens with the same words as the first.
     const seen = new Set<string>();
     const kept = rows.filter((r) => {
+      if (SEQUEL.test(r.row.titleMain)) return false;
       const stem = r.row.titleMain.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').slice(0, 2).join(' ');
       if (seen.has(stem)) return false;
       seen.add(stem);
       return true;
+    }).slice(0, limit);
+    if (kept.length === 0) return [];
+    // A visitor who has never used the app knows these by their English names.
+    const ids = kept.map((r) => r.row.id);
+    const names = await db.select().from(titleName).where(sql`${titleName.titleId} in (${sql.join(ids.map((i) => sql`${i}`), sql`, `)})`);
+    return kept.map((r) => {
+      const own = names.filter((n) => n.titleId === r.row.id);
+      return { ...summarize(r.row, []), title: englishNameOf(r.row.titleMain, own) };
     });
-    return kept.slice(0, limit).map((r) => summarize(r.row, []));
   };
-  const [anime, manga] = await Promise.all([top('anime', 14), top('manga', 10)]);
-  return { anime, manga };
+  const count = async (query: ReturnType<typeof sql>): Promise<number> => {
+    const [found] = (await db.execute(query)) as unknown as Array<{ n: number | string }>;
+    return Number(found?.n ?? 0);
+  };
+  const [anime, manga, animeCount, mangaCount, members, entries] = await Promise.all([
+    top('anime', 14),
+    top('manga', 10),
+    count(sql`select count(*) as n from title where media = 'anime' and removed_at is null`),
+    count(sql`select count(*) as n from title where media = 'manga' and removed_at is null`),
+    count(sql`select count(distinct did) as n from entry`),
+    count(sql`select count(*) as n from entry`),
+  ]);
+  return { anime, manga, stats: { anime: animeCount, manga: mangaCount, members, entries } };
 }
 
 export async function listSources(db: Db) {

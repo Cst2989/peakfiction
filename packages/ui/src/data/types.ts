@@ -142,8 +142,8 @@ export const pastChallenge: Check<PastChallenge> = obj<PastChallenge>({ year: nu
 
 /** Titles that share a tag or a creator, a page at a time. */
 /** Widely known titles with covers, for the welcome page's pictures. */
-export type Showcase = { anime: TitleSummary[]; manga: TitleSummary[] };
-export const showcase: Check<Showcase> = obj<Showcase>({ anime: arr(titleSummary), manga: arr(titleSummary) });
+export type Showcase = { anime: TitleSummary[]; manga: TitleSummary[]; /** Counted, not rounded: titles in the catalog, and the people and entries Peak Fiction has seen. */ stats: { anime: number; manga: number; members: number; entries: number } };
+export const showcase: Check<Showcase> = obj<Showcase>({ anime: arr(titleSummary), manga: arr(titleSummary), stats: obj({ anime: num, manga: num, members: num, entries: num }) });
 export type BrowsePage = { name: string; counts: { anime: number; manga: number }; items: TitleSummary[]; next: number | null };
 export const browsePage: Check<BrowsePage> = obj<BrowsePage>({ name: str, counts: obj({ anime: num, manga: num }), items: arr(titleSummary), next: nullable(num) });
 

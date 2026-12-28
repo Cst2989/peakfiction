@@ -198,7 +198,35 @@ export function FeedArt({ shown }: { shown: { anime: Shown[]; manga: Shown[] } }
       <Box style={s.window}>
         <Box as="ul" style={s.list}>
           <FeedItem id="demo-a" who="Mika" did="finished" when="2h" title={watched.title} cover={watched.cover} meta={meta(watched)} score={10} excerpt="I did not expect the last ten episodes to land like that." inLibrary following />
-          <FeedItem id="demo-b" who="Jun" did="started reading" when="5h" title={reading.title} cover={reading.cover} meta={meta(reading)} inLibrary following last />
+          <FeedItem id="demo-b" who="Jun" did="started reading" when="5h" title={reading.title} cover={reading.cover} meta={meta(reading)} score={9} inLibrary following last />
+        </Box>
+      </Box>
+    </Box>
+  );
+}
+
+const SOURCES: ReadonlyArray<{ name: string; how: string }> = [
+  { name: 'MyAnimeList', how: 'Your export file' },
+  { name: 'AniList', how: 'Your username' },
+  { name: 'Kitsu', how: 'Your username' },
+  { name: 'Crunchyroll', how: 'Browser extension' },
+  { name: 'Netflix', how: 'Browser extension' },
+];
+
+/** The places a list can come from, and what each one asks for. */
+export function ImportArt() {
+  const s = useStyles(artStyles);
+  return (
+    <Box style={s.stage} testID="welcome-import">
+      <Box style={s.window}>
+        <Text style={s.windowName}>Import from</Text>
+        <Box as="ul" style={s.list}>
+          {SOURCES.map((source, i) => (
+            <Box as="li" key={source.name} style={i === SOURCES.length - 1 ? s.sourceLast : s.source}>
+              <Text style={s.sourceName}>{source.name}</Text>
+              <Text style={s.sourceHow}>{source.how}</Text>
+            </Box>
+          ))}
         </Box>
       </Box>
     </Box>

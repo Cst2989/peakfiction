@@ -5,5 +5,5 @@ export const dynamic = 'force-dynamic';
 
 /** GET → { anime, manga }: widely known titles with covers, for the welcome page. The same for everyone, so it is kept for a day. */
 export function GET(): Promise<Response> {
-  return handle(async () => publicJson(await cached('showcase:v2', 86400, () => listShowcase(db())), 86400));
+  return handle(async () => publicJson(await cached('showcase:v4', 86400, () => listShowcase(db())), 86400));
 }

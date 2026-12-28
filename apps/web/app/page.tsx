@@ -9,7 +9,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
   // Someone without a session sees the welcome page: its covers come with the page, so they are there on first paint.
   // The page still works without them, so a failure here is not an error.
   const guest = !(await cookies()).has(SESSION_COOKIE);
-  const showcase: Showcase | null = guest ? await cached('showcase:v2', 86400, () => listShowcase(db())).catch(() => null) : null;
+  const showcase: Showcase | null = guest ? await cached('showcase:v4', 86400, () => listShowcase(db())).catch(() => null) : null;
   // A sign-in that failed comes back here. Shown as text only: it comes from the address bar, so it is never trusted as markup.
   return <HomeScreen error={typeof error === 'string' ? error.slice(0, 200) : undefined} showcase={showcase} />;
 }
