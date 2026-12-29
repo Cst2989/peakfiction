@@ -171,13 +171,14 @@ export const json = (body: unknown, status = 200): Response => Response.json(bod
 
 /**
  * For answers that are the same for everyone. Netlify's network keeps a copy for `seconds`
- * and may hand out a slightly old one while it fetches a new one. Browsers always ask again.
+ * and may hand out a slightly old one while it fetches a new one. `durable` shares that copy between
+ * all of its locations, so the second reader anywhere gets it. Browsers ask again unless told otherwise.
  */
-export const publicJson = (body: unknown, seconds: number, opts: { /** The same address answers differently signed in: keep the signed-out copy away from signed-in readers. */ signedOutOnly?: boolean } = {}): Response =>
+export const publicJson = (body: unknown, seconds: number, opts: { /** The same address answers differently signed in: keep the signed-out copy away from signed-in readers. */ signedOutOnly?: boolean; /** Let the browser keep its own copy this long. Only for answers that do not change with what the reader does. */ browserSeconds?: number } = {}): Response =>
   Response.json(body, {
     headers: {
-      'cache-control': 'public, max-age=0, must-revalidate',
-      'netlify-cdn-cache-control': `public, s-maxage=${seconds}, stale-while-revalidate=${seconds * 5}`,
+      'cache-control': opts.browserSeconds ? `public, max-age=${opts.browserSeconds}` : 'public, max-age=0, must-revalidate',
+      'netlify-cdn-cache-control': `public, durable, s-maxage=${seconds}, stale-while-revalidate=${seconds * 5}`,
       'netlify-vary': opts.signedOutOnly ? `query,cookie=${SESSION_COOKIE},header=authorization` : 'query',
     },
   });

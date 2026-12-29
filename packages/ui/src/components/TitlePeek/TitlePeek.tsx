@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useAppData } from '../../data/AppData';
 import type { TitlePeek as Peek } from '../../data/types';
+import { releaseWord, titleMeta } from '../../data/format';
 import { useStyles } from '../../engine/useStyles';
 import { Box } from '../../primitives/Box';
 import { PeekLayer } from '../../primitives/PeekLayer';
@@ -34,7 +35,9 @@ function Card({ id }: { id: number }) {
         <>
           <Text style={s.name} numberOfLines={2}>{peek.english ?? peek.title}</Text>
           {peek.english ? <Text style={s.also} numberOfLines={1}>{peek.title}</Text> : null}
-          <Text style={s.about} numberOfLines={7}>{peek.description ?? 'No description for this one yet.'}</Text>
+          <Text style={s.also} numberOfLines={1}>{[titleMeta(peek), releaseWord(peek.status)].filter(Boolean).join(' · ')}</Text>
+          {peek.score !== null || peek.genres.length > 0 ? <Text style={s.also} numberOfLines={1}>{[peek.score === null ? null : `${peek.score.toFixed(1)} on other sites`, peek.genres.slice(0, 3).join(', ') || null].filter(Boolean).join(' · ')}</Text> : null}
+          <Text style={s.about} numberOfLines={6}>{peek.description ?? 'No description for this one yet.'}</Text>
         </>
       )}
     </Box>

@@ -12,12 +12,14 @@ type At = { rest: string; left: number; top: number | null; bottom: number | nul
 
 const WIDTH = 340;
 const GAP = 8;
+/** About as tall as a card gets: a two-line name, a second name and seven lines of text. */
+const TALLEST = 260;
 /** How long the pointer must rest before the card opens, so sweeping across a list opens nothing. */
 const REST_MS = 400;
 
 /**
  * Web: watches the whole page for the pointer (or keyboard focus) resting on a link of one kind,
- * and holds a card next to the row that link is in. One layer serves every screen, so no list
+ * and holds a card beside the row that link is in. One layer serves every screen, so no list
  * has to know about it. The card never takes the pointer, so it cannot get in the way of a click.
  */
 export function PeekLayer({ prefix, children }: PeekLayerProps) {
@@ -53,9 +55,19 @@ export function PeekLayer({ prefix, children }: PeekLayerProps) {
         if (!anchor.isConnected) return;
         shown.current = true;
         const box = anchor.getBoundingClientRect();
+        const roomy = (space: number) => space >= WIDTH + GAP * 2;
+        // Beside the row, level with it, so the card covers neither the row nor its neighbours in the list:
+        // to the right when there is room, otherwise to the left.
+        if (roomy(window.innerWidth - box.right) || roomy(box.left)) {
+          const left = roomy(window.innerWidth - box.right) ? box.right + GAP : box.left - GAP - WIDTH;
+          // Near the foot of the window the card grows upward from the row's bottom edge instead.
+          const low = window.innerHeight - box.top < TALLEST + GAP;
+          setAt({ rest, left, top: low ? null : Math.max(GAP, box.top), bottom: low ? Math.max(GAP, window.innerHeight - box.bottom) : null });
+          return;
+        }
+        // No room on either side (a narrow window): below the row, or above it near the foot.
         const left = Math.max(GAP, Math.min(box.left, window.innerWidth - WIDTH - GAP));
-        // Below the row when there is room, otherwise above it.
-        const below = window.innerHeight - box.bottom > 240;
+        const below = window.innerHeight - box.bottom > TALLEST;
         setAt({ rest, left, top: below ? box.bottom + GAP : null, bottom: below ? null : window.innerHeight - box.top + GAP });
       }, REST_MS);
     };

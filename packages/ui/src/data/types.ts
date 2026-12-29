@@ -177,5 +177,5 @@ export const crunchyPreview: Check<CrunchyPreview> = obj<CrunchyPreview>({
 });
 
 /** What the hover card says about a title. `english` only when it differs from the main title. */
-export type TitlePeek = { title: string; english: string | null; description: string | null };
-export const titlePeek: Check<TitlePeek> = obj<TitlePeek>({ title: str, english: nullable(str), description: nullable(str) });
+export type TitlePeek = { title: string; english: string | null; description: string | null; media: Media; format: string; year: number | null; total: number | null; /** The catalog's word for where its release stands, such as "upcoming". */ status: string; genres: string[]; /** Out of 10, from other sites. */ score: number | null };
+export const titlePeek: Check<TitlePeek> = obj<TitlePeek>({ title: str, english: nullable(str), description: nullable(str), media, format: str, year: nullable(num), total: nullable(num), status: str, genres: arr(str), score: nullable(num) });

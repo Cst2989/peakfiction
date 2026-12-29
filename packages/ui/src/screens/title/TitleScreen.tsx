@@ -20,7 +20,7 @@ import type { Status } from '../../components/Status/status';
 import { Stepper } from '../../components/Stepper/Stepper';
 import { useAppData, useLoad } from '../../data/AppData';
 import { ApiError } from '../../data/client';
-import { ago, listHref, profileHref, reviewHref, titleHref, titleMeta, creatorHref, tagHref } from '../../data/format';
+import { ago, listHref, profileHref, releaseWord, reviewHref, titleHref, titleMeta, creatorHref, tagHref } from '../../data/format';
 import { shareTextOf } from '../review/ReviewScreen';
 import type { Community, Entry, ListSummary, TitleDetail } from '../../data/types';
 import { CommunitySkeleton, TitleSkeleton } from '../../components/Skeleton/TitleSkeleton';
@@ -33,7 +33,6 @@ import { styles } from './TitleScreen.styles';
 
 const SCORES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 const SITES: Record<string, string> = { shikimori: 'Shikimori', myanimelist: 'MyAnimeList', anilist: 'AniList', kitsu: 'Kitsu', anidb: 'AniDB', mangabaka: 'MangaBaka', mangaupdates: 'MangaUpdates', 'anime-planet': 'Anime-Planet', ann: 'Anime News Network' };
-const STATE: Record<string, string> = { finished: 'Finished', completed: 'Finished', ongoing: 'Still running', releasing: 'Still running', upcoming: 'Not out yet', hiatus: 'On a break', cancelled: 'Cancelled' };
 const ROLES: Record<string, string> = { author: 'Story', artist: 'Art', studio: 'Studio', producer: 'Produced by' };
 
 type Draft = { status: Status | null; progress: number; score: number | null; review: string };
@@ -394,7 +393,8 @@ function Facts({ title }: { title: TitleDetail }) {
   const links = title.externalIds.flatMap((x) => (SITES[x.site] ? [SITES[x.site] ?? ''] : []));
   const plain = (values: string[]): Value[] => values.map((text) => ({ text }));
   const facts: Array<[string, Value[]]> = [];
-  if (STATE[title.status]) facts.push(['Release', plain([STATE[title.status] ?? ''])]);
+  const release = releaseWord(title.status);
+  if (release) facts.push(['Release', plain([release])]);
   if (title.volumes) facts.push(['Volumes', plain([String(title.volumes)])]);
   for (const [role, names] of credits) facts.push([ROLES[role] ?? role, names.slice(0, 4)]);
   const tags = allTags ? title.tags : title.tags.slice(0, TAGS_SHOWN);

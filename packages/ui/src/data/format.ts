@@ -8,12 +8,16 @@ export const unitOf = (media: Media): 'episode' | 'chapter' => (media === 'anime
 const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 /** "TV · 2023 · 28 episodes" */
-export function titleMeta(t: TitleSummary): string {
+export function titleMeta<T extends Pick<TitleSummary, 'format' | 'media' | 'year' | 'total'>>(t: T): string {
   const parts = [formatWord(t.format, t.media)];
   if (t.year) parts.push(String(t.year));
   if (t.total) parts.push(plural(t.total, unitOf(t.media)));
   return parts.join(' · ');
 }
+
+const STATES: Record<string, string> = { finished: 'Finished', completed: 'Finished', ongoing: 'Still running', releasing: 'Still running', upcoming: 'Not out yet', hiatus: 'On a break', cancelled: 'Cancelled' };
+/** Where a title's release stands, in plain words. Null when the catalog does not say. */
+export const releaseWord = (status: string): string | null => STATES[status] ?? null;
 
 /** "TV · 2023 · Episode 12 of 28" for something under way, otherwise the plain meta. */
 export function progressMeta(t: TitleSummary, e: Pick<Entry, 'progress' | 'status'>): string {
