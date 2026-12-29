@@ -6,7 +6,7 @@ import type { OAuthSession } from '@atproto/oauth-client-node';
 import { eq, schema } from '@peakfiction/catalog';
 import type { Db } from '@peakfiction/catalog';
 import { indexEntry, unindexEntry, upsertActor } from './entries';
-import { goneAccountOf, isBlocked, removeAccount } from './moderation';
+import { goneAccountOf, heldAccounts, isBlocked, removeAccount } from './moderation';
 import { refreshProfile } from './profile';
 import { ENTRY_COLLECTION, GOAL_COLLECTION, InvalidRecordError, LIST_COLLECTION, isEntryKey, isGoalKey, isListKey, parseEntryRecord, parseGoalRecord, parseListRecord } from './lexicon';
 import type { EntryRecord, GoalRecord, ListRecord } from './lexicon';
@@ -194,6 +194,7 @@ export async function drainJetstream(db: Db, opts: { endpoint?: string; forMs: n
   let last = start;
   let applied = 0;
   let chain: Promise<void> = Promise.resolve();
+  const held = await heldAccounts(db);
   await new Promise<void>((resolve) => {
     const socket = new WebSocket(url);
     let over = false;
@@ -215,7 +216,8 @@ export async function drainJetstream(db: Db, opts: { endpoint?: string; forMs: n
       // An account deleted or taken down on the network: what we hold of it goes too.
       const gone = goneAccountOf(message.data);
       if (gone) {
-        chain = chain.then(() => removeAccount(db, gone)).catch((error: unknown) => console.error('could not remove account', error));
+        // Only for an account we hold something of: the stream reports every deletion on the network.
+        if (held.has(gone)) chain = chain.then(() => removeAccount(db, gone)).then(() => { held.delete(gone); }).catch((error: unknown) => console.error('could not remove account', error));
         return;
       }
       // Most of the stream is other accounts' handle changes: skipped without the cost of reading them fully.
@@ -224,7 +226,7 @@ export async function drainJetstream(db: Db, opts: { endpoint?: string; forMs: n
       if (!event) return;
       // One at a time, in order, so a later event never lands before an earlier one.
       chain = chain.then(async () => {
-        if (await applyIndexEvent(db, event)) applied++;
+        if (await applyIndexEvent(db, event)) { applied++; held.add(event.did); }
         last = Math.max(last ?? 0, event.timeUs);
       }).catch((error: unknown) => console.error('could not index event', error));
     });

@@ -31,6 +31,18 @@ export async function removeAccount(db: Db, did: string): Promise<void> {
   await db.execute(sql`delete from actor where did = ${did}`);
 }
 
+/**
+ * Every account we hold something of. The network's stream reports each account deleted anywhere,
+ * thousands a day, and almost none are ours: checking against this list first means a stranger's
+ * deletion costs nothing, instead of ten deletes against the database.
+ */
+export async function heldAccounts(db: Db): Promise<Set<string>> {
+  const rows = (await db.execute(sql`
+    select did from actor union select did from entry union select did from list union select did from goal
+    union select did from follow_sync union select did from app_session union select did from oauth_session`)) as unknown as Array<{ did: string }>;
+  return new Set(rows.map((r) => r.did));
+}
+
 /** Keeps an account out from now on and removes what it already put here. */
 export async function blockAccount(db: Db, did: string, reason: string | null = null): Promise<void> {
   await db.insert(schema.blocked).values({ did, reason }).onConflictDoNothing();

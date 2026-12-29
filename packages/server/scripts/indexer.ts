@@ -2,7 +2,7 @@
 // It listens for app.peakfiction.entry records from anyone and keeps the index in step.
 import { connect } from '@peakfiction/catalog';
 import { applyIndexEvent, parseJetstreamEvent, readCursor, writeCursor } from '../src/indexer';
-import { goneAccountOf, removeAccount } from '../src/moderation';
+import { goneAccountOf, heldAccounts, removeAccount } from '../src/moderation';
 
 const ENDPOINT = process.env.JETSTREAM_URL || 'wss://jetstream2.us-east.bsky.network/subscribe';
 const { db, close } = connect();
@@ -10,6 +10,13 @@ let lastSeen = await readCursor(db);
 let lastSaved = lastSeen;
 let stopping = false;
 let attempt = 0;
+
+// The accounts we hold something of, read again every few minutes so a new member is covered.
+let held: { at: number; dids: Promise<Set<string>> } | null = null;
+async function isHeld(did: string): Promise<boolean> {
+  if (!held || Date.now() - held.at > 5 * 60_000) held = { at: Date.now(), dids: heldAccounts(db) };
+  return (await held.dids).has(did);
+}
 
 function open(): void {
   const url = new URL(ENDPOINT);
@@ -27,7 +34,8 @@ function open(): void {
     if (typeof message.data !== 'string') return;
     const gone = goneAccountOf(message.data);
     if (gone) {
-      removeAccount(db, gone).catch((error: unknown) => console.error('could not remove account', error));
+      // Only for an account we hold something of: the stream reports every deletion on the network.
+      void isHeld(gone).then((ours) => (ours ? removeAccount(db, gone) : undefined)).catch((error: unknown) => console.error('could not remove account', error));
       return;
     }
     const event = parseJetstreamEvent(message.data);
