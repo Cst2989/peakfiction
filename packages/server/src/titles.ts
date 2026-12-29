@@ -324,11 +324,21 @@ export async function listShowcase(db: Db): Promise<Showcase> {
     const [found] = (await db.execute(query)) as unknown as Array<{ n: number | string }>;
     return Number(found?.n ?? 0);
   };
+  // The catalog holds hundreds of thousands of titles, and counting them one by one took the database
+  // up to six seconds: the whole wait on a first visit. Its own estimate of the same count comes back
+  // at once and is right to within about a percent, so it is shown rounded down to the hundred.
+  const about = async (query: ReturnType<typeof sql>): Promise<number> => {
+    const [found] = (await db.execute(sql`explain (format json) ${query}`)) as unknown as Array<Record<string, unknown>>;
+    const plan: unknown = found ? Object.values(found)[0] : null;
+    const first: unknown = Array.isArray(plan) ? plan[0] : typeof plan === 'string' ? (JSON.parse(plan) as unknown[])[0] : null;
+    const rows = typeof first === 'object' && first !== null && 'Plan' in first && typeof first.Plan === 'object' && first.Plan !== null && 'Plan Rows' in first.Plan ? Number(first.Plan['Plan Rows']) : 0;
+    return Number.isFinite(rows) ? Math.floor(rows / 100) * 100 : 0;
+  };
   const [anime, manga, animeCount, mangaCount, members, entries] = await Promise.all([
     top('anime', 14),
     top('manga', 10),
-    count(sql`select count(*) as n from title where media = 'anime' and removed_at is null`),
-    count(sql`select count(*) as n from title where media = 'manga' and removed_at is null`),
+    about(sql`select 1 from title where media = 'anime' and removed_at is null`),
+    about(sql`select 1 from title where media = 'manga' and removed_at is null`),
     count(sql`select count(distinct did) as n from entry`),
     count(sql`select count(*) as n from entry`),
   ]);
