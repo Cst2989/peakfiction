@@ -32,7 +32,21 @@ const securityHeaders = [
 ];
 
 const config: NextConfig = {
-  headers: async () => [{ source: '/:path*', headers: securityHeaders }],
+  headers: async () => [
+    { source: '/:path*', headers: securityHeaders },
+    // The welcome page is the same for everyone who is not signed in, so the host keeps a copy and
+    // hands it out without waking the server: a new visitor never waits for a cold start. It refreshes
+    // the copy in the background every ten minutes. Only sent when there is no session cookie, and the
+    // copy is filed under "no session cookie", so someone signed in can never be given it.
+    {
+      source: '/',
+      missing: [{ type: 'cookie', key: 'pf_session' }],
+      headers: [
+        { key: 'Netlify-CDN-Cache-Control', value: 'public, durable, s-maxage=600, stale-while-revalidate=604800' },
+        { key: 'Netlify-Vary', value: 'cookie=pf_session' },
+      ],
+    },
+  ],
   // Nothing is left outside the bundle on purpose. The database driver and the atproto libraries used to be
   // loaded from node_modules, about a thousand small files that a fresh copy of the server had to open one
   // by one before answering its first request: six seconds on the host. Bundled, they are a few files.
