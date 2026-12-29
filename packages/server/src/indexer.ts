@@ -120,15 +120,34 @@ export async function writeCursor(db: Db, timeUs: number): Promise<void> {
  * Reads everything a person already has in their repository into the index.
  * Run at sign-in, so a library made elsewhere, or before our index existed, shows up.
  */
-export async function syncRepo(db: Db, session: OAuthSession): Promise<{ indexed: number; skipped: number }> {
+export async function syncRepo(db: Db, session: OAuthSession, opts: { /** Stop starting new work after this moment; the indexer brings in the rest. */ deadline?: number } = {}): Promise<{ indexed: number; skipped: number; finished: boolean }> {
   const agent = new Agent(session);
+  const late = () => opts.deadline !== undefined && Date.now() > opts.deadline;
+  // What we already hold, by version. A record whose version has not changed is not written again:
+  // one question for the whole library, not several per entry.
+  const held = new Map<string, { cid: string | null; updatedAt: number }>();
+  for (const row of await db.select({ rkey: schema.entry.rkey, cid: schema.entry.cid, updatedAt: schema.entry.updatedAt }).from(schema.entry).where(eq(schema.entry.did, session.did))) held.set(row.rkey, { cid: row.cid, updatedAt: row.updatedAt.getTime() });
+  // Entries saved in bulk were stored without a version. One saved at the same moment is the same entry.
+  const sameMoment = (value: unknown, at: number): boolean => {
+    const stamp = typeof value === 'object' && value !== null && 'updatedAt' in value ? value.updatedAt : null;
+    return typeof stamp === 'string' && new Date(stamp).getTime() === at;
+  };
+  const heldLists = new Map<string, string | null>();
+  for (const row of await db.select({ rkey: schema.list.rkey, cid: schema.list.cid }).from(schema.list).where(eq(schema.list.did, session.did))) heldLists.set(row.rkey, row.cid);
   let cursor: string | undefined;
   let indexed = 0;
   let skipped = 0;
   for (let page = 0; page < 100; page++) {
+    if (late()) return { indexed, skipped, finished: false };
     const res = await agent.com.atproto.repo.listRecords({ repo: session.did, collection: ENTRY_COLLECTION, limit: 100, cursor });
     for (const item of res.data.records) {
       const rkey = item.uri.split('/').pop() ?? '';
+      const have = held.get(rkey);
+      if (have && (have.cid === item.cid || (have.cid === null && sameMoment(item.value, have.updatedAt)))) {
+        indexed++;
+        continue;
+      }
+      if (late()) return { indexed, skipped, finished: false };
       try {
         if (!isEntryKey(rkey)) throw new InvalidRecordError('Bad key');
         if (await indexEntry(db, session.did, rkey, parseEntryRecord(item.value), item.cid)) indexed++;
@@ -145,8 +164,11 @@ export async function syncRepo(db: Db, session: OAuthSession): Promise<{ indexed
   let listCursor: string | undefined;
   for (let page = 0; page < 10; page++) {
     const res = await agent.com.atproto.repo.listRecords({ repo: session.did, collection: LIST_COLLECTION, limit: 100, cursor: listCursor });
+    if (late()) return { indexed, skipped, finished: false };
     for (const item of res.data.records) {
       const rkey = item.uri.split('/').pop() ?? '';
+      if (heldLists.has(rkey) && heldLists.get(rkey) === item.cid) continue;
+      if (late()) return { indexed, skipped, finished: false };
       try {
         if (!isListKey(rkey)) throw new InvalidRecordError('Bad key');
         await indexList(db, session.did, rkey, parseListRecord(item.value), item.cid);
@@ -158,6 +180,7 @@ export async function syncRepo(db: Db, session: OAuthSession): Promise<{ indexed
     listCursor = res.data.cursor;
     if (!listCursor || res.data.records.length === 0) break;
   }
+  if (late()) return { indexed, skipped, finished: false };
   // And their yearly goals: a handful of records at most.
   const goals = await agent.com.atproto.repo.listRecords({ repo: session.did, collection: GOAL_COLLECTION, limit: 100 });
   for (const item of goals.data.records) {
@@ -170,7 +193,7 @@ export async function syncRepo(db: Db, session: OAuthSession): Promise<{ indexed
       skipped++;
     }
   }
-  return { indexed, skipped };
+  return { indexed, skipped, finished: true };
 }
 
 const TIME_US = /"time_us":(\d{10,17})/;

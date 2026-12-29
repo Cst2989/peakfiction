@@ -1,4 +1,4 @@
-import { createAppSession, createLoginCode, handleOf, isAllowedAppRedirect, isAppChallenge, isBlocked, refreshProfile, syncFollows, syncRepo, upsertActor } from '@peakfiction/server';
+import { createAppSession, createLoginCode, handleOf, isAllowedAppRedirect, isAppChallenge, isBlocked, refreshProfile, syncRepo, upsertActor } from '@peakfiction/server';
 import { LOGIN_COOKIE, SESSION_COOKIE, app, cookieOf } from '../../../../lib/server';
 
 export const dynamic = 'force-dynamic';
@@ -40,12 +40,13 @@ export async function GET(request: Request): Promise<Response> {
     // Only a handle proven to be theirs is kept; a failure here must not block sign-in.
     const handleName = await handleOf(oauth, session.did);
     await upsertActor(db, session.did, { handle: handleName });
-    // Their public name and picture. Sign-in does not depend on it.
-    await refreshProfile(db, session.did, { force: true }).catch(() => {});
-    // Bring in what they already have. Sign-in still succeeds if this fails; the indexer catches up.
-    await syncRepo(db, session).catch((error: unknown) => console.error('could not read existing entries', error));
-    // Who they follow on Bluesky, to order their feed. The feed still works without it.
-    await syncFollows(db, session).catch((error: unknown) => console.error('could not read follows', error));
+    // Their name and picture, and what they already have, at the same time and inside a time limit:
+    // sign-in never waits on a large library. What is not read here the indexer brings in, and the
+    // feed reads who they follow when it first opens.
+    await Promise.all([
+      refreshProfile(db, session.did, { force: true }).catch(() => {}),
+      syncRepo(db, session, { deadline: Date.now() + 6000 }).catch((error: unknown) => console.error('could not read existing entries', error)),
+    ]);
 
     if (appRedirect) {
       const back = new URL(appRedirect);
