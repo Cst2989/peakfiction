@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isUsageEvent, isUsageSpan, usageDetail } from './usage';
+import { isUsageEvent, isUsageSpan, sourceWord, usageDetail } from './usage';
 import { isAdmin, loadConfig } from './config';
 
 test('a usage detail can only be short plain words', () => {
@@ -26,4 +26,13 @@ test('nobody is an admin unless named, and a signed-out reader never is', () => 
   assert.deepEqual(one.adminDids, ['did:plc:abc']);
   assert.equal(isAdmin(one, 'did:plc:abc'), true);
   assert.equal(isAdmin(one, 'did:plc:other'), false);
+});
+
+test('where someone came from is kept as one short plain word, never an address', () => {
+  assert.equal(sourceWord('Reddit'), 'reddit');
+  assert.equal(sourceWord('www.bsky.app'), 'bsky.app');
+  assert.equal(sourceWord('https://example.com/a?b=someone@mail.com'), 'httpsexample.comabsomeonemail.com');
+  assert.equal(sourceWord(''), null);
+  assert.equal(sourceWord(null), null);
+  assert.equal((sourceWord('x'.repeat(90)) ?? '').length, 40);
 });

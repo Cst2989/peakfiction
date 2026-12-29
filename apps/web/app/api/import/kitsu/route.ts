@@ -11,8 +11,8 @@ export function POST(request: Request): Promise<Response> {
     const fields = typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
     const from = typeof fields.offset === 'number' && Number.isSafeInteger(fields.offset) && fields.offset >= 0 ? fields.offset : 0;
     const result = await importKitsu(db(), await repoSession(did), fields.username, from);
-    if (from === 0) await track('import', 'kitsu');
-    await track('import_saved', 'kitsu', result.saved);
+    if (from === 0) await track('import', 'kitsu', 1, did);
+    await track('import_saved', 'kitsu', result.saved, did);
     return json(result);
   });
 }

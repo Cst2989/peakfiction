@@ -403,3 +403,37 @@ export const usageCount = pgTable('usage_count', {
   detail: text('detail').notNull().default(''),
   count: integer('count').notNull().default(0),
 }, (t) => [primaryKey({ columns: [t.day, t.event, t.detail] })]);
+
+/**
+ * An account that has signed in here. One row per person, however much they use the app: what we
+ * need to say how many people there are, how many come back, and where they came from.
+ */
+export const member = pgTable('member', {
+  did: text('did').primaryKey(),
+  joinedAt: timestamp('joined_at', { withTimezone: true }).notNull().defaultNow(),
+  /** The day they first signed in, in UTC. */
+  joinedDay: date('joined_day').notNull(),
+  /** The last day they opened the app. Null for someone who joined before this was kept. */
+  lastDay: date('last_day'),
+  /** How many different days they have opened the app. */
+  activeDays: integer('active_days').notNull().default(0),
+  /** Where they came from, when a link or the referring site said: "reddit", "bsky.app". Never a full address. */
+  source: text('source'),
+}, (t) => [index('member_joined_day').on(t.joinedDay), index('member_last_day').on(t.lastDay)]);
+
+/** A day on which a member opened the app. One row per member per day, whatever they did that day. */
+export const memberDay = pgTable('member_day', {
+  did: text('did').notNull(),
+  day: date('day').notNull(),
+}, (t) => [primaryKey({ columns: [t.did, t.day] }), index('member_day_day').on(t.day)]);
+
+/** Which features a member has used: one row per member per feature, not one per use. */
+export const memberFeature = pgTable('member_feature', {
+  did: text('did').notNull(),
+  event: text('event').notNull(),
+  firstDay: date('first_day').notNull(),
+  lastDay: date('last_day').notNull(),
+  /** On how many different days. */
+  days: integer('days').notNull().default(1),
+  uses: integer('uses').notNull().default(1),
+}, (t) => [primaryKey({ columns: [t.did, t.event] }), index('member_feature_event').on(t.event)]);

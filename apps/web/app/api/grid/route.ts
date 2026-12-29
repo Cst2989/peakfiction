@@ -36,7 +36,7 @@ export function POST(request: Request): Promise<Response> {
     try {
       const answer = await recommendFromGrid(db(), did, media, titles, counts, { seen, rerank });
       // A first pick, or another after one already shown, and who chose it: our own ranking or the model.
-      await track('grid_pick', `${seen.length > 0 ? 'another pick' : 'first pick'}, ${rerank ? 'ai model' : 'own ranking'}`);
+      await track('grid_pick', `${seen.length > 0 ? 'another pick' : 'first pick'}, ${rerank ? 'ai model' : 'own ranking'}`, 1, did);
       return json({ ...answer, ai: { enabled: ai.enabled, used: turn.used, limit: ai.limit } });
     } catch (error) {
       if (error instanceof GridError) throw new HttpError(400, error.message);

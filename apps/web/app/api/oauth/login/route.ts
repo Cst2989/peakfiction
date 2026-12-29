@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { isAllowedAppRedirect, isAppChallenge, isPublicDidWeb, isSignInDid } from '@peakfiction/server';
+import { isAllowedAppRedirect, isAppChallenge, isPublicDidWeb, isSignInDid, sourceWord } from '@peakfiction/server';
 import { HttpError, LOGIN_COOKIE, app, handle, limit } from '../../../../lib/server';
 
 export const dynamic = 'force-dynamic';
@@ -25,8 +25,10 @@ export function GET(request: Request): Promise<Response> {
     // The browser that starts a sign-in must be the one that finishes it: otherwise someone could
     // hand a person a finished sign-in to an account that is not theirs.
     const nonce = appRedirect ? null : randomBytes(18).toString('base64url');
+    // Where they came from, when the link that brought them said: one short word, kept only for someone new.
+    const from = appRedirect ? 'app' : sourceWord(params.get('from'));
     try {
-      const url = await oauth.authorize(handleName, { state: JSON.stringify({ appRedirect, challenge: appRedirect ? challenge : null, nonce }), scope: config.scope });
+      const url = await oauth.authorize(handleName, { state: JSON.stringify({ appRedirect, challenge: appRedirect ? challenge : null, nonce, from }), scope: config.scope });
       const headers = new Headers({ location: String(url) });
       if (nonce) headers.set('set-cookie', `${LOGIN_COOKIE}=${nonce}; Path=/api/oauth; HttpOnly; SameSite=Lax; Max-Age=900${config.publicUrl.startsWith('https://') ? '; Secure' : ''}`);
       return new Response(null, { status: 302, headers });

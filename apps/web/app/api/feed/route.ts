@@ -22,7 +22,7 @@ export function GET(request: Request): Promise<Response> {
     const shared = () => cached(`feed:${media ?? 'all'}:${before ?? ''}`, 20, () => everyoneStream(db(), query), { skipRead: fresh });
     const mine = params.get('mine');
     // The top of the feed, by which choice it was opened with.
-    if (!before) await track('feed', `${mine === 'following' ? 'following' : 'everyone'}, ${media ?? 'anime and manga'}`);
+    if (!before) await track('feed', `${mine === 'following' ? 'following' : 'everyone'}, ${media ?? 'anime and manga'}`, 1, reader);
     const did = mine ? reader : null;
     if (!did) {
       const page = await listFeed(db(), { ...query, everyone: await shared() });

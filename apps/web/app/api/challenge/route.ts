@@ -28,7 +28,7 @@ export function GET(request: Request): Promise<Response> {
 export function PUT(request: Request): Promise<Response> {
   return handle(async () => {
     const did = await requireViewer(request);
-    await track('goal_set');
+    await track('goal_set', '', 1, did);
     const year = yearOf(request);
     await setGoal(db(), await repoSession(did), year, parseGoalInput(await bodyOf(request)));
     forget(`challenge:${year}`, 'person:');

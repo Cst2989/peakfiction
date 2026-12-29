@@ -23,8 +23,8 @@ export function POST(request: Request): Promise<Response> {
     const result = await saveCrunchyroll(db(), await repoSession(did), picks, from);
     // What this person sees next should include what was just added.
     forget('feed:', 'discover:popular', 'person:', 'challenge:', `rec:${did}:`, `news:${did}`);
-    if (from === 0) await track('import', 'extension');
-    await track('import_saved', 'extension', result.saved);
+    if (from === 0) await track('import', 'extension', 1, did);
+    await track('import_saved', 'extension', result.saved, did);
     return json(result);
   });
 }

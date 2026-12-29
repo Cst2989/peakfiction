@@ -15,8 +15,8 @@ export function POST(request: Request): Promise<Response> {
     const from = typeof body === 'object' && body !== null && 'offset' in body && typeof body.offset === 'number' && Number.isSafeInteger(body.offset) && body.offset >= 0 ? body.offset : 0;
     const result = await importMal(db(), await repoSession(did), xml, from);
     // One import is many requests: the first one counts the import, each one counts what it saved.
-    if (from === 0) await track('import', 'myanimelist');
-    await track('import_saved', 'myanimelist', result.saved);
+    if (from === 0) await track('import', 'myanimelist', 1, did);
+    await track('import_saved', 'myanimelist', result.saved, did);
     return json(result);
   });
 }

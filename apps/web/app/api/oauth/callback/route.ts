@@ -1,4 +1,4 @@
-import { createAppSession, createLoginCode, handleOf, isAllowedAppRedirect, isAppChallenge, isBlocked, refreshProfile, syncRepo, upsertActor } from '@peakfiction/server';
+import { createAppSession, createLoginCode, handleOf, isAllowedAppRedirect, isAppChallenge, isBlocked, refreshProfile, syncRepo, touchMember, upsertActor } from '@peakfiction/server';
 import { LOGIN_COOKIE, SESSION_COOKIE, app, cookieOf, track } from '../../../../lib/server';
 
 export const dynamic = 'force-dynamic';
@@ -16,6 +16,7 @@ export async function GET(request: Request): Promise<Response> {
     const { session, state } = await oauth.callback(new URL(request.url).searchParams);
     let challenge: string | null = null;
     let nonce: string | null = null;
+    let from: string | null = null;
     try {
       const parsed: unknown = state ? JSON.parse(state) : null;
       const field = (name: string): unknown => (typeof parsed === 'object' && parsed !== null && name in parsed ? (parsed as Record<string, unknown>)[name] : null);
@@ -25,6 +26,8 @@ export async function GET(request: Request): Promise<Response> {
       if (isAppChallenge(c)) challenge = c;
       const n = field('nonce');
       if (typeof n === 'string') nonce = n;
+      const f = field('from');
+      if (typeof f === 'string') from = f;
     } catch {
       appRedirect = null;
     }
@@ -40,6 +43,7 @@ export async function GET(request: Request): Promise<Response> {
     // Only a handle proven to be theirs is kept; a failure here must not block sign-in.
     const handleName = await handleOf(oauth, session.did);
     await upsertActor(db, session.did, { handle: handleName });
+    await touchMember(db, session.did, from);
     // Their name and picture, and what they already have, at the same time and inside a time limit:
     // sign-in never waits on a large library. What is not read here the indexer brings in, and the
     // feed reads who they follow when it first opens.
@@ -50,11 +54,11 @@ export async function GET(request: Request): Promise<Response> {
 
     if (appRedirect) {
       const back = new URL(appRedirect);
-      await track('sign_in', 'app');
+      await track('sign_in', 'app', 1, session.did);
       back.searchParams.set('code', await createLoginCode(db, session.did, challenge ?? ''));
       return Response.redirect(back, 302);
     }
-    await track('sign_in', 'web');
+    await track('sign_in', 'web', 1, session.did);
     const { token, expiresAt } = await createAppSession(db, session.did);
     const secure = config.publicUrl.startsWith('https://') ? '; Secure' : '';
     const headers = new Headers({ location: `${config.publicUrl}/` });

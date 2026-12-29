@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 export function POST(request: Request, { params }: { params: Promise<{ rkey: string }> }): Promise<Response> {
   return handle(async () => {
     const did = await requireViewer(request);
-    await track('list_add');
+    await track('list_add', '', 1, did);
     const { rkey } = await params;
     const body = await bodyOf(request);
     const fields = typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};

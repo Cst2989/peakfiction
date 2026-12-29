@@ -180,18 +180,37 @@ export const crunchyPreview: Check<CrunchyPreview> = obj<CrunchyPreview>({
 export type UsageSpan = 'week' | 'month' | 'quarter';
 export type UsageReport = {
   by: UsageSpan;
+  /** Today in UTC, as YYYY-MM-DD. */
+  today: string;
   /** The first day of each period, as YYYY-MM-DD. */
   periods: string[];
-  people: { joined: number[]; active: number[]; total: number[] };
-  now: { people: number; entries: number; reviews: number; lists: number; signedIn: number };
-  features: Array<{ event: string; detail: string; counts: number[] }>;
+  goals: Array<{ by: string; target: number; label: string }>;
+  members: { now: number; joined: number[]; active: number[]; returning: number[]; total: number[]; weeklyPace: number };
+  pulse: { day: number; week: number; month: number };
+  now: { entries: number; reviews: number; lists: number };
+  funnel: Array<{ step: string; count: number }>;
+  cohorts: { unit: 'week' | 'month'; rows: Array<{ start: string; size: number; kept: Array<number | null> }> };
+  aha: { eligible: number; kept: number; rows: Array<{ event: string; did: number; didKept: number; not: number; notKept: number }> };
+  habit: { days: number[]; quiet14: number; quiet30: number; oneDay: number };
+  features: Array<{ event: string; members: number; recent: number; repeat: number; counts: number[]; kinds: Array<{ detail: string; counts: number[] }> }>;
+  sources: Array<{ source: string; joined: number; activated: number; returned: number }>;
+  strongest: Array<{ did: string; handle: string | null; displayName: string | null; joined: string; days28: number; activeDays: number; entries: number; reviews: number; lists: number; features: number }>;
 };
 export const usageReport: Check<UsageReport> = obj<UsageReport>({
   by: oneOf<UsageSpan>(['week', 'month', 'quarter']),
+  today: str,
   periods: arr(str),
-  people: obj({ joined: arr(num), active: arr(num), total: arr(num) }),
-  now: obj({ people: num, entries: num, reviews: num, lists: num, signedIn: num }),
-  features: arr(obj({ event: str, detail: str, counts: arr(num) })),
+  goals: arr(obj({ by: str, target: num, label: str })),
+  members: obj({ now: num, joined: arr(num), active: arr(num), returning: arr(num), total: arr(num), weeklyPace: num }),
+  pulse: obj({ day: num, week: num, month: num }),
+  now: obj({ entries: num, reviews: num, lists: num }),
+  funnel: arr(obj({ step: str, count: num })),
+  cohorts: obj({ unit: oneOf<'week' | 'month'>(['week', 'month']), rows: arr(obj({ start: str, size: num, kept: arr(nullable(num)) })) }),
+  aha: obj({ eligible: num, kept: num, rows: arr(obj({ event: str, did: num, didKept: num, not: num, notKept: num })) }),
+  habit: obj({ days: arr(num), quiet14: num, quiet30: num, oneDay: num }),
+  features: arr(obj({ event: str, members: num, recent: num, repeat: num, counts: arr(num), kinds: arr(obj({ detail: str, counts: arr(num) })) })),
+  sources: arr(obj({ source: str, joined: num, activated: num, returned: num })),
+  strongest: arr(obj({ did: str, handle: nullable(str), displayName: nullable(str), joined: str, days28: num, activeDays: num, entries: num, reviews: num, lists: num, features: num })),
 });
 
 /** What the hover card says about a title. `english` only when it differs from the main title. */

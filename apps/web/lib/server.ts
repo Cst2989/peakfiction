@@ -233,8 +233,11 @@ export function idParam(raw: string): number {
   return id;
 }
 
-/** Adds one to today's total for a feature. No account is stored with it, and it never fails the request. */
-export const track = (event: UsageEvent, detail = '', by = 1): Promise<void> => countUse(db(), event, detail, by);
+/**
+ * Adds to today's total for a feature, and when `who` is given notes that this member used it today.
+ * Never fails the request it is called from.
+ */
+export const track = (event: UsageEvent, detail = '', by = 1, who: string | null = null): Promise<void> => countUse(db(), event, detail, by, who);
 
 /**
  * Only for the accounts named in ADMIN_DIDS. Everyone else is told the page does not exist,

@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 export function GET(request: Request, { params }: { params: Promise<{ rkey: string }> }): Promise<Response> {
   return handle(async () => {
     const did = await requireViewer(request);
-    await track('list_suggest');
+    await track('list_suggest', '', 1, did);
     const { rkey } = await params;
     const list = await getList(db(), did, rkey);
     if (!list) throw new HttpError(404, 'No such list');

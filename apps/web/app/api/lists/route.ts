@@ -20,7 +20,7 @@ export function POST(request: Request): Promise<Response> {
   return handle(async () => {
     const did = await requireViewer(request);
     const input = parseListInput(await bodyOf(request));
-    await track('list_create');
+    await track('list_create', '', 1, did);
     const list = await createList(db(), await repoSession(did), input);
     forget(`person:`, 'feed:lists');
     return json({ list });
