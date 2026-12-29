@@ -49,6 +49,14 @@ export function tokenOf(request: Request): { token: string; from: 'cookie' | 'be
   return token ? { token, from: 'cookie' } : null;
 }
 
+// Written once by each fresh copy of the server: how long it took from starting to being able to
+// answer. A first visit that feels slow shows up here in the logs as a large number.
+const boot = globalThis as typeof globalThis & { __pfBoot?: true };
+if (!boot.__pfBoot) {
+  boot.__pfBoot = true;
+  console.log(`server copy ready ${Math.round(process.uptime() * 1000)} ms after start`);
+}
+
 // A small memory inside one server process. It saves trips to the database, which
 // is the slow part of every request. Each copy of the server has its own, so
 // nothing here may be relied on to be fresh: only things that may be a little old go in.

@@ -33,9 +33,11 @@ const securityHeaders = [
 
 const config: NextConfig = {
   headers: async () => [{ source: '/:path*', headers: securityHeaders }],
+  // Nothing is left outside the bundle on purpose. The database driver and the atproto libraries used to be
+  // loaded from node_modules, about a thousand small files that a fresh copy of the server had to open one
+  // by one before answering its first request: six seconds on the host. Bundled, they are a few files.
   // These packages ship TypeScript source.
   transpilePackages: ['@peakfiction/ui', '@peakfiction/tokens', '@peakfiction/catalog', '@peakfiction/server'],
-  serverExternalPackages: ['postgres', '@atproto/oauth-client-node', '@atproto/api', '@atproto/lexicon'],
   // Sign-in on a developer machine must use 127.0.0.1 (atproto rule), so the dev server has to accept it.
   allowedDevOrigins: ['127.0.0.1'],
   // The dev badge covers the first tab of the bottom bar.
