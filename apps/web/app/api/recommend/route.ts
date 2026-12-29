@@ -1,5 +1,5 @@
 import { PICK_GENRES, PICKS_PAGE, loadTagCounts, picksAt, recommendOrder } from '@peakfiction/server';
-import { cached, db, handle, json, publicJson, viewerDid } from '../../../lib/server';
+import { cached, db, handle, json, publicJson, viewerDid, track } from '../../../lib/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,6 +18,8 @@ export function GET(request: Request): Promise<Response> {
     const from = Number(params.get('offset') ?? 0);
     const offset = Number.isSafeInteger(from) && from > 0 ? from : 0;
     const did = await viewerDid(request);
+    // The first page of each choice of filters, so paging down a list does not count again.
+    if (did && offset === 0) await track('picks', [media, genre ? `genre:${genre}` : null, finished ? 'finished' : null].filter(Boolean).join(', '));
     const counts = await cached('tagcounts', 3600, () => loadTagCounts(db()));
     const key = `${did ?? 'anon'}:${media}:${genre ?? ''}:${finished ? 1 : 0}`;
     // The order is worked out once and kept; each page then only reads its own ten titles.

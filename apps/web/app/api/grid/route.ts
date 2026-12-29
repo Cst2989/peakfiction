@@ -1,5 +1,5 @@
 import { GridError, aiSettings, aiUsedToday, claudeReranker, loadTagCounts, recommendFromGrid, takeAiTurn } from '@peakfiction/server';
-import { HttpError, bodyOf, cached, db, handle, json, requireViewer } from '../../../lib/server';
+import { HttpError, bodyOf, cached, db, handle, json, requireViewer, track } from '../../../lib/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,6 +35,8 @@ export function POST(request: Request): Promise<Response> {
     const rerank = ai.apiKey && turn.allowed ? claudeReranker({ apiKey: ai.apiKey, model: ai.model }) : undefined;
     try {
       const answer = await recommendFromGrid(db(), did, media, titles, counts, { seen, rerank });
+      // A first pick, or another after one already shown, and who chose it: our own ranking or the model.
+      await track('grid_pick', `${seen.length > 0 ? 'another pick' : 'first pick'}, ${rerank ? 'ai model' : 'own ranking'}`);
       return json({ ...answer, ai: { enabled: ai.enabled, used: turn.used, limit: ai.limit } });
     } catch (error) {
       if (error instanceof GridError) throw new HttpError(400, error.message);

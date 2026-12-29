@@ -1,5 +1,5 @@
 import { createList, listListsOf, listsHolding, parseListInput } from '@peakfiction/server';
-import { HttpError, bodyOf, db, forget, handle, json, repoSession, requireViewer, viewerDid } from '../../../lib/server';
+import { HttpError, bodyOf, db, forget, handle, json, repoSession, requireViewer, viewerDid, track } from '../../../lib/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,6 +20,7 @@ export function POST(request: Request): Promise<Response> {
   return handle(async () => {
     const did = await requireViewer(request);
     const input = parseListInput(await bodyOf(request));
+    await track('list_create');
     const list = await createList(db(), await repoSession(did), input);
     forget(`person:`, 'feed:lists');
     return json({ list });

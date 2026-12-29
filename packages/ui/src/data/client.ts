@@ -6,8 +6,8 @@ import { STATUSES } from '../components/Status/status';
 import type { Status } from '../components/Status/status';
 import { arr, bool, nullable, num, obj, str } from './check';
 import { challenge, pastChallenge, browsePage, showcase, recommendations, gridAnswer, aiUse, feedList, newsItem, pickedTitle } from './types';
-import { crunchyPreview, libraryFacts, titlePeek } from './types';
-import type { CrunchyPreview, LibraryPage, NewsItem, TitlePeek } from './types';
+import { crunchyPreview, libraryFacts, titlePeek, usageReport } from './types';
+import type { CrunchyPreview, LibraryPage, NewsItem, TitlePeek, UsageReport, UsageSpan } from './types';
 import type { Challenge, PastChallenge, BrowsePage, Showcase, Recommendations, GridAnswer, AiUse, FeedList, PickedTitle } from './types';
 import { activity, community, dataSource, entry, libraryItem, listDetail, listSummary, rankedTitle, sharedEntry, titleDetail, titleSummary, viewer } from './types';
 import type { Community, ListDetail, ListPatch, ListSummary, SharedEntry } from './types';
@@ -68,6 +68,19 @@ export function createClient({ baseUrl, token }: ClientOptions) {
   return {
     async me(): Promise<Viewer | null> {
       return obj({ viewer: nullable(viewer) })(await call('/api/me')).viewer;
+    },
+    /** Who is signed in, and whether they run the site. */
+    async who(): Promise<{ viewer: Viewer | null; admin: boolean }> {
+      const body = await call('/api/me');
+      return { viewer: obj({ viewer: nullable(viewer) })(body).viewer, admin: typeof body === 'object' && body !== null && 'admin' in body && body.admin === true };
+    },
+    /** How the site is used. Only answers for the accounts that run it. */
+    async usage(by: UsageSpan): Promise<UsageReport> {
+      return usageReport(await call(`/api/admin/usage?by=${by}`));
+    },
+    /** Counts one share: where it went and what kind of page it was. Never holds anything up, and a failure is ignored. */
+    shared(where: 'bluesky' | 'x' | 'copy', what: string): void {
+      void call('/api/usage', { method: 'POST', body: { event: 'share', where, what } }).catch(() => {});
     },
     async search(query: string, signal?: AbortSignal): Promise<{ groups: SearchGroup[]; people: Viewer[]; library: Map<number, Status> }> {
       const body = await call(`/api/search?q=${encodeURIComponent(query)}`, { signal });

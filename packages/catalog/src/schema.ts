@@ -1,4 +1,4 @@
-import { bigint, bigserial, boolean, index, integer, jsonb, pgEnum, pgTable, primaryKey, real, smallint, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+import { bigint, bigserial, boolean, date, index, integer, jsonb, pgEnum, pgTable, primaryKey, real, smallint, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
 export const media = pgEnum('media', ['anime', 'manga']);
@@ -139,6 +139,8 @@ export const actor = pgTable('actor', {
   /** Their profile picture, as their own network serves it. */
   avatarUrl: text('avatar_url'),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  /** When we first heard of them: their first sign-in, or their first record seen on the network. */
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const entry = pgTable(
@@ -387,3 +389,17 @@ export const rateHit = pgTable('rate_hit', {
   slot: bigint('slot', { mode: 'number' }).notNull(),
   count: integer('count').notNull().default(0),
 }, (t) => [primaryKey({ columns: [t.key, t.slot] }), index('rate_hit_slot').on(t.slot)]);
+
+/**
+ * How many times a feature was used on one day. Plain totals: no account, address or device is
+ * stored with them, so they say what is used and never who used it.
+ */
+export const usageCount = pgTable('usage_count', {
+  /** The day, in UTC. */
+  day: date('day').notNull(),
+  /** What happened, such as "import". */
+  event: text('event').notNull(),
+  /** Which kind, such as "anilist". Empty when there is only one kind. */
+  detail: text('detail').notNull().default(''),
+  count: integer('count').notNull().default(0),
+}, (t) => [primaryKey({ columns: [t.day, t.event, t.detail] })]);

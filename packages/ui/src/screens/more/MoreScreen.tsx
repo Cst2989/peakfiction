@@ -273,9 +273,22 @@ function About() {
   );
 }
 
+/** Only drawn for the accounts that run the site. */
+function Admin() {
+  const s = useStyles(styles);
+  return (
+    <Section title="Admin">
+      <Text as="p" style={s.small}>How many people use Peak Fiction and which features they use. Only you can see this.</Text>
+      <Box style={s.actions}>
+        <Button size="sm" variant="secondary" href="/admin" testID="more-admin">Open admin</Button>
+      </Box>
+    </Section>
+  );
+}
+
 function MorePage({ topInset }: { topInset?: number; /** A problem from a sign-in that just failed: shown by the welcome page. */ error?: string }) {
   const s = useStyles(styles);
-  const { viewer } = useAppData();
+  const { viewer, admin } = useAppData();
   return (
     <Page testID="screen-more" topInset={topInset}>
       <Text as="h1" style={s.title}>Account</Text>
@@ -289,6 +302,7 @@ function MorePage({ topInset }: { topInset?: number; /** A problem from a sign-i
           {viewer ? <Section title="Import your list"><Import /></Section> : null}
         </Box>
         <Box style={s.aside}>
+          {admin ? <Admin /> : null}
           <Appearance />
           <PastChallenges />
           <Sources />

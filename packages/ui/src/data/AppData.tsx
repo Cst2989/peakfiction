@@ -14,6 +14,8 @@ export type AppData = {
   client: Client;
   /** undefined while we are still finding out; null when signed out. */
   viewer: Viewer | null | undefined;
+  /** True for the accounts that run the site. Only decides what is shown: the server checks again before answering. */
+  admin: boolean;
   /** True when nobody is signed in, and while we are finding out for a browser that was not signed in last time. */
   signedOut: boolean;
   /** Starts sign-in for a handle. Each app does this its own way. */
@@ -69,13 +71,17 @@ export const expectSignIn = (): void => setKnown(true);
 const never = () => () => {};
 export function AppDataProvider({ client, signIn, onSignedOut, siteUrl, children }: AppDataProviderProps) {
   const [viewer, setViewer] = useState<Viewer | null | undefined>(undefined);
+  const [admin, setAdmin] = useState(false);
   const [libraryVersion, setLibraryVersion] = useState(0);
   // One store of fetched pages for the whole app, so a list is still there when the reader comes back to it.
   const [queries] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: 1 } } }));
   const refreshViewer = useCallback(async () => {
     try {
-      setViewer(await client.me());
+      const who = await client.who();
+      setAdmin(who.admin);
+      setViewer(who.viewer);
     } catch {
+      setAdmin(false);
       setViewer(null);
     }
   }, [client]);
@@ -92,6 +98,7 @@ export function AppDataProvider({ client, signIn, onSignedOut, siteUrl, children
     () => ({
       client,
       viewer,
+      admin,
       signedOut,
       signIn,
       refreshViewer,
@@ -106,12 +113,13 @@ export function AppDataProvider({ client, signIn, onSignedOut, siteUrl, children
           await onSignedOut?.();
           forgetLoaded();
           queries.clear();
+          setAdmin(false);
           setViewer(null);
           setLibraryVersion((n) => Math.max(Date.now(), n + 1));
         }
       },
     }),
-    [client, viewer, signedOut, signIn, refreshViewer, libraryVersion, onSignedOut, siteUrl, queries],
+    [client, viewer, admin, signedOut, signIn, refreshViewer, libraryVersion, onSignedOut, siteUrl, queries],
   );
   return <QueryClientProvider client={queries}><Ctx.Provider value={value}><ToastProvider>{children}<TitlePeeks /></ToastProvider></Ctx.Provider></QueryClientProvider>;
 }

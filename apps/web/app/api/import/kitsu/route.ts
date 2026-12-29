@@ -1,5 +1,5 @@
 import { importKitsu } from '@peakfiction/server';
-import { bodyOf, db, handle, json, repoSession, requireViewer } from '../../../../lib/server';
+import { bodyOf, db, handle, json, repoSession, requireViewer, track } from '../../../../lib/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,6 +10,9 @@ export function POST(request: Request): Promise<Response> {
     const body = await bodyOf(request);
     const fields = typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
     const from = typeof fields.offset === 'number' && Number.isSafeInteger(fields.offset) && fields.offset >= 0 ? fields.offset : 0;
-    return json(await importKitsu(db(), await repoSession(did), fields.username, from));
+    const result = await importKitsu(db(), await repoSession(did), fields.username, from);
+    if (from === 0) await track('import', 'kitsu');
+    await track('import_saved', 'kitsu', result.saved);
+    return json(result);
   });
 }

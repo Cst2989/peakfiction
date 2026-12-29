@@ -1,5 +1,5 @@
 import { everyoneStream, followedHere, followsAreStale, listFeed, syncFollows } from '@peakfiction/server';
-import { cached, db, forget, handle, json, repoSession, requireReader, wantsFresh } from '../../../lib/server';
+import { cached, db, forget, handle, json, repoSession, requireReader, wantsFresh, track } from '../../../lib/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,6 +21,8 @@ export function GET(request: Request): Promise<Response> {
     const fresh = await wantsFresh(request);
     const shared = () => cached(`feed:${media ?? 'all'}:${before ?? ''}`, 20, () => everyoneStream(db(), query), { skipRead: fresh });
     const mine = params.get('mine');
+    // The top of the feed, by which choice it was opened with.
+    if (!before) await track('feed', `${mine === 'following' ? 'following' : 'everyone'}, ${media ?? 'anime and manga'}`);
     const did = mine ? reader : null;
     if (!did) {
       const page = await listFeed(db(), { ...query, everyone: await shared() });

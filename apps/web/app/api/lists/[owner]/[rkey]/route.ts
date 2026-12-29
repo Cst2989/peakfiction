@@ -1,5 +1,5 @@
 import { deleteList, findPerson, getList, parseListInput, updateList } from '@peakfiction/server';
-import { HttpError, bodyOf, cached, db, forget, handle, json, repoSession, requireReader, requireViewer, refOf } from '../../../../../lib/server';
+import { HttpError, bodyOf, cached, db, forget, handle, json, repoSession, requireReader, requireViewer, refOf, track } from '../../../../../lib/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,6 +24,7 @@ export function GET(request: Request, { params }: Ctx): Promise<Response> {
 export function PUT(request: Request, { params }: Ctx): Promise<Response> {
   return handle(async () => {
     const did = await requireViewer(request);
+    await track('list_change');
     const { rkey } = await params;
     const body = await bodyOf(request);
     const list = await updateList(db(), await repoSession(did), rkey, (current) => parseListInput(body, current));
@@ -36,6 +37,7 @@ export function PUT(request: Request, { params }: Ctx): Promise<Response> {
 export function DELETE(request: Request, { params }: Ctx): Promise<Response> {
   return handle(async () => {
     const did = await requireViewer(request);
+    await track('list_remove');
     const { rkey } = await params;
     await deleteList(db(), await repoSession(did), rkey);
     forget(`list:${did}:${rkey}`, 'person:', 'feed:lists');

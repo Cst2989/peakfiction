@@ -1,5 +1,5 @@
 import { getGoalOf, isChallengeYear, listChallengers, parseGoalInput, setGoal } from '@peakfiction/server';
-import { HttpError, bodyOf, cached, db, forget, handle, json, repoSession, requireReader, requireViewer, wantsFresh } from '../../../lib/server';
+import { HttpError, bodyOf, cached, db, forget, handle, json, repoSession, requireReader, requireViewer, wantsFresh, track } from '../../../lib/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,6 +28,7 @@ export function GET(request: Request): Promise<Response> {
 export function PUT(request: Request): Promise<Response> {
   return handle(async () => {
     const did = await requireViewer(request);
+    await track('goal_set');
     const year = yearOf(request);
     await setGoal(db(), await repoSession(did), year, parseGoalInput(await bodyOf(request)));
     forget(`challenge:${year}`, 'person:');

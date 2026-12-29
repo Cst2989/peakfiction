@@ -9,7 +9,12 @@ export type Config = {
   allowHttp: boolean;
   /** Deep-link prefixes the phone app may be sent back to after sign-in. */
   appRedirectPrefixes: string[];
+  /** The accounts that may see how the site is used. Empty means nobody. */
+  adminDids: string[];
 };
+
+/** Whether this account runs the site. */
+export const isAdmin = (config: Config, did: string | null): boolean => did !== null && config.adminDids.includes(did);
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const publicUrl = (env.PUBLIC_URL ?? 'http://127.0.0.1:3100').replace(/\/+$/, '');
@@ -22,6 +27,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     // exp:// is Expo Go: any project opened in it could receive the sign-in code, so it is only
     // ever allowed on a developer machine, whatever the setting says.
     appRedirectPrefixes: (env.APP_REDIRECT_PREFIXES || 'peakfiction://,exp://').split(',').map((s) => s.trim()).filter(Boolean).filter((p) => !p.startsWith('exp') || isLoopback(publicUrl)),
+    adminDids: (env.ADMIN_DIDS ?? '').split(',').map((d) => d.trim()).filter((d) => /^did:(plc|web):[A-Za-z0-9._:%-]+$/.test(d)),
   };
 }
 

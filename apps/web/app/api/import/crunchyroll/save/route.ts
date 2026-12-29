@@ -1,6 +1,6 @@
 import { isStatus, saveCrunchyroll } from '@peakfiction/server';
 import type { CrunchyPick } from '@peakfiction/server';
-import { bodyOf, db, forget, handle, json, repoSession, requireViewer } from '../../../../../lib/server';
+import { bodyOf, db, forget, handle, json, repoSession, requireViewer, track } from '../../../../../lib/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,6 +23,8 @@ export function POST(request: Request): Promise<Response> {
     const result = await saveCrunchyroll(db(), await repoSession(did), picks, from);
     // What this person sees next should include what was just added.
     forget('feed:', 'discover:popular', 'person:', 'challenge:', `rec:${did}:`, `news:${did}`);
+    if (from === 0) await track('import', 'extension');
+    await track('import_saved', 'extension', result.saved);
     return json(result);
   });
 }

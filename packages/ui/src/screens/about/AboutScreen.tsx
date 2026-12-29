@@ -12,7 +12,7 @@ export const REPO_URL = 'https://github.com/Cst2989/peakfiction';
 
 const FACTS: ReadonlyArray<{ title: string; body: string }> = [
   { title: 'Free', body: 'No paid tier, and nothing to unlock.' },
-  { title: 'No ads, no trackers', body: 'No analytics either, and we never ask for an email.' },
+  { title: 'No ads, no trackers', body: 'We count how often each feature is used, as plain totals with no account attached. We never ask for an email.' },
   { title: 'Open source', body: 'Public code under AGPL-3.0. Run your own copy if you like.' },
   { title: 'Yours to keep', body: 'Your library is saved in your account, not in ours.' },
 ];
@@ -76,7 +76,7 @@ export function AboutScreen({ topInset }: { topInset?: number }) {
         </Topic>
 
         <Topic title="Privacy">
-          <Text as="p" style={s.text}>We never see your password: you approve access on your own server. We do not ask for an email address, and there are no ads, no analytics and no trackers.</Text>
+          <Text as="p" style={s.text}>We never see your password: you approve access on your own server. We do not ask for an email address, and there are no ads and no trackers. We do count how often each feature is used, such as how many imports ran in a day. Those are plain totals: no account, address or device is stored with them, so they say what is used and never who used it.</Text>
           <Text as="p" style={s.text}>One cookie keeps you signed in, for up to 60 days. To stop abuse, requests are counted by network address for a few minutes and then forgotten.</Text>
           <Text as="p" style={s.text}>Cover images load straight from the sites they belong to, so those sites see that your browser asked for them.</Text>
           <Text as="p" style={s.text}>The pick on the 3x3 page is chosen by an AI model from Anthropic. It is sent the nine titles you picked and a shortlist of candidates. It is not sent your handle or anything else about you.</Text>

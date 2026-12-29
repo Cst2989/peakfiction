@@ -1,5 +1,5 @@
 import { createAppSession, createLoginCode, handleOf, isAllowedAppRedirect, isAppChallenge, isBlocked, refreshProfile, syncRepo, upsertActor } from '@peakfiction/server';
-import { LOGIN_COOKIE, SESSION_COOKIE, app, cookieOf } from '../../../../lib/server';
+import { LOGIN_COOKIE, SESSION_COOKIE, app, cookieOf, track } from '../../../../lib/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,9 +50,11 @@ export async function GET(request: Request): Promise<Response> {
 
     if (appRedirect) {
       const back = new URL(appRedirect);
+      await track('sign_in', 'app');
       back.searchParams.set('code', await createLoginCode(db, session.did, challenge ?? ''));
       return Response.redirect(back, 302);
     }
+    await track('sign_in', 'web');
     const { token, expiresAt } = await createAppSession(db, session.did);
     const secure = config.publicUrl.startsWith('https://') ? '; Secure' : '';
     const headers = new Headers({ location: `${config.publicUrl}/` });

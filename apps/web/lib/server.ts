@@ -2,8 +2,8 @@
 // and who is asking. One of each per server process.
 import { connect } from '@peakfiction/catalog';
 import type { Db } from '@peakfiction/catalog';
-import { InputError, InvalidRecordError, NeedsNewSignInError, NotFoundError, createOAuthClient, loadConfig, sessionDid, takeHit } from '@peakfiction/server';
-import type { Config } from '@peakfiction/server';
+import { InputError, InvalidRecordError, NeedsNewSignInError, NotFoundError, countUse, createOAuthClient, isAdmin, loadConfig, sessionDid, takeHit } from '@peakfiction/server';
+import type { Config, UsageEvent } from '@peakfiction/server';
 
 type OAuthClient = ReturnType<typeof createOAuthClient>;
 const globals = globalThis as typeof globalThis & { __pf?: { db: Db; config: Config; oauth: OAuthClient } };
@@ -231,4 +231,17 @@ export function idParam(raw: string): number {
   const id = Number(raw);
   if (!/^\d{1,15}$/.test(raw) || !Number.isSafeInteger(id) || id < 1) throw new HttpError(404, 'No such title');
   return id;
+}
+
+/** Adds one to today's total for a feature. No account is stored with it, and it never fails the request. */
+export const track = (event: UsageEvent, detail = '', by = 1): Promise<void> => countUse(db(), event, detail, by);
+
+/**
+ * Only for the accounts named in ADMIN_DIDS. Everyone else is told the page does not exist,
+ * so the address says nothing about what is behind it.
+ */
+export async function requireAdmin(request: Request): Promise<string> {
+  const did = await viewerDid(request);
+  if (!isAdmin(loadConfig(), did) || did === null) throw new HttpError(404, 'Not found');
+  return did;
 }

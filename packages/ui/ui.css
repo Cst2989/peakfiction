@@ -643,6 +643,30 @@ body { display: flex; flex-direction: column; }
 @media (min-width: 1024px) { .AboutScreen_close { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--space-6); padding: var(--space-6); } }
 @media (min-width: 1024px) { .AboutScreen_closeText { flex: 1 1 0%; } }
 
+/* AdminScreen */
+.AdminScreen_head { gap: var(--space-4); }
+.AdminScreen_title { font-family: var(--font-display); font-size: 1.75rem; line-height: 1.1428571428571428; font-weight: 700; letter-spacing: -0.01em; color: var(--ink); }
+.AdminScreen_lead { font-family: var(--font-sans); font-size: 0.9375rem; line-height: 1.4666666666666666; font-weight: 500; letter-spacing: normal; color: var(--ink-muted); max-width: var(--measure); }
+.AdminScreen_sections { gap: var(--space-6); }
+.AdminScreen_tiles { flex-direction: row; flex-wrap: wrap; gap: var(--space-3); }
+.AdminScreen_tile { flex-basis: 30%; flex-grow: 1; gap: var(--space-1); padding: var(--space-4); border-radius: var(--radius-md); background-color: var(--surface-raised); }
+.AdminScreen_tileNumber { font-family: var(--font-display); font-size: 1.75rem; line-height: 1.1428571428571428; font-weight: 700; letter-spacing: -0.01em; color: var(--ink); }
+.AdminScreen_tileLabel { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink-muted); }
+.AdminScreen_table { border-radius: var(--radius-md); border-width: 1px; border-color: var(--line); background-color: var(--surface); }
+.AdminScreen_row { flex-direction: row; align-items: center; gap: var(--space-3); padding-block: var(--space-3); padding-inline: var(--space-4); border-top-width: 1px; border-color: var(--line); }
+.AdminScreen_headRow { flex-direction: row; align-items: center; gap: var(--space-3); padding-block: var(--space-3); padding-inline: var(--space-4); }
+.AdminScreen_name { flex: 1 1 0%; min-width: 0px; font-family: var(--font-sans); font-size: 0.875rem; line-height: 1.4285714285714286; font-weight: 800; letter-spacing: normal; color: var(--ink); }
+.AdminScreen_kind { flex: 1 1 0%; min-width: 0px; font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink-muted); padding-inline-start: var(--space-4); }
+.AdminScreen_colName { flex: 1 1 0%; min-width: 0px; font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink-faint); }
+.AdminScreen_col { flex-basis: 18%; font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink-faint); text-align: end; }
+.AdminScreen_number { flex-basis: 18%; font-family: var(--font-sans); font-size: 0.875rem; line-height: 1.4285714285714286; font-weight: 800; letter-spacing: normal; color: var(--ink); text-align: end; }
+.AdminScreen_quiet { flex-basis: 18%; font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink-muted); text-align: end; }
+.AdminScreen_note { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink-muted); max-width: var(--measure); }
+@media (min-width: 1024px) { .AdminScreen_tile { flex-basis: 15%; } }
+@media (min-width: 1024px) { .AdminScreen_col { flex-basis: 14%; } }
+@media (min-width: 1024px) { .AdminScreen_number { flex-basis: 14%; } }
+@media (min-width: 1024px) { .AdminScreen_quiet { flex-basis: 14%; } }
+
 /* BrowseScreen */
 .BrowseScreen_back { flex-direction: row; }
 .BrowseScreen_head { gap: var(--space-1); }

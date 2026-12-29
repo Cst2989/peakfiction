@@ -1,5 +1,5 @@
 import { importMal } from '@peakfiction/server';
-import { HttpError, bodyOf, db, handle, json, repoSession, requireViewer } from '../../../../lib/server';
+import { HttpError, bodyOf, db, handle, json, repoSession, requireViewer, track } from '../../../../lib/server';
 
 const MAX_CHARS = 12_000_000;
 
@@ -13,6 +13,10 @@ export function POST(request: Request): Promise<Response> {
     if (xml.length > MAX_CHARS) throw new HttpError(413, 'That file is too large');
     if (!xml.includes('<myanimelist>')) throw new HttpError(400, 'That does not look like a MyAnimeList export');
     const from = typeof body === 'object' && body !== null && 'offset' in body && typeof body.offset === 'number' && Number.isSafeInteger(body.offset) && body.offset >= 0 ? body.offset : 0;
-    return json(await importMal(db(), await repoSession(did), xml, from));
+    const result = await importMal(db(), await repoSession(did), xml, from);
+    // One import is many requests: the first one counts the import, each one counts what it saved.
+    if (from === 0) await track('import', 'myanimelist');
+    await track('import_saved', 'myanimelist', result.saved);
+    return json(result);
   });
 }

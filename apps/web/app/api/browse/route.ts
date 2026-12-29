@@ -1,5 +1,5 @@
 import { browseTerm, browseTitles } from '@peakfiction/server';
-import { HttpError, cached, db, handle, publicJson } from '../../../lib/server';
+import { HttpError, cached, db, handle, publicJson, track } from '../../../lib/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,6 +16,8 @@ export function GET(request: Request): Promise<Response> {
     if (!by) throw new HttpError(400, 'Say which tag or creator.');
     const media = params.get('media') === 'anime' ? 'anime' as const : 'manga' as const;
     const offset = Number(params.get('offset') ?? 0) || 0;
+    // Which tag was opened; a creator is counted without their name.
+    if (offset === 0) await track('browse', tag ? `tag:${tag}` : 'creator');
     const key = `browse:${tag ? 't' : 'c'}:${(tag ?? creator ?? '').toLowerCase()}:${media}:${offset}`;
     return publicJson(await cached(key, 600, () => browseTitles(db(), by, { media, offset })), 600);
   });

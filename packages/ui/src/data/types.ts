@@ -176,6 +176,24 @@ export const crunchyPreview: Check<CrunchyPreview> = obj<CrunchyPreview>({
   unmatched: arr(str),
 });
 
+/** How the site is used, for the person who runs it. One number per period, oldest first; the last period is the one we are in. */
+export type UsageSpan = 'week' | 'month' | 'quarter';
+export type UsageReport = {
+  by: UsageSpan;
+  /** The first day of each period, as YYYY-MM-DD. */
+  periods: string[];
+  people: { joined: number[]; active: number[]; total: number[] };
+  now: { people: number; entries: number; reviews: number; lists: number; signedIn: number };
+  features: Array<{ event: string; detail: string; counts: number[] }>;
+};
+export const usageReport: Check<UsageReport> = obj<UsageReport>({
+  by: oneOf<UsageSpan>(['week', 'month', 'quarter']),
+  periods: arr(str),
+  people: obj({ joined: arr(num), active: arr(num), total: arr(num) }),
+  now: obj({ people: num, entries: num, reviews: num, lists: num, signedIn: num }),
+  features: arr(obj({ event: str, detail: str, counts: arr(num) })),
+});
+
 /** What the hover card says about a title. `english` only when it differs from the main title. */
 export type TitlePeek = { title: string; english: string | null; description: string | null; media: Media; format: string; year: number | null; total: number | null; /** The catalog's word for where its release stands, such as "upcoming". */ status: string; genres: string[]; /** Out of 10, from other sites. */ score: number | null };
 export const titlePeek: Check<TitlePeek> = obj<TitlePeek>({ title: str, english: nullable(str), description: nullable(str), media, format: str, year: nullable(num), total: nullable(num), status: str, genres: arr(str), score: nullable(num) });

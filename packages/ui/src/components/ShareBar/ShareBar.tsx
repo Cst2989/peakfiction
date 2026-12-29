@@ -25,16 +25,20 @@ export type ShareBarProps = {
  */
 export function ShareBar({ text, path, primary, size = 'sm', testID = 'share' }: ShareBarProps) {
   const s = useStyles(styles);
-  const { shareUrl } = useAppData();
+  const { shareUrl, client, viewer } = useAppData();
+  // What kind of page this is, from its address: counted with the share, never the page itself.
+  const what = /^\/(title|list|review|profile)\//.exec(path)?.[1] ?? 'page';
+  const count = (where: 'bluesky' | 'x' | 'copy') => { if (viewer) client.shared(where, what); };
   const [note, setNote] = useState<string | null>(null);
   const url = shareUrl(path);
   const copy = () => {
+    count('copy');
     void copyLink(url).then((outcome) => setNote(outcome === 'copied' ? 'Link copied' : outcome === 'failed' ? `Could not copy. The link is ${url}` : null));
   };
   return (
     <Box style={s.root} testID={testID}>
-      <Button size={size} icon="bluesky" variant={primary ? 'primary' : 'secondary'} onPress={() => openExternal(`https://bsky.app/intent/compose?text=${encodeURIComponent(`${text} ${url}`)}`)} testID={`${testID}-bluesky`}>Bluesky</Button>
-      <Button size={size} icon="x" variant="secondary" onPress={() => openExternal(`https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`)} label="Share on X" testID={`${testID}-x`}>X</Button>
+      <Button size={size} icon="bluesky" variant={primary ? 'primary' : 'secondary'} onPress={() => { count('bluesky'); openExternal(`https://bsky.app/intent/compose?text=${encodeURIComponent(`${text} ${url}`)}`); }} testID={`${testID}-bluesky`}>Bluesky</Button>
+      <Button size={size} icon="x" variant="secondary" onPress={() => { count('x'); openExternal(`https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`); }} label="Share on X" testID={`${testID}-x`}>X</Button>
       <Button size={size} icon="link" variant="secondary" onPress={copy} testID={`${testID}-copy`}>Copy link</Button>
       {note ? <Text style={s.note} live="polite" testID={`${testID}-note`}>{note}</Text> : null}
     </Box>

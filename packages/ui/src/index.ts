@@ -49,6 +49,7 @@ export type { Client } from './data/client';
 export type * from './data/types';
 export { CrunchyrollScreen } from './screens/crunchyroll/CrunchyrollScreen';
 export { MoreScreen } from './screens/more/MoreScreen';
+export { AdminScreen } from './screens/admin/AdminScreen';
 export { AboutScreen, REPO_URL } from './screens/about/AboutScreen';
 export { WelcomeScreen } from './screens/welcome/WelcomeScreen';
 export { ListScreen } from './screens/list/ListScreen';
