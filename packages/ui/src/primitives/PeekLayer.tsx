@@ -12,6 +12,8 @@ type At = { rest: string; left: number; top: number | null; bottom: number | nul
 
 const WIDTH = 340;
 const GAP = 8;
+/** How far under the pointer the card starts, so the arrow does not sit on its first line. */
+const BELOW_POINTER = 20;
 /** About as tall as a card gets: a two-line name, a second name and seven lines of text. */
 const TALLEST = 260;
 /** How long the pointer must rest before the card opens, so sweeping across a list opens nothing. */
@@ -19,7 +21,7 @@ const REST_MS = 400;
 
 /**
  * Web: watches the whole page for the pointer (or keyboard focus) resting on a link of one kind,
- * and holds a card beside the row that link is in. One layer serves every screen, so no list
+ * and holds a card just under the pointer. One layer serves every screen, so no list
  * has to know about it. The card never takes the pointer, so it cannot get in the way of a click.
  */
 export function PeekLayer({ prefix, children }: PeekLayerProps) {
@@ -27,6 +29,7 @@ export function PeekLayer({ prefix, children }: PeekLayerProps) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const current = useRef<Element | null>(null);
   const shown = useRef(false);
+  const pointer = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia('(hover: hover)').matches) return undefined;
@@ -39,7 +42,9 @@ export function PeekLayer({ prefix, children }: PeekLayerProps) {
     // A scroll moves the row away from an open card, so the card goes. A card still waiting to open is
     // left to open: it measures the row when it opens, and pages often scroll a little while settling.
     const onScroll = () => { if (shown.current) close(); };
+    const onMove = (event: MouseEvent) => { pointer.current = { x: event.clientX, y: event.clientY }; };
     const onOver = (event: Event) => {
+      if (event instanceof MouseEvent) onMove(event);
       const target = event.target instanceof Element ? event.target : null;
       if (!target) return;
       // The row the pointer is in, and the link of our kind inside it. Outside a row, the link itself.
@@ -54,23 +59,20 @@ export function PeekLayer({ prefix, children }: PeekLayerProps) {
       timer.current = setTimeout(() => {
         if (!anchor.isConnected) return;
         shown.current = true;
-        const box = anchor.getBoundingClientRect();
-        const roomy = (space: number) => space >= WIDTH + GAP * 2;
-        // Beside the row, level with it, so the card covers neither the row nor its neighbours in the list:
-        // to the right when there is room, otherwise to the left.
-        if (roomy(window.innerWidth - box.right) || roomy(box.left)) {
-          const left = roomy(window.innerWidth - box.right) ? box.right + GAP : box.left - GAP - WIDTH;
-          // Near the foot of the window the card grows upward from the row's bottom edge instead.
-          const low = window.innerHeight - box.top < TALLEST + GAP;
-          setAt({ rest, left, top: low ? null : Math.max(GAP, box.top), bottom: low ? Math.max(GAP, window.innerHeight - box.bottom) : null });
-          return;
-        }
-        // No room on either side (a narrow window): below the row, or above it near the foot.
-        const left = Math.max(GAP, Math.min(box.left, window.innerWidth - WIDTH - GAP));
-        const below = window.innerHeight - box.bottom > TALLEST;
-        setAt({ rest, left, top: below ? box.bottom + GAP : null, bottom: below ? null : window.innerHeight - box.top + GAP });
+        // Straight under the pointer, where the reader is looking. From the keyboard there is no pointer,
+        // so under the focused link instead.
+        const box = link.getBoundingClientRect();
+        const byPointer = event.type === 'mouseover' && pointer.current !== null;
+        const x = byPointer && pointer.current ? pointer.current.x : box.left;
+        const under = byPointer && pointer.current ? pointer.current.y + BELOW_POINTER : box.bottom + GAP;
+        const over = byPointer && pointer.current ? pointer.current.y - GAP : box.top - GAP;
+        const left = Math.max(GAP, Math.min(x, window.innerWidth - WIDTH - GAP));
+        // Above instead, only when the card would run off the foot of the window.
+        const fits = window.innerHeight - under > TALLEST;
+        setAt({ rest, left, top: fits ? under : null, bottom: fits ? null : window.innerHeight - over });
       }, REST_MS);
     };
+    document.addEventListener('mousemove', onMove, { passive: true });
     document.addEventListener('mouseover', onOver);
     document.addEventListener('focusin', onOver);
     document.addEventListener('focusout', close);
@@ -79,6 +81,7 @@ export function PeekLayer({ prefix, children }: PeekLayerProps) {
     document.addEventListener('click', close, true);
     return () => {
       close();
+      document.removeEventListener('mousemove', onMove);
       document.removeEventListener('mouseover', onOver);
       document.removeEventListener('focusin', onOver);
       document.removeEventListener('focusout', close);
