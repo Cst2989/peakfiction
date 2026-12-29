@@ -1,4 +1,5 @@
 'use client';
+import { BackButton } from '../../components/BackButton/BackButton';
 import { Avatar } from '../../components/Avatar/Avatar';
 import { Button } from '../../components/Button/Button';
 import { CoverArt } from '../../components/CoverArt/CoverArt';
@@ -24,13 +25,13 @@ export function shareTextOf({ person, title, entry }: SharedEntry, own: boolean)
 }
 
 /** One person's score and review of one title, on a page of its own so it can be shared. */
-function ReviewPage({ owner, id, topInset, onBack }: { owner: string; id: number; topInset?: number; /** Phone app: shows a Back button. */ onBack?: () => void }) {
+function ReviewPage({ owner, id, topInset }: { owner: string; id: number; topInset?: number }) {
   const s = useStyles(styles);
   const { client, viewer, libraryVersion } = useAppData();
   const loaded = useLoad(() => client.review(owner, id), [owner, id, libraryVersion], `review:${owner.toLowerCase()}:${id}`);
   return (
     <Page testID="screen-review" topInset={topInset}>
-      {onBack ? <Box style={s.back}><Button variant="ghost" size="sm" onPress={onBack} testID="back">Back</Button></Box> : null}
+      <BackButton to="/" />
       {loaded.state === 'loading' ? <Skeleton kind="title" label="Loading this review" testID="review-loading" /> : null}
       {loaded.state === 'error' ? (
         <>

@@ -14,5 +14,5 @@ export { copyLink, currentOrigin, openExternal, shareLink } from './share';
 export type { ShareOutcome } from './share';
 export { FilePicker } from './FilePicker';
 export { listenForExtension } from './inbox';
-export { LinkProvider, useNavigate } from './LinkProvider';
+export { LinkProvider, useBack, useNavigate } from './LinkProvider';
 export type { A11yProps, BoxProps, IconName, IconProps, LinkComponentProps, EndReachedProps, OverlayProps, PictureProps, PulseProps, PressableProps, TextInputProps, TextProps } from './types';

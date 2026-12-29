@@ -1,4 +1,5 @@
 'use client';
+import { BackButton } from '../../components/BackButton/BackButton';
 import { useEffect, useState } from 'react';
 import { Button } from '../../components/Button/Button';
 import { Choice, ChoiceGroup } from '../../components/Choice/Choice';
@@ -430,7 +431,7 @@ function showAddress(path: string): void {
   if (w.location.pathname !== path && /^\/title\/\d+/.test(w.location.pathname)) w.history.replaceState(w.history.state ?? null, '', `${path}${w.location.search ?? ''}${w.location.hash ?? ''}`);
 }
 
-export function TitleScreen({ id, topInset, onBack }: { id: number; topInset?: number; /** Phone app: shows a Back button, since there is no browser one. */ onBack?: () => void }) {
+export function TitleScreen({ id, topInset }: { id: number; topInset?: number }) {
   const s = useStyles(styles);
   const { client, viewer, signedOut, libraryVersion } = useAppData();
   const navigate = useNavigate();
@@ -446,7 +447,7 @@ export function TitleScreen({ id, topInset, onBack }: { id: number; topInset?: n
 
   return (
     <Page testID="screen-title" topInset={topInset}>
-      {onBack ? <Box style={s.back}><Button variant="ghost" size="sm" onPress={onBack} testID="back">Back</Button></Box> : null}
+      <BackButton to="/" />
       {loaded.state === 'loading' ? <TitleSkeleton /> : null}
       {loaded.state === 'error' ? (
         <Box style={s.main}>

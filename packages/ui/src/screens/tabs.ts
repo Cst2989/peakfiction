@@ -11,3 +11,14 @@ export const TABS = [
 
 export type TabKey = (typeof TABS)[number]['key'];
 export const tabByKey = (key: TabKey) => TABS.find((x) => x.key === key)!;
+
+/** Which menu item is lit for an address. A page outside the five lights the one it belongs under. */
+export function tabFor(pathname: string): TabKey {
+  const exact = TABS.find((tab) => tab.href === pathname);
+  if (exact) return exact.key;
+  if (pathname.startsWith('/discover/')) return 'discover';
+  if (pathname.startsWith('/title/')) return 'search';
+  if (pathname.startsWith('/list/')) return 'my-fiction';
+  if (pathname === '/about' || pathname === '/admin' || pathname.startsWith('/import/')) return 'more';
+  return 'home';
+}

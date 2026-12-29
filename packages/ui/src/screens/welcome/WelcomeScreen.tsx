@@ -106,7 +106,7 @@ export function WelcomeScreen({ topInset, error, showcase }: WelcomeProps) {
       <Box as="section" style={s.hero}>
         <Box style={s.lead}>
           <Text as="h1" style={s.title}>Track your anime and manga. The list stays yours.</Text>
-          <Text as="p" style={s.body}>Keep your place in everything you watch and read, score it, review it, and find what to start next. Your library is saved in your own Bluesky account, not in ours. Free, with no ads and no tracking.</Text>
+          <Text as="p" style={s.body}>Keep your place in everything you watch and read, score it, review it, and find what to start next. Your library is saved in your own Bluesky account, not in ours. Free, with no ads, and nothing about you sold or shared.</Text>
           <Box style={s.card} testID="welcome-sign-in">
             <Text as="h2" style={s.cardTitle}>Sign in with Bluesky</Text>
             <SignInForm error={error} />

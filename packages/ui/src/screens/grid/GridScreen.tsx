@@ -1,4 +1,5 @@
 'use client';
+import { BackButton } from '../../components/BackButton/BackButton';
 import { useState } from 'react';
 import { Button } from '../../components/Button/Button';
 import { Choice, ChoiceGroup } from '../../components/Choice/Choice';
@@ -143,7 +144,7 @@ function aiNote(ai: AiUse): string | null {
  * My 3x3: put nine anime or nine manga from your own library on a board and get one title
  * to try next. Asking again gives another.
  */
-function GridPage({ topInset, onBack }: { topInset?: number; /** Phone app: shows a Back button. */ onBack?: () => void }) {
+function GridPage({ topInset }: { topInset?: number }) {
   const s = useStyles(styles, { picked: false });
   const { client, viewer } = useAppData();
   const [media, setMedia] = useState<Media>(kept.media);
@@ -196,11 +197,7 @@ function GridPage({ topInset, onBack }: { topInset?: number; /** Phone app: show
   const cells = Array.from({ length: SIZE }, (_, i) => (onBoard[i] !== undefined ? byId.get(onBoard[i]) ?? null : null));
   return (
     <Page testID="screen-grid" topInset={topInset}>
-      <Box style={s.back}>
-        {onBack
-          ? <Button variant="ghost" size="sm" onPress={onBack} testID="back">Back</Button>
-          : <Button variant="ghost" size="sm" href="/discover" testID="back-discover">Discover</Button>}
-      </Box>
+      <BackButton to="/discover" />
       <Box style={s.head}>
         <Text as="h1" style={s.title}>My 3x3</Text>
         <Text as="p" style={s.lead}>Nine you love go in. One to try next comes out.</Text>

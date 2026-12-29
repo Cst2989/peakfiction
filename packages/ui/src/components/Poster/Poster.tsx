@@ -12,9 +12,9 @@ export type PosterProps = { title: string; meta: string; cover?: string | null; 
 export function Poster({ title, meta, cover, href }: PosterProps) {
   const s = useStyles(styles);
   return (
-    <Box as="li">
+    <Box as="li" style={s.item}>
       <Pressable style={s.root} href={href} label={title}>
-        <CoverArt title={title} src={cover} size="md" />
+        <CoverArt title={title} src={cover} size="fill" />
         <Box style={s.text}>
           <Text style={s.title} numberOfLines={2}>{title}</Text>
           <Text style={s.meta} numberOfLines={1}>{meta}</Text>

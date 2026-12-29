@@ -17,7 +17,8 @@ export const styles = defineStyles('Section', {
 
 export const linkStyles = defineStyles('SectionLink', {
   slots: {
-    root: { flexDirection: 'row', alignItems: 'center' },
+    // Tall enough to hit with a thumb, though the words are small.
+    root: { flexDirection: 'row', alignItems: 'center', minHeight: t.space[6], paddingInlineStart: t.space[3] },
     label: { textStyle: 'body-sm', color: t.color.inkMuted },
   },
   states: { hovered: { label: { color: t.color.ink } } },

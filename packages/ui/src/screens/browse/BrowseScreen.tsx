@@ -1,4 +1,5 @@
 'use client';
+import { BackButton } from '../../components/BackButton/BackButton';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '../../components/Button/Button';
@@ -23,7 +24,7 @@ const proper = (text: string): string => (text === text.toLowerCase() ? text.rep
  * Everything that shares a tag, or was made by one person or studio, the most widely known
  * first. Reached from the chips on a title's page.
  */
-function BrowsePage({ by, value, topInset, onBack }: { by: 'tag' | 'creator'; value: string; topInset?: number; /** Phone app: shows a Back button. */ onBack?: () => void }) {
+function BrowsePage({ by, value, topInset }: { by: 'tag' | 'creator'; value: string; topInset?: number }) {
   const s = useStyles(styles);
   const { client } = useAppData();
   const [picked, setPicked] = useState<Media | null>(null);
@@ -53,11 +54,7 @@ function BrowsePage({ by, value, topInset, onBack }: { by: 'tag' | 'creator'; va
   const tabs = counts ? ([['anime', 'Anime'], ['manga', 'Manga']] as const).filter(([k]) => counts[k] > 0).map(([key, label]) => ({ key, label, count: counts[key] })) : [];
   return (
     <Page testID="screen-browse" topInset={topInset}>
-      <Box style={s.back}>
-        {onBack
-          ? <Button variant="ghost" size="sm" onPress={onBack} testID="back">Back</Button>
-          : <Button variant="ghost" size="sm" href="/discover" testID="back-discover">Discover</Button>}
-      </Box>
+      <BackButton to="/discover" />
       <Box style={s.head}>
         <Text style={s.kind}>{by === 'tag' ? 'Tag' : 'Made by'}</Text>
         <Text as="h1" style={s.name} testID="browse-name">{name}</Text>

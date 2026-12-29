@@ -1,4 +1,5 @@
 'use client';
+import { BackButton } from '../../components/BackButton/BackButton';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Choice, ChoiceGroup } from '../../components/Choice/Choice';
@@ -322,6 +323,7 @@ function AdminPage({ topInset }: { topInset?: number }) {
   if (viewer !== undefined && !admin) return <Page testID="screen-admin" topInset={topInset}><ErrorPanel kind="missing" title="This page does not exist" message="Check the address, or go back to Home." testID="admin-missing" /></Page>;
   return (
     <Page testID="screen-admin" topInset={topInset}>
+      <BackButton to="/more" />
       <Box style={s.head}>
         <Text as="h1" style={s.title}>Admin</Text>
         <Text as="p" style={s.lead}>Are we growing, do people stay, and what makes them stay. Only you can open this page.</Text>

@@ -2,13 +2,14 @@ import { JetBrainsMono_500Medium, JetBrainsMono_700Bold, JetBrainsMono_800ExtraB
 import { Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold, Manrope_800ExtraBold } from '@expo-google-fonts/manrope';
 import { Unbounded_600SemiBold, Unbounded_700Bold, Unbounded_800ExtraBold } from '@expo-google-fonts/unbounded';
 import { useFonts } from 'expo-font';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, usePathname, useRouter } from 'expo-router';
 import type { Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SecureStore from 'expo-secure-store';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { View } from 'react-native';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '@peakfiction/tokens';
-import { LinkProvider, THEME_STORAGE_KEY, ThemeProvider, useThemeId } from '@peakfiction/ui';
+import { AppShell, LinkProvider, MainNav, TABS, THEME_STORAGE_KEY, ThemeProvider, tabFor, useBreakpoint, useThemeId } from '@peakfiction/ui';
 import type { ThemeChoice } from '@peakfiction/ui';
 import { SessionProvider } from '../session';
 
@@ -29,12 +30,32 @@ function saveTheme(choice: ThemeChoice): void {
 function Screens() {
   const router = useRouter();
   const theme = useThemeId();
+  const pathname = usePathname();
+  const insets = useSafeAreaInsets();
+  const topBar = useBreakpoint() === 'lg';
+  const back = (fallback: string) => (router.canGoBack() ? router.back() : router.replace(fallback as Href));
   return (
-    <LinkProvider navigate={(href) => router.push(href as Href)}>
+    <LinkProvider navigate={(href) => router.push(href as Href)} back={back}>
       <SessionProvider>
         <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />
-        {/* Screens outside the tabs would otherwise get the navigator's own light background. */}
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors[theme].bg } }} />
+        {/* The menu sits outside the navigator, so it stays on every screen, not only the five it lists.
+            The space under the clock is kept here too: content scrolls below it, never behind it. */}
+        <View style={{ flex: 1, backgroundColor: colors[theme].bg, paddingTop: topBar ? 0 : insets.top }}>
+          <AppShell
+            nav={(
+              <MainNav
+                items={TABS}
+                current={tabFor(pathname)}
+                onSelect={(key) => router.navigate((TABS.find((tab) => tab.key === key)?.href ?? '/') as Href)}
+                bottomInset={topBar ? 0 : insets.bottom}
+                topInset={topBar ? insets.top : 0}
+              />
+            )}
+          >
+            {/* Screens outside the tabs would otherwise get the navigator's own light background. */}
+            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors[theme].bg } }} />
+          </AppShell>
+        </View>
       </SessionProvider>
     </LinkProvider>
   );

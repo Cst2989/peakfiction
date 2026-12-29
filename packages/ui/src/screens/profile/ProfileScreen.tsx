@@ -1,4 +1,5 @@
 'use client';
+import { BackButton } from '../../components/BackButton/BackButton';
 import { useEffect, useState } from 'react';
 import { Avatar } from '../../components/Avatar/Avatar';
 import { Button } from '../../components/Button/Button';
@@ -23,7 +24,7 @@ import { styles } from './ProfileScreen.styles';
 type Filter = 'all' | Status;
 
 /** Someone's library, as anyone can see it. Their entries are public records in their own account. */
-function ProfilePage({ handle, topInset, onBack }: { handle: string; topInset?: number; /** Phone app: shows a Back button. */ onBack?: () => void }) {
+function ProfilePage({ handle, topInset }: { handle: string; topInset?: number }) {
   const s = useStyles(styles);
   const { viewer } = useAppData();
   const [filter, setFilter] = useState<Filter>('all');
@@ -46,7 +47,7 @@ function ProfilePage({ handle, topInset, onBack }: { handle: string; topInset?: 
   const facts = [`${total} ${total === 1 ? 'title' : 'titles'}`, average !== null ? `average score ${average.toFixed(1)}` : null, peaks > 0 ? `${peaks} rated Peak` : null].filter(Boolean).join(' · ');
   return (
     <Page testID="screen-profile" topInset={topInset}>
-      {onBack ? <Box style={s.back}><Button variant="ghost" size="sm" onPress={onBack} testID="back">Back</Button></Box> : null}
+      <BackButton to="/" />
       {loaded.state === 'loading' && !shown ? <Skeleton kind="rows" count={8} cover="sm" label="Loading this library" testID="profile-loading" /> : null}
       {loaded.state === 'error' && !shown ? (
         <>

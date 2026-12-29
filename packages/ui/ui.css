@@ -95,6 +95,9 @@ body { display: flex; flex-direction: column; }
 .Avatar_root { width: var(--avatar-md); height: var(--avatar-md); border-radius: var(--radius-pill); background-color: var(--surface-raised); align-items: center; justify-content: center; overflow: hidden; }
 .Avatar_initial { font-family: var(--font-sans); font-size: 0.875rem; line-height: 1.4285714285714286; font-weight: 800; letter-spacing: normal; color: var(--ink); }
 
+/* BackButton */
+.BackButton_root { flex-direction: row; }
+
 /* Button */
 .Button_root { min-height: var(--touch-min); padding-inline: var(--space-4); border-radius: var(--radius-md); border-width: var(--border-control); border-color: transparent; flex-direction: row; align-items: center; justify-content: center; gap: var(--space-2); }
 .Button_label { font-family: var(--font-sans); font-size: 0.875rem; line-height: 1.4285714285714286; font-weight: 800; letter-spacing: normal; color: var(--ink); }
@@ -345,13 +348,16 @@ body { display: flex; flex-direction: column; }
 @media (hover: hover) { .PickRow_root:hover .PickRow_title { color: var(--summit); } }
 
 /* PosterGrid */
-.PosterGrid_root { flex-direction: row; flex-wrap: wrap; gap: var(--space-4); }
+.PosterGrid_root { flex-direction: row; flex-wrap: wrap; gap: var(--space-3); }
+@media (min-width: 768px) { .PosterGrid_root { gap: var(--space-4); } }
 
 /* Poster */
-.Poster_root { width: var(--cover-w-md); gap: var(--space-2); }
+.Poster_item { width: 30%; }
+.Poster_root { gap: var(--space-2); }
 .Poster_text { gap: var(--space-1); }
 .Poster_title { font-family: var(--font-sans); font-size: 0.875rem; line-height: 1.4285714285714286; font-weight: 800; letter-spacing: normal; color: var(--ink); }
 .Poster_meta { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink-muted); }
+@media (min-width: 768px) { .Poster_item { width: var(--cover-w-md); } }
 @media (hover: hover) { .Poster_root:hover .Poster_title { color: var(--summit); } }
 
 /* ProgressBar */
@@ -411,7 +417,7 @@ body { display: flex; flex-direction: column; }
 .SearchField_input { flex: 1 1 0%; min-height: var(--touch-min); font-family: var(--font-sans); font-size: 0.9375rem; line-height: 1.4666666666666666; font-weight: 500; letter-spacing: normal; color: var(--ink); }
 
 /* SectionLink */
-.SectionLink_root { flex-direction: row; align-items: center; }
+.SectionLink_root { flex-direction: row; align-items: center; min-height: var(--space-6); padding-inline-start: var(--space-3); }
 .SectionLink_label { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink-muted); }
 @media (hover: hover) { .SectionLink_root:hover .SectionLink_label { color: var(--ink); } }
 

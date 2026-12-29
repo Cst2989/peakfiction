@@ -1,4 +1,5 @@
 'use client';
+import { BackButton } from '../../components/BackButton/BackButton';
 import type { ReactNode } from 'react';
 import { Button } from '../../components/Button/Button';
 import { Page } from '../../components/Page/Page';
@@ -34,6 +35,7 @@ export function AboutScreen({ topInset }: { topInset?: number }) {
   const { signedOut } = useAppData();
   return (
     <Page testID="screen-about" topInset={topInset}>
+      <BackButton to="/" />
       <Box style={s.head}>
         <Text as="h1" style={s.title}>A tracker where the list is yours</Text>
         <Text as="p" style={s.lead}>Peak Fiction is a tracker for anime and manga. You keep a library of what you watch and read, with your progress, scores out of 10 and reviews, and you find what to pick up next.</Text>

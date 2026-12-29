@@ -1,4 +1,5 @@
 'use client';
+import { BackButton } from '../../components/BackButton/BackButton';
 import { useEffect, useState } from 'react';
 import { Button } from '../../components/Button/Button';
 import { Choice, ChoiceGroup } from '../../components/Choice/Choice';
@@ -153,7 +154,7 @@ function CrunchyrollPage({ topInset }: { topInset?: number }) {
   const differ = fresh.length + moved.length;
   return (
     <Page testID="screen-crunchyroll" topInset={topInset}>
-      <Box style={s.back}><Button variant="ghost" size="sm" href="/more" testID="back-more">More</Button></Box>
+      <BackButton to="/more" />
       <Box style={s.main}>
         <Box style={s.head}>
           <Text as="h1" style={s.title}>Import what you watched</Text>

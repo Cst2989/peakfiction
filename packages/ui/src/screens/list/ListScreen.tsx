@@ -1,4 +1,5 @@
 'use client';
+import { BackButton } from '../../components/BackButton/BackButton';
 import { useEffect, useState } from 'react';
 import { Button } from '../../components/Button/Button';
 import { Choice, ChoiceGroup } from '../../components/Choice/Choice';
@@ -197,7 +198,7 @@ function Adding({ list, onSaved }: { list: ListDetail; onSaved: (list: ListDetai
 }
 
 /** A list of titles someone put together. Anyone can open it; its owner can change it. */
-function ListPage({ owner, rkey, topInset, onBack }: { owner: string; rkey: string; topInset?: number; /** Phone app: shows a Back button. */ onBack?: () => void }) {
+function ListPage({ owner, rkey, topInset }: { owner: string; rkey: string; topInset?: number }) {
   const s = useStyles(styles);
   const { client, viewer, libraryVersion } = useAppData();
   const loaded = useLoad(() => client.list(owner, rkey), [owner, rkey, viewer?.did ?? null, libraryVersion], `list:${owner.toLowerCase()}:${rkey}:${viewer?.did ?? ''}`);
@@ -208,7 +209,7 @@ function ListPage({ owner, rkey, topInset, onBack }: { owner: string; rkey: stri
   const ownerName = list ? list.owner.displayName ?? list.owner.handle ?? 'Someone' : '';
   return (
     <Page testID="screen-list" topInset={topInset}>
-      {onBack ? <Box style={s.back}><Button variant="ghost" size="sm" onPress={onBack} testID="back">Back</Button></Box> : null}
+      <BackButton to="/my-fiction" />
       {loaded.state === 'loading' ? <Skeleton kind="rows" count={6} cover="sm" label="Loading this list" testID="list-loading" /> : null}
       {loaded.state === 'error' ? (
         <>
