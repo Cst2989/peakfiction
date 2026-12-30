@@ -177,6 +177,8 @@ export function cleanDescription(raw: string | null): string | null {
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<[^>]{1,200}>/g, '')
     .replace(/[*_~]{2,}/g, '')
+    // Single markers around a run of words, as in *Source: Viz Media*. A lone asterisk or a snake_case word stays.
+    .replace(/(^|[\s(])([*_])(?=\S)([^*_\n]{1,200}?\S)\2(?=$|[\s).,;:!?])/gm, '$1$3')
     .replace(/[ \t]+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();

@@ -11,3 +11,9 @@ test('descriptions become plain text and keep the line that names their source',
   );
   assert.equal(cleanDescription(`**Bold** start, then a long tale of ${'x'.repeat(5000)}`)?.length, 4000);
 });
+
+test('single emphasis markers go, lone asterisks and snake_case stay', () => {
+  assert.equal(cleanDescription('A long enough story about a notebook.\n\n*Source: Viz Media*'), 'A long enough story about a notebook.\n\nSource: Viz Media');
+  assert.equal(cleanDescription('He said it was _very_ odd (*really* odd), all of it.'), 'He said it was very odd (really odd), all of it.');
+  assert.equal(cleanDescription('Rated 5 * 2 stars by some_user_name in the notes.'), 'Rated 5 * 2 stars by some_user_name in the notes.');
+});

@@ -1,10 +1,14 @@
 import { useState } from 'react';
-import { TextInput as RNTextInput } from 'react-native';
+import { Platform, TextInput as RNTextInput } from 'react-native';
 import { colors } from '@peakfiction/tokens';
 import { nativeFont } from '../engine/native';
 import { useThemeId } from '../engine/theme';
 import { stylesOf } from '../engine/useStyles.native';
 import type { TextInputProps } from './types';
+
+// The iPhone number pad has no return key, and the Done bar the system floats over it swallows taps on
+// whatever sits behind, such as the button under the field. This keyboard has digits first and a return key.
+const NUMBER_KEYS = Platform.OS === 'ios' ? 'numbers-and-punctuation' : 'number-pad';
 
 export function TextInput({ style, value, onChangeText, label, placeholder, onSubmit, autoFocus, kind = 'text', multiline, maxLength, testID }: TextInputProps) {
   const theme = useThemeId();
@@ -24,7 +28,7 @@ export function TextInput({ style, value, onChangeText, label, placeholder, onSu
       autoFocus={autoFocus}
       autoCorrect={kind === 'text'}
       autoCapitalize={kind === 'text' ? 'sentences' : 'none'}
-      keyboardType={kind === 'handle' ? 'url' : kind === 'number' ? 'number-pad' : 'default'}
+      keyboardType={kind === 'handle' ? 'url' : kind === 'number' ? NUMBER_KEYS : 'default'}
       returnKeyType={multiline ? 'default' : kind === 'search' ? 'search' : kind === 'handle' ? 'go' : 'done'}
       multiline={multiline}
       maxLength={maxLength}
