@@ -3,16 +3,27 @@
     "name": "Peak Fiction",
     "slug": "peakfiction",
     "scheme": "peakfiction",
-    "version": "0.0.1",
+    "version": "1.0.0",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
+    "icon": "./assets/icon.png",
     "ios": {
       "bundleIdentifier": "app.peakfiction",
-      "supportsTablet": true
+      "buildNumber": "1",
+      "supportsTablet": true,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
-      "package": "app.peakfiction"
+      "package": "app.peakfiction",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-foreground.png",
+        "monochromeImage": "./assets/adaptive-foreground.png",
+        "backgroundColor": "#6d3ae0"
+      }
     },
     "plugins": [
       "expo-router",
