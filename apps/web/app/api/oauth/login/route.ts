@@ -36,7 +36,8 @@ export function GET(request: Request): Promise<Response> {
       console.error('sign-in could not start', error);
       const back = new URL(appRedirect ?? `${config.publicUrl}/`);
       back.searchParams.set('error', 'We could not find that account. Check the handle and try again.');
-      return Response.redirect(back, 302);
+      // The app is reached through our own page: Android's browser can drop a redirect straight to an app.
+      return Response.redirect(appRedirect ? `${config.publicUrl}/app-return?to=${encodeURIComponent(back.toString())}` : back, 302);
     }
   });
 }

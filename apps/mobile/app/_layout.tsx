@@ -6,7 +6,8 @@ import { Stack, usePathname, useRouter } from 'expo-router';
 import type { Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SecureStore from 'expo-secure-store';
-import { View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Keyboard, Platform, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '@peakfiction/tokens';
 import { AppShell, LinkProvider, MainNav, TABS, THEME_STORAGE_KEY, ThemeProvider, tabFor, useBreakpoint, useThemeId } from '@peakfiction/ui';
@@ -33,6 +34,20 @@ function Screens() {
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const topBar = useBreakpoint() === 'lg';
+  // On Android the bottom menu would ride on top of the keyboard and leave a strip to type in, so
+  // it steps aside while the keyboard is up. What takes its place is an empty block as tall as the
+  // keyboard: the system reports the keyboard as part of the bottom inset, and without the block
+  // the page would run on underneath the keys. An iPhone's keyboard covers the menu by itself.
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const shown = Keyboard.addListener('keyboardDidShow', () => setTyping(true));
+    const hidden = Keyboard.addListener('keyboardDidHide', () => setTyping(false));
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, []);
   const back = (fallback: string) => (router.canGoBack() ? router.back() : router.replace(fallback as Href));
   return (
     <LinkProvider navigate={(href) => router.push(href as Href)} back={back}>
@@ -42,7 +57,7 @@ function Screens() {
             The space under the clock is kept here too: content scrolls below it, never behind it. */}
         <View style={{ flex: 1, backgroundColor: colors[theme].bg, paddingTop: topBar ? 0 : insets.top }}>
           <AppShell
-            nav={(
+            nav={typing && !topBar ? <View style={{ height: insets.bottom }} /> : (
               <MainNav
                 items={TABS}
                 current={tabFor(pathname)}

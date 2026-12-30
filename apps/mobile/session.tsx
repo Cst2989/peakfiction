@@ -2,6 +2,7 @@
 // it opens our server's sign-in in the system browser, gets a one-time code
 // back through a deep link, and swaps the code for a session token that is
 // kept in the device's secure storage.
+import Constants from 'expo-constants';
 import * as Linking from 'expo-linking';
 import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
@@ -17,7 +18,11 @@ const TOKEN_KEY = 'pf_session';
 function SignInBridge({ children, onToken }: { children: (signIn: (handle: string) => Promise<void>) => ReactNode; onToken: (token: string) => Promise<void> }) {
   const client = useMemo(() => createClient({ baseUrl: API }), []);
   const signIn = async (handle: string) => {
-    const back = Linking.createURL('auth');
+    // Where the browser hands the finished sign-in back. A built app has its own address. Inside
+    // Expo Go it has none, and on Android the linking library picks it anyway, so the browser has
+    // nowhere to go: there, Expo Go's own address for this project is used.
+    const goHost = Constants.expoGoConfig ? Constants.expoConfig?.hostUri : null;
+    const back = goHost ? `exp://${goHost}/--/auth` : Linking.createURL('auth');
     // The secret stays here; only its fingerprint goes through the browser. The code that comes back is useless without it.
     const proof = await client.appStart();
     const start = `${API}/api/oauth/login?handle=${encodeURIComponent(handle)}&app_redirect=${encodeURIComponent(back)}&challenge=${proof.challenge}`;

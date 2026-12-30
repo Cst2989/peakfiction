@@ -6,10 +6,14 @@ export const dynamic = 'force-dynamic';
 /** Where the person's server sends them back after they approve or refuse. */
 export async function GET(request: Request): Promise<Response> {
   const { oauth, config, db } = app();
+  // The phone app is reached through a page of ours, never by a redirect straight to the app's
+  // address. Android's browser can drop such a redirect when no tap led to it, and then shows
+  // nothing. Our page tries the hand-over itself and has a button for when that is refused.
+  const toApp = (back: URL) => Response.redirect(`${config.publicUrl}/app-return?to=${encodeURIComponent(back.toString())}`, 302);
   const fail = (target: string | null) => {
     const back = new URL(target ?? `${config.publicUrl}/`);
     back.searchParams.set('error', 'Sign-in did not finish. Try again.');
-    return Response.redirect(back, 302);
+    return target ? toApp(back) : Response.redirect(back, 302);
   };
   let appRedirect: string | null = null;
   try {
@@ -56,7 +60,7 @@ export async function GET(request: Request): Promise<Response> {
       const back = new URL(appRedirect);
       await track('sign_in', 'app', 1, session.did);
       back.searchParams.set('code', await createLoginCode(db, session.did, challenge ?? ''));
-      return Response.redirect(back, 302);
+      return toApp(back);
     }
     await track('sign_in', 'web', 1, session.did);
     const { token, expiresAt } = await createAppSession(db, session.did);
