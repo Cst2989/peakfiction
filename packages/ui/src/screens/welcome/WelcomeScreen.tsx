@@ -16,6 +16,8 @@ import { AgentArt, CoverWall, FeedArt, GridArt, ImportArt, ProgressDemo, shownFr
 import { styles } from './WelcomeScreen.styles';
 
 const REPO = 'https://github.com/Cst2989/peakfiction';
+/** Where someone with no account yet makes one. Peak Fiction has no accounts of its own. */
+const BLUESKY_SIGN_UP = 'https://bsky.app';
 
 /** The way in: a handle, then the person approves access on their own server. */
 function SignInForm({ error, id = '' }: { error?: string; /** Added to the test handles when a page has a second form. */ id?: string }) {
@@ -41,6 +43,7 @@ function SignInForm({ error, id = '' }: { error?: string; /** Added to the test 
       {problem ? <Text style={s.error} live="assertive" testID={`sign-in-error${id}`}>{problem}</Text> : null}
       <Box style={s.actions}>
         <Button onPress={go} disabled={busy} testID={`sign-in${id}`}>Sign in</Button>
+        <Button variant="secondary" href={BLUESKY_SIGN_UP} testID={`create-account${id}`}>Create a Bluesky account</Button>
       </Box>
     </Box>
   );
@@ -113,7 +116,7 @@ export function WelcomeScreen({ topInset, error, showcase }: WelcomeProps) {
           <Box style={s.card} testID="welcome-sign-in">
             <Text as="h2" style={s.cardTitle}>Sign in with Bluesky</Text>
             <SignInForm error={error} />
-            <Text as="p" style={s.small}>Any AT Protocol account works. You approve access on your own server, and we never see your password. No account yet? Make one for free at bsky.app. By signing in you agree to the terms and the privacy policy, linked at the foot of this page.</Text>
+            <Text as="p" style={s.small}>Any AT Protocol account works. You approve access on your own server, and we never see your password. No account yet? Create one for free on Bluesky, then come back and sign in with your new handle. By signing in you agree to the terms and the privacy policy, linked at the foot of this page.</Text>
           </Box>
         </Box>
         <Box style={s.heroArt}><CoverWall titles={wall} /></Box>
@@ -203,7 +206,7 @@ export function WelcomeScreen({ topInset, error, showcase }: WelcomeProps) {
         <Box as="section" style={s.close} testID="welcome-close">
           <Box style={s.closeText}>
             <Text as="h2" style={s.partTitle}>Start your list today</Text>
-            <Text as="p" style={s.partBody}>Sign in with the Bluesky account you already have. It takes one step, it is free, and everything you add is yours to keep.</Text>
+            <Text as="p" style={s.partBody}>Sign in with the Bluesky account you already have, or create one for free first. It takes one step, and everything you add is yours to keep.</Text>
           </Box>
           <Box style={s.closeForm}><SignInForm id="-end" /></Box>
         </Box>
