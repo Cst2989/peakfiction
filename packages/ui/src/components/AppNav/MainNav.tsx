@@ -4,6 +4,7 @@ import { useAppData } from '../../data/AppData';
 import { useStyles } from '../../engine/useStyles';
 import { Box } from '../../primitives/Box';
 import { Pressable } from '../../primitives/Pressable';
+import { Mark } from '../../primitives/Mark';
 import { Text } from '../../primitives/Text';
 import { AppNav } from './AppNav';
 import type { AppNavProps } from './AppNav';
@@ -17,6 +18,7 @@ function GuestNav({ signIn, topInset = 0 }: { signIn: boolean; topInset?: number
       <Box style={s.inner}>
         <Box style={s.start}>
           <Pressable style={s.brand} href="/" label="Peak Fiction, start page" testID="guest-home">
+            <Mark style={s.mark} />
             <Text style={s.brandText}>Peak Fiction</Text>
           </Pressable>
           <Button size="sm" variant="ghost" href="/about" testID="guest-about">About</Button>

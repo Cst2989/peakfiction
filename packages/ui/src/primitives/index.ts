@@ -2,6 +2,7 @@ export { Box } from './Box';
 export { Text } from './Text';
 export { Pressable } from './Pressable';
 export { Icon } from './Icon';
+export { Mark } from './Mark';
 export { ScrollView } from './ScrollView';
 export { TextInput } from './TextInput';
 export { Picture } from './Picture';

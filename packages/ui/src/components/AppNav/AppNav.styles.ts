@@ -8,7 +8,8 @@ export const navStyles = defineStyles('AppNav', {
   slots: {
     root: { backgroundColor: t.color.surface, borderTopWidth: 1, borderColor: t.color.line },
     inner: { flexDirection: 'row' },
-    brand: { display: 'none', flexDirection: 'row' },
+    brand: { display: 'none', flexDirection: 'row', alignItems: 'center', gap: t.space[2] },
+    mark: { width: t.layout.controlDense, height: t.layout.controlDense },
     brandText: { textStyle: 'wordmark', color: t.color.ink },
     list: { flexDirection: 'row', flexGrow: 1, flexBasis: 0 },
   },
@@ -94,7 +95,8 @@ export const guestStyles = defineStyles('GuestNav', {
   slots: {
     root: { display: 'none', backgroundColor: t.color.surface, borderBottomWidth: 1, borderColor: t.color.line },
     inner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    brand: { flexDirection: 'row' },
+    brand: { flexDirection: 'row', alignItems: 'center', gap: t.space[2] },
+    mark: { width: t.layout.controlDense, height: t.layout.controlDense },
     brandText: { textStyle: 'wordmark', color: t.color.ink },
     start: { flexDirection: 'row', alignItems: 'center', gap: t.space[5] },
   },

@@ -9,6 +9,7 @@ import { expectSignIn, useAppData, useLoad } from '../../data/AppData';
 import type { Showcase } from '../../data/types';
 import { useStyles } from '../../engine/useStyles';
 import { Box } from '../../primitives/Box';
+import { Mark } from '../../primitives/Mark';
 import { Text } from '../../primitives/Text';
 import { Icon } from '../../primitives/Icon';
 import { AgentArt, CoverWall, FeedArt, GridArt, ImportArt, ProgressDemo, shownFrom } from './art';
@@ -102,6 +103,7 @@ export function WelcomeScreen({ topInset, error, showcase }: WelcomeProps) {
   return (
     <Page testID="screen-welcome" topInset={topInset}>
       <Box style={s.brand}>
+        <Mark style={s.mark} />
         <Text style={s.brandText}>Peak Fiction</Text>
       </Box>
       <Box as="section" style={s.hero}>

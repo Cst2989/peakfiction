@@ -27,6 +27,7 @@ import type { Activity, FeedList as ListInFeed, LibraryItem, NewsItem, Showcase 
 import { useBreakpoint } from '../../engine/useBreakpoint';
 import { useStyles } from '../../engine/useStyles';
 import { Box } from '../../primitives/Box';
+import { Mark } from '../../primitives/Mark';
 import { Text } from '../../primitives/Text';
 import { signedInOnly } from '../welcome/WelcomeScreen';
 import { styles } from './HomeScreen.styles';
@@ -200,6 +201,7 @@ function HomePage({ topInset }: { topInset?: number; /** A problem from a sign-i
   return (
     <Page testID="screen-home" topInset={topInset}>
       <Box style={s.brand}>
+        <Mark style={s.mark} />
         <Text as="h1" style={s.brandText}>Peak Fiction</Text>
       </Box>
       <Box style={s.columns}>

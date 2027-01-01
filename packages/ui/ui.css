@@ -44,7 +44,8 @@ body { display: flex; flex-direction: column; }
 /* GuestNav */
 .GuestNav_root { display: none; background-color: var(--surface); border-bottom-width: 1px; border-color: var(--line); }
 .GuestNav_inner { flex-direction: row; align-items: center; justify-content: space-between; }
-.GuestNav_brand { flex-direction: row; }
+.GuestNav_brand { flex-direction: row; align-items: center; gap: var(--space-2); }
+.GuestNav_mark { width: var(--control-dense); height: var(--control-dense); }
 .GuestNav_brandText { font-family: var(--font-display); font-size: 1.0625rem; line-height: 1.2941176470588236; font-weight: 800; letter-spacing: -0.01em; color: var(--ink); }
 .GuestNav_start { flex-direction: row; align-items: center; gap: var(--space-5); }
 @media (min-width: 1024px) { .GuestNav_root { display: flex; } }
@@ -78,7 +79,8 @@ body { display: flex; flex-direction: column; }
 /* AppNav */
 .AppNav_root { background-color: var(--surface); border-top-width: 1px; border-color: var(--line); }
 .AppNav_inner { flex-direction: row; }
-.AppNav_brand { display: none; flex-direction: row; }
+.AppNav_brand { display: none; flex-direction: row; align-items: center; gap: var(--space-2); }
+.AppNav_mark { width: var(--control-dense); height: var(--control-dense); }
 .AppNav_brandText { font-family: var(--font-display); font-size: 1.0625rem; line-height: 1.2941176470588236; font-weight: 800; letter-spacing: -0.01em; color: var(--ink); }
 .AppNav_list { flex-direction: row; flex-grow: 1; flex-basis: 0px; }
 @media (min-width: 1024px) { .AppNav_root { border-top-width: 0px; border-bottom-width: 1px; } }
@@ -796,7 +798,8 @@ body { display: flex; flex-direction: column; }
 @media (hover: hover) { .GridScreen_root:hover .GridScreen_cellName { color: var(--summit); } }
 
 /* HomeScreen */
-.HomeScreen_brand { flex-direction: row; }
+.HomeScreen_brand { flex-direction: row; align-items: center; gap: var(--space-2); }
+.HomeScreen_mark { width: var(--control-dense); height: var(--control-dense); }
 .HomeScreen_brandText { font-family: var(--font-display); font-size: 1.0625rem; line-height: 1.2941176470588236; font-weight: 800; letter-spacing: -0.01em; color: var(--ink); }
 .HomeScreen_columns { gap: var(--space-6); }
 .HomeScreen_rail { gap: var(--space-6); }
@@ -1001,7 +1004,8 @@ body { display: flex; flex-direction: column; }
 @media (min-width: 1024px) { .WelcomeArt_duoPart { flex: 1 1 0%; } }
 
 /* WelcomeScreen */
-.WelcomeScreen_brand { flex-direction: row; }
+.WelcomeScreen_brand { flex-direction: row; align-items: center; gap: var(--space-2); }
+.WelcomeScreen_mark { width: var(--control-dense); height: var(--control-dense); }
 .WelcomeScreen_brandText { font-family: var(--font-display); font-size: 1.0625rem; line-height: 1.2941176470588236; font-weight: 800; letter-spacing: -0.01em; color: var(--ink); }
 .WelcomeScreen_hero { gap: var(--space-5); }
 .WelcomeScreen_lead { gap: var(--space-4); }

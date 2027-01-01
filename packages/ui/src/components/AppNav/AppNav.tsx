@@ -2,6 +2,7 @@ import { useStyles } from '../../engine/useStyles';
 import { Box } from '../../primitives/Box';
 import { Icon } from '../../primitives/Icon';
 import { Pressable } from '../../primitives/Pressable';
+import { Mark } from '../../primitives/Mark';
 import { Text } from '../../primitives/Text';
 import type { IconName } from '../../primitives/types';
 import { itemStyles, navStyles } from './AppNav.styles';
@@ -59,6 +60,7 @@ export function AppNav({ items, current, onSelect, bottomInset = 0, topInset = 0
     <Box as="nav" role="navigation" label="Main" style={s.root} dynamic={dynamic}>
       <Box style={s.inner}>
         <Box style={s.brand} hidden>
+          <Mark style={s.mark} />
           <Text style={s.brandText}>Peak Fiction</Text>
         </Box>
         <Box as="ul" style={s.list}>

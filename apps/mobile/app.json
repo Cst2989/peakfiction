@@ -21,8 +21,8 @@
       "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-foreground.png",
-        "monochromeImage": "./assets/adaptive-foreground.png",
-        "backgroundColor": "#6d3ae0"
+        "monochromeImage": "./assets/adaptive-monochrome.png",
+        "backgroundColor": "#a67cff"
       }
     },
     "plugins": [

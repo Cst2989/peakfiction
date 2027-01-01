@@ -1,18 +1,24 @@
 import { ImageResponse } from 'next/og';
 import { colors } from '@peakfiction/tokens';
 
+// The logo: a dark mountain with a yellow cap on the brand purple. The same numbers as
+// packages/ui/src/primitives/logoShape.ts, repeated here because image routes cannot load the interface package.
+const BOX = 800;
+const MOUNTAIN = 'M135 605 L358 213 L448 368 L512 277 L665 605 Z';
+const CAP = 'M358 213 L420 320 L390 295 L361 323 L330 295 L298 318 Z';
+
 /**
- * The site's mark: a peak on the brand purple. Drawn here so every size, from the browser tab
- * to a phone's home screen, comes from one shape.
+ * Drawn here so every size, from the browser tab to a phone's home screen, comes from one shape.
  * `bleed` fills the whole square, for phones that cut their own corners.
  */
 export function markImage(px: number, { bleed = false }: { bleed?: boolean } = {}): ImageResponse {
-  const c = colors.light;
+  const c = colors.dark;
   return new ImageResponse(
     (
-      <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: c.summit, borderRadius: bleed ? 0 : px * 0.22 }}>
-        <svg width={px * 0.68} height={px * 0.68} viewBox="0 0 100 100">
-          <path d="M6 84 L42 20 L60 52 L70 38 L94 84 Z" fill={c['on-summit']} />
+      <div style={{ width: '100%', height: '100%', display: 'flex', backgroundColor: c.summit, borderRadius: bleed ? 0 : px * 0.22 }}>
+        <svg width={px} height={px} viewBox={`0 0 ${BOX} ${BOX}`}>
+          <path d={MOUNTAIN} fill={c.bg} />
+          <path d={CAP} fill={c.screentone} />
         </svg>
       </div>
     ),

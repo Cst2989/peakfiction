@@ -5,7 +5,8 @@ import { defineStyles } from '../../engine/defineStyles';
 // From 1024px: words beside pictures, swapping sides from one part to the next.
 export const styles = defineStyles('WelcomeScreen', {
   slots: {
-    brand: { flexDirection: 'row' },
+    brand: { flexDirection: 'row', alignItems: 'center', gap: t.space[2] },
+    mark: { width: t.layout.controlDense, height: t.layout.controlDense },
     brandText: { textStyle: 'wordmark', color: t.color.ink },
     hero: { gap: t.space[5] },
     lead: { gap: t.space[4] },

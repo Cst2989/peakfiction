@@ -6,7 +6,8 @@ import { defineStyles } from '../../engine/defineStyles';
 // the space that is left, the season and the top lists on the right.
 export const styles = defineStyles('HomeScreen', {
   slots: {
-    brand: { flexDirection: 'row' },
+    brand: { flexDirection: 'row', alignItems: 'center', gap: t.space[2] },
+    mark: { width: t.layout.controlDense, height: t.layout.controlDense },
     brandText: { textStyle: 'wordmark', color: t.color.ink },
     columns: { gap: t.space[6] },
     rail: { gap: t.space[6] },
