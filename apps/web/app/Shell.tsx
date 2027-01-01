@@ -32,9 +32,9 @@ function noteArrival(): void {
 }
 
 // Sign-in leaves the app for the person's own server, then comes back.
-const signIn = (handle: string) => {
+const signIn = (handle: string | null) => {
   const from = arrivedFrom ?? '';
-  window.location.assign(`/api/oauth/login?handle=${encodeURIComponent(handle)}${from ? `&from=${encodeURIComponent(from)}` : ''}`);
+  window.location.assign(`/api/oauth/login?${handle === null ? 'create=1' : `handle=${encodeURIComponent(handle)}`}${from ? `&from=${encodeURIComponent(from)}` : ''}`);
 };
 
 export function Shell({ children }: { children: ReactNode }) {

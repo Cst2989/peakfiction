@@ -16,8 +16,6 @@ import { AgentArt, CoverWall, FeedArt, GridArt, ImportArt, ProgressDemo, shownFr
 import { styles } from './WelcomeScreen.styles';
 
 const REPO = 'https://github.com/Cst2989/peakfiction';
-/** Where someone with no account yet makes one. Peak Fiction has no accounts of its own. */
-const BLUESKY_SIGN_UP = 'https://bsky.app';
 
 /** The way in: a handle, then the person approves access on their own server. */
 function SignInForm({ error, id = '' }: { error?: string; /** Added to the test handles when a page has a second form. */ id?: string }) {
@@ -37,13 +35,20 @@ function SignInForm({ error, id = '' }: { error?: string; /** Added to the test 
     expectSignIn();
     Promise.resolve(signIn(clean)).catch((e: unknown) => setProblem(e instanceof Error ? e.message : 'Sign-in did not start. Try again.')).finally(() => setBusy(false));
   };
+  // Peak Fiction has no accounts of its own: a new person makes a Bluesky one, and comes straight back signed in.
+  const create = () => {
+    setProblem(null);
+    setBusy(true);
+    expectSignIn();
+    Promise.resolve(signIn(null)).catch((e: unknown) => setProblem(e instanceof Error ? e.message : 'Sign-up did not start. Try again.')).finally(() => setBusy(false));
+  };
   return (
     <Box style={s.form}>
       <Field kind="handle" value={handle} onChangeText={setHandle} onSubmit={go} label="Your handle" placeholder="name.bsky.social" testID={`handle-input${id}`} />
       {problem ? <Text style={s.error} live="assertive" testID={`sign-in-error${id}`}>{problem}</Text> : null}
       <Box style={s.actions}>
         <Button onPress={go} disabled={busy} testID={`sign-in${id}`}>Sign in</Button>
-        <Button variant="secondary" href={BLUESKY_SIGN_UP} testID={`create-account${id}`}>Create a Bluesky account</Button>
+        <Button variant="secondary" onPress={create} disabled={busy} testID={`create-account${id}`}>Create an account</Button>
       </Box>
     </Box>
   );
@@ -116,7 +121,7 @@ export function WelcomeScreen({ topInset, error, showcase }: WelcomeProps) {
           <Box style={s.card} testID="welcome-sign-in">
             <Text as="h2" style={s.cardTitle}>Sign in with Bluesky</Text>
             <SignInForm error={error} />
-            <Text as="p" style={s.small}>Any AT Protocol account works. You approve access on your own server, and we never see your password. No account yet? Create one for free on Bluesky, then come back and sign in with your new handle. By signing in you agree to the terms and the privacy policy, linked at the foot of this page.</Text>
+            <Text as="p" style={s.small}>Any AT Protocol account works. You approve access on your own server, and we never see your password. No account yet? Create an account makes you a free Bluesky one and brings you straight back here, signed in. By signing in you agree to the terms and the privacy policy, linked at the foot of this page.</Text>
           </Box>
         </Box>
         <Box style={s.heroArt}><CoverWall titles={wall} /></Box>

@@ -19,7 +19,8 @@ export type AppData = {
   /** True when nobody is signed in, and while we are finding out for a browser that was not signed in last time. */
   signedOut: boolean;
   /** Starts sign-in for a handle. Each app does this its own way. */
-  signIn: (handle: string) => void | Promise<void>;
+  /** Starts sign-in for a handle. With null, starts a new account instead, for someone who has none. */
+  signIn: (handle: string | null) => void | Promise<void>;
   signOut: () => Promise<void>;
   /** Call after sign-in finishes to load who is signed in. */
   refreshViewer: () => Promise<void>;
@@ -34,7 +35,8 @@ const Ctx = createContext<AppData | null>(null);
 
 export type AppDataProviderProps = {
   client: Client;
-  signIn: (handle: string) => void | Promise<void>;
+  /** Starts sign-in for a handle. With null, starts a new account instead, for someone who has none. */
+  signIn: (handle: string | null) => void | Promise<void>;
   /** Phone app: forget the stored token. */
   onSignedOut?: () => void | Promise<void>;
   /** Phone app: the website's address, for links that get shared. The web app knows its own. */
