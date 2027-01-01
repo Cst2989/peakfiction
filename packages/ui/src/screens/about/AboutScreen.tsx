@@ -3,6 +3,7 @@ import { BackButton } from '../../components/BackButton/BackButton';
 import type { ReactNode } from 'react';
 import { Button } from '../../components/Button/Button';
 import { Page } from '../../components/Page/Page';
+import { SiteFooter } from '../../components/SiteFooter/SiteFooter';
 import { useAppData } from '../../data/AppData';
 import { useStyles } from '../../engine/useStyles';
 import { Box } from '../../primitives/Box';
@@ -119,6 +120,7 @@ export function AboutScreen({ topInset }: { topInset?: number }) {
           </Box>
         </Box>
       ) : null}
+      <SiteFooter except="about" />
     </Page>
   );
 }

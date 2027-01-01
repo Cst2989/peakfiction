@@ -12,7 +12,17 @@ export type LegalDocument = {
 };
 
 /** Where to write to us. One place, so the pages cannot disagree. */
-export const CONTACT = 'privacy@peakfiction.app';
+export const CONTACT = 'contact@peakfiction.app';
+
+/** The company that runs Peak Fiction and answers for it in law. */
+export const COMPANY = {
+  name: 'NECIUDAN DEV S.L.',
+  taxId: 'NIF B05627666',
+  address: "Carrer d'Espronceda 31, esc. 2, 2o 2a, 08005 Barcelona, Spain",
+  city: 'Barcelona',
+} as const;
+
+const WHO = `Peak Fiction is run by ${COMPANY.name} (${COMPANY.taxId}), ${COMPANY.address}. Email: ${CONTACT}.`;
 
 const UPDATED = '1 January 2027';
 
@@ -24,6 +34,7 @@ const terms: LegalDocument = {
     {
       title: 'What Peak Fiction is',
       paragraphs: [
+        WHO,
         'Peak Fiction is a tracker for anime and manga. You keep a library with your progress, scores, reviews, lists and yearly goals, and you find what to pick up next.',
         'It is free. The code is open source under the GNU Affero General Public License, version 3.',
       ],
@@ -81,6 +92,7 @@ const terms: LegalDocument = {
       title: 'Changes and contact',
       paragraphs: [
         'We may change these terms. The date at the top shows when they last changed, and a change that matters is announced on the site before it takes effect. If you keep using Peak Fiction after that, the new terms apply.',
+        'These terms are governed by the law of Spain. If you use Peak Fiction as a consumer, you keep the protection of the law of the country you live in, and you can bring a claim in its courts.',
         `Questions: ${CONTACT}.`,
       ],
     },
@@ -95,7 +107,8 @@ const privacy: LegalDocument = {
     {
       title: 'Who is responsible',
       paragraphs: [
-        `Peak Fiction decides how the data described here is used. For anything about your data, write to ${CONTACT}.`,
+        WHO,
+        `The company decides how the data described here is used. For anything about your data, write to ${CONTACT}.`,
       ],
     },
     {
@@ -142,7 +155,7 @@ const privacy: LegalDocument = {
         'You can see your records as they are stored from the Account page, and change or delete any of them on Peak Fiction or with any other AT Protocol app.',
         `You can ask us for a copy of what we hold about you, to correct it, to delete it, or to stop using it. Write to ${CONTACT} from a way that shows the account is yours, and we answer within one month.`,
         'Deleting our copy does not delete the records in your own account. Those are yours to remove, and we tell you how.',
-        'If you live in the European Union, the United Kingdom or another place with a data protection law, you can also complain to the data protection authority where you live.',
+        'If you live in the European Union, the United Kingdom or another place with a data protection law, you can also complain to the data protection authority where you live. In Spain that is the Agencia Española de Protección de Datos (aepd.es).',
       ],
     },
     {

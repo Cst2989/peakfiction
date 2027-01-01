@@ -2,6 +2,7 @@
 import { BackButton } from '../../components/BackButton/BackButton';
 import { Button } from '../../components/Button/Button';
 import { Page } from '../../components/Page/Page';
+import { SiteFooter } from '../../components/SiteFooter/SiteFooter';
 import { useStyles } from '../../engine/useStyles';
 import { Box } from '../../primitives/Box';
 import { Text } from '../../primitives/Text';
@@ -30,13 +31,8 @@ export function LegalScreen({ kind, topInset }: { kind: LegalKind; topInset?: nu
             </Box>
           </Box>
         ))}
-        <Box as="section" style={s.section}>
-          <Text as="h2" style={s.sectionTitle}>Related</Text>
-          <Box style={s.group}>
-            <LegalLinks except={kind} />
-          </Box>
-        </Box>
       </Box>
+      <SiteFooter except={kind} />
     </Page>
   );
 }

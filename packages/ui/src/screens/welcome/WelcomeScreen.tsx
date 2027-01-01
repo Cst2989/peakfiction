@@ -4,6 +4,7 @@ import type { ComponentType, ReactNode } from 'react';
 import { Button } from '../../components/Button/Button';
 import { Field } from '../../components/Field/Field';
 import { Page } from '../../components/Page/Page';
+import { SiteFooter } from '../../components/SiteFooter/SiteFooter';
 import { expectSignIn, useAppData, useLoad } from '../../data/AppData';
 import type { Showcase } from '../../data/types';
 import { useStyles } from '../../engine/useStyles';
@@ -210,12 +211,10 @@ export function WelcomeScreen({ topInset, error, showcase }: WelcomeProps) {
         <Text as="p" style={s.small}>Peak Fiction is open source. Read how it works and what happens to your data before you sign in.</Text>
         <Box style={s.actions}>
           <Button size="sm" variant="secondary" href="/about" testID="welcome-about">About and privacy</Button>
-          <Button size="sm" variant="secondary" href="/terms" testID="welcome-terms">Terms</Button>
-          <Button size="sm" variant="secondary" href="/privacy" testID="welcome-privacy">Privacy</Button>
-          <Button size="sm" variant="secondary" href="/cookies" testID="welcome-cookies">Cookies</Button>
           <Button size="sm" variant="secondary" icon="link" href={REPO} testID="welcome-source">Source code</Button>
         </Box>
       </Box>
+      <SiteFooter />
     </Page>
   );
 }

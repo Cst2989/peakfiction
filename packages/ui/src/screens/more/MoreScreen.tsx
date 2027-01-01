@@ -6,6 +6,7 @@ import { Button } from '../../components/Button/Button';
 import { Choice, ChoiceGroup } from '../../components/Choice/Choice';
 import { Field } from '../../components/Field/Field';
 import { Page } from '../../components/Page/Page';
+import { SiteFooter } from '../../components/SiteFooter/SiteFooter';
 import { Section } from '../../components/Section/Section';
 import { Skeleton } from '../../components/Skeleton/Skeleton';
 import { useAppData, useLoad } from '../../data/AppData';
@@ -267,9 +268,6 @@ function About() {
       <Text as="p" style={s.small}>Peak Fiction is free and open source, under the AGPL 3.0 licence.</Text>
       <Box style={s.actions}>
         <Button size="sm" variant="secondary" href="/about" testID="more-about">About and privacy</Button>
-        <Button size="sm" variant="secondary" href="/terms" testID="more-terms">Terms</Button>
-        <Button size="sm" variant="secondary" href="/privacy" testID="more-privacy">Privacy</Button>
-        <Button size="sm" variant="secondary" href="/cookies" testID="more-cookies">Cookies</Button>
         <Button size="sm" variant="secondary" icon="link" href={REPO_URL} testID="more-repo">Source code</Button>
       </Box>
     </Section>
@@ -312,6 +310,7 @@ function MorePage({ topInset }: { topInset?: number; /** A problem from a sign-i
           <About />
         </Box>
       </Box>
+      <SiteFooter />
     </Page>
   );
 }
