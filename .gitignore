@@ -17,3 +17,6 @@ android
 .netlify
 supabase/.temp
 *.tsbuildinfo
+
+# Marketing notes and drafts are kept out of the public repository.
+/marketing/
