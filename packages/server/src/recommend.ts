@@ -178,6 +178,77 @@ export async function loadTagCounts(db: Db): Promise<TagCounts> {
 }
 
 const listOf = (values: Array<string | number>) => sql.join(values.map((v) => sql`${v}`), sql`, `);
+/**
+ * A name without what marks it as a later part: "Boku no Hero Academia: Final Season" and
+ * "Shingeki no Kyojin Season 3 Part 2" come down to the name of the series itself.
+ */
+export function seriesBase(name: string): string {
+  return name.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim()
+    .replace(/ (the )?((final|last|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|\d+(st|nd|rd|th)) season|season \d+|s\d+|part \d+|cour \d+|\d+(st|nd|rd|th) (part|cour)|kanketsu hen|final chapters?)( .*)?$/u, '')
+    .replace(/ (\d{1,2}|ii|iii|iv|v|vi|vii|viii)$/u, '')
+    .trim();
+}
+
+const SEASONS = ['winter', 'spring', 'summer', 'fall'];
+type Part = { id: number; name: string; year: number | null; season: string | null; format: string };
+const when = (p: Part): number => (p.year ?? 9999) * 4 + Math.max(0, SEASONS.indexOf(p.season ?? ''));
+
+/** Which of the titles linked to `later` is where its series begins, if `later` is not the beginning itself. */
+export function startOf(later: Part, linked: Part[]): Part | null {
+  const base = seriesBase(later.name);
+  const earlier = linked.filter((p) => {
+    if (p.id === later.id || (p.format !== 'tv' && p.format !== later.format)) return false;
+    const own = seriesBase(p.name);
+    // The same series: the later part's name begins with the earlier one's, whole words only.
+    if (own === '' || !(base === own || base.startsWith(`${own} `))) return false;
+    return when(p) < when(later) || (when(p) === when(later) && p.name.length < later.name.length);
+  });
+  earlier.sort((x, y) => when(x) - when(y) || x.name.length - y.name.length || x.id - y.id);
+  return earlier[0] ?? null;
+}
+
+/**
+ * For candidates that are a later season, the first season of the same series: someone who has not
+ * seen a show should be pointed at where it begins. The catalog links the parts of a series, and also
+ * links crossovers, so a link alone is not enough: the names have to agree as well.
+ */
+export async function firstOfSeries(db: Db, candidates: Candidate[], media: Media): Promise<Map<number, Candidate>> {
+  const out = new Map<number, Candidate>();
+  if (candidates.length === 0) return out;
+  const roots = candidates.map((c) => c.id);
+  const rows = (await db.execute(sql`
+    with recursive near(root, id, depth) as (
+      select t.id, t.id, 0 from title t where t.id in (${listOf(roots)})
+      union
+      -- Links are stored both ways round, so following them one way reaches everything and uses the index.
+      select n.root, r.related_id, n.depth + 1
+      from near n join title_relation r on r.title_id = n.id where n.depth < 3
+    )
+    select distinct n.root, t.id, t.title_main as name, t.year, t.season, t.format
+    from near n join title t on t.id = n.id
+    where t.media = ${media} and not t.nsfw and t.removed_at is null and t.status <> 'upcoming'
+    limit 6000`)) as unknown as Array<{ root: number | string; id: number | string; name: string; year: number | null; season: string | null; format: string }>;
+  const parts = rows.map((r) => ({ root: Number(r.root), id: Number(r.id), name: r.name, year: r.year, season: r.season, format: r.format }));
+  const starts = new Map<number, number>();
+  for (const c of candidates) {
+    const self = parts.find((p) => p.root === c.id && p.id === c.id);
+    const start = self ? startOf(self, parts.filter((p) => p.root === c.id)) : null;
+    if (start) starts.set(c.id, start.id);
+  }
+  if (starts.size === 0) return out;
+  const found = (await db.execute(sql`
+    select t.id, t.title_main as name, t.popularity,
+      (select r.score from title_rating r where r.title_id = t.id and r.site = 'combined') as outside,
+      (select coalesce(json_agg(distinct lower(g.tag)), '[]'::json) from title_tag g where g.title_id = t.id) as tags
+    from title t where t.id in (${listOf([...new Set(starts.values())])})`)) as unknown as Array<{ id: number | string; name: string; popularity: number; outside: number | null; tags: string[] }>;
+  const byId = new Map(found.map((r) => [Number(r.id), { id: Number(r.id), name: r.name, popularity: r.popularity, outside: r.outside, tags: r.tags, related: false }]));
+  for (const [from, to] of starts) {
+    const start = byId.get(to);
+    if (start) out.set(from, start);
+  }
+  return out;
+}
+
 /** Not a sequel, film or spin-off of anything in the person's library, whichever way round the catalog links them. */
 const notRelated = (did: string, id: ReturnType<typeof sql>) => sql`
   and not exists (select 1 from title_relation r join entry e on e.title_id = r.title_id where e.did = ${did} and r.related_id = ${id})
@@ -417,7 +488,21 @@ export async function recommendFromGrid(db: Db, did: string, media: Media, title
   const seen = new Set(opts.seen ?? []);
   // Something new: nothing from the series of the nine, and no sequels or spin-offs of them.
   const ranked = rank(taste, await candidatesFor(db, taste, counts, { media }, did), counts, media, { avoid: nine.map((n) => n.name), newOnly: true }).filter((r) => !ids.includes(r.candidate.id)).filter((r) => !seen.has(r.candidate.id));
-  const shortlist = ranked.slice(0, 30);
+  // Where a series begins, not its latest season: a pick is for someone who has not seen it.
+  const top = ranked.slice(0, 30);
+  const starts = await firstOfSeries(db, top.map((r) => r.candidate), media);
+  const firsts = [...new Set(starts.values())].map((c) => c.id);
+  const known = firsts.length === 0 ? new Set<number>() : new Set(((await db.execute(sql`select title_id as id from entry where did = ${did} and title_id in (${listOf(firsts)})`)) as unknown as Array<{ id: number | string }>).map((r) => Number(r.id)));
+  const taken = new Set<number>();
+  const shortlist = top.flatMap((r) => {
+    const start = starts.get(r.candidate.id);
+    const next = start ? { ...r, candidate: start } : r;
+    const id = next.candidate.id;
+    // The first season is one of the nine, was already suggested or is in their library: they know this series.
+    if (taken.has(id) || (start && (ids.includes(id) || seen.has(id) || known.has(id)))) return [];
+    taken.add(id);
+    return [next];
+  });
   if (shortlist.length === 0) return { pick: null, model: 'peak' };
   let chosen = shortlist[0];
   let model = 'peak';

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { matchOf, rank, reasonFor, signalWeight, stageOf, tasteOf } from './recommend';
+import { matchOf, rank, reasonFor, seriesBase, signalWeight, stageOf, startOf, tasteOf } from './recommend';
 import type { Candidate, Liked, TagCounts } from './recommend';
 
 const counts: TagCounts = new Map([
@@ -69,4 +69,24 @@ test('a poorly rated title is never recommended, and a 3x3 leaves out the series
   const pool = [cand(30, 'Bad But Close', ['time travel'], { outside: 5.9 }), cand(31, 'Loop Saga 2nd Season', ['time travel'], { related: true }), cand(32, 'Erased', ['time travel'])];
   assert.deepEqual(rank(taste, pool, counts, 'anime').map((r) => r.candidate.name).sort(), ['Erased', 'Loop Saga 2nd Season']);
   assert.deepEqual(rank(taste, pool, counts, 'anime', { avoid: ['Loop Saga'], newOnly: true }).map((r) => r.candidate.name), ['Erased']);
+});
+
+test('a later season comes down to the name of its series', () => {
+  assert.equal(seriesBase('Boku no Hero Academia: Final Season'), 'boku no hero academia');
+  assert.equal(seriesBase('Shingeki no Kyojin Season 3 Part 2'), 'shingeki no kyojin');
+  assert.equal(seriesBase('Kusuriya no Hitorigoto 2nd Season'), 'kusuriya no hitorigoto');
+  assert.equal(seriesBase('Mob Psycho 100 II'), 'mob psycho 100');
+  assert.equal(seriesBase('Steins;Gate'), 'steins gate');
+});
+
+test('a pick is walked back to the first season, and not into another series', () => {
+  const part = (id: number, name: string, year: number, format = 'tv', season = 'spring') => ({ id, name, year, season, format });
+  const final = part(8, 'Boku no Hero Academia: Final Season', 2025, 'tv', 'fall');
+  const linked = [final, part(1, 'Boku no Hero Academia', 2016), part(2, 'Boku no Hero Academia 2nd Season', 2017), part(3, 'Boku no Hero Academia the Movie: Futari no Hero', 2018, 'movie'), part(4, 'Ranma 1/2', 1989)];
+  assert.equal(startOf(final, linked)?.id, 1);
+  // The first season is its own beginning, and a crossover with an older show is not a prequel.
+  assert.equal(startOf(linked[1]!, linked), null);
+  assert.equal(startOf(part(9, 'Fate/Zero', 2011), [part(10, 'Fate/stay night', 2006)]), null);
+  // A film stays a film unless there is a series before it.
+  assert.equal(startOf(linked[3]!, linked)?.id, 1);
 });
