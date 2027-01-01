@@ -13,3 +13,16 @@
 # Named outright: from the repo root Netlify does not notice that apps/web is a Next.js app.
 [[plugins]]
   package = "@netlify/plugin-nextjs"
+
+# The old address sends everyone to the domain, so there is one site and sign-in always starts there.
+[[redirects]]
+  from = "https://peakfiction.netlify.app/*"
+  to = "https://peakfiction.app/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "https://www.peakfiction.app/*"
+  to = "https://peakfiction.app/:splat"
+  status = 301
+  force = true

@@ -6,7 +6,7 @@ export function openExternal(url: string): void {
   window.open(url, '_blank', 'noopener,noreferrer');
 }
 
-/** The address this site is being used at, such as https://peakfiction.netlify.app. */
+/** The address this site is being used at, such as https://peakfiction.app. */
 export const currentOrigin = (): string => (typeof window === 'undefined' ? '' : window.location.origin);
 
 /** Shows the system share sheet where there is one, else copies the link. */

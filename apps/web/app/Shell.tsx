@@ -11,11 +11,12 @@ function Link({ href, children, ...rest }: LinkComponentProps) {
 }
 
 // Where this visit came from: a word in the link (?ref=reddit), or else the site that linked here.
-// Kept for this tab only, and sent once at sign-in so we can tell which places bring people who stay.
-const FROM_KEY = 'pf-from';
+// Held in memory only, never written to the browser's storage, so it needs no consent. It is sent
+// once at sign-in so we can tell which places bring people who stay, and is lost on a reload.
+let arrivedFrom: string | null = null;
 function noteArrival(): void {
+  if (arrivedFrom !== null) return;
   try {
-    if (window.sessionStorage.getItem(FROM_KEY) !== null) return;
     const params = new URLSearchParams(window.location.search);
     const named = params.get('ref') ?? params.get('utm_source');
     let host = '';
@@ -23,20 +24,16 @@ function noteArrival(): void {
       const from = new URL(document.referrer).hostname;
       if (from !== window.location.hostname) host = from;
     }
-    window.sessionStorage.setItem(FROM_KEY, (named ?? host).slice(0, 40));
+    arrivedFrom = (named ?? host).slice(0, 40);
   } catch {
-    // Storage refused or an odd referrer: we just do not know where they came from.
+    // An odd referrer: we just do not know where they came from.
+    arrivedFrom = '';
   }
 }
 
 // Sign-in leaves the app for the person's own server, then comes back.
 const signIn = (handle: string) => {
-  let from = '';
-  try {
-    from = window.sessionStorage.getItem(FROM_KEY) ?? '';
-  } catch {
-    from = '';
-  }
+  const from = arrivedFrom ?? '';
   window.location.assign(`/api/oauth/login?handle=${encodeURIComponent(handle)}${from ? `&from=${encodeURIComponent(from)}` : ''}`);
 };
 

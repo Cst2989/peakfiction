@@ -1,6 +1,6 @@
 import { collect } from './collect.js';
 
-const SITE = 'https://peakfiction.netlify.app';
+const SITE = 'https://peakfiction.app';
 const LOCAL = 'http://127.0.0.1:3100';
 const status = document.getElementById('status');
 const send = document.getElementById('send');

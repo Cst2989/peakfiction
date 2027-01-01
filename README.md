@@ -6,7 +6,7 @@ Peak Fiction is a tracker in the spirit of Goodreads, built on the [AT Protocol]
 network behind Bluesky. You sign in with your Bluesky account, and everything you add is saved to that account,
 not locked inside this site. If Peak Fiction disappeared tomorrow, your library would still be yours.
 
-Try it: **[peakfiction.netlify.app](https://peakfiction.netlify.app)**
+Try it: **[peakfiction.app](https://peakfiction.app)**
 
 ## What it does
 
@@ -31,7 +31,7 @@ Before opening a new issue, have a quick look at the [existing ones](https://git
 ## Use it with Claude
 
 Peak Fiction has a [Model Context Protocol](https://modelcontextprotocol.io) server at
-`https://peakfiction.netlify.app/api/mcp`. Add it in Claude as a custom connector and ask what to watch
+`https://peakfiction.app/api/mcp`. Add it in Claude as a custom connector and ask what to watch
 next. It offers four read-only tools: `search_titles`, `get_title`, `get_library` and `get_recommendations`.
 It needs no sign-in, because a library on AT Protocol is public: you tell the assistant your handle.
 

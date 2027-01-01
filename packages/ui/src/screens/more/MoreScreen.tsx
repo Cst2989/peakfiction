@@ -267,6 +267,9 @@ function About() {
       <Text as="p" style={s.small}>Peak Fiction is free and open source, under the AGPL 3.0 licence.</Text>
       <Box style={s.actions}>
         <Button size="sm" variant="secondary" href="/about" testID="more-about">About and privacy</Button>
+        <Button size="sm" variant="secondary" href="/terms" testID="more-terms">Terms</Button>
+        <Button size="sm" variant="secondary" href="/privacy" testID="more-privacy">Privacy</Button>
+        <Button size="sm" variant="secondary" href="/cookies" testID="more-cookies">Cookies</Button>
         <Button size="sm" variant="secondary" icon="link" href={REPO_URL} testID="more-repo">Source code</Button>
       </Box>
     </Section>

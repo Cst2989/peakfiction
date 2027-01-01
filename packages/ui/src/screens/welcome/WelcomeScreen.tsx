@@ -110,7 +110,7 @@ export function WelcomeScreen({ topInset, error, showcase }: WelcomeProps) {
           <Box style={s.card} testID="welcome-sign-in">
             <Text as="h2" style={s.cardTitle}>Sign in with Bluesky</Text>
             <SignInForm error={error} />
-            <Text as="p" style={s.small}>Any AT Protocol account works. You approve access on your own server, and we never see your password. No account yet? Make one for free at bsky.app.</Text>
+            <Text as="p" style={s.small}>Any AT Protocol account works. You approve access on your own server, and we never see your password. No account yet? Make one for free at bsky.app. By signing in you agree to the terms and the privacy policy, linked at the foot of this page.</Text>
           </Box>
         </Box>
         <Box style={s.heroArt}><CoverWall titles={wall} /></Box>
@@ -210,6 +210,9 @@ export function WelcomeScreen({ topInset, error, showcase }: WelcomeProps) {
         <Text as="p" style={s.small}>Peak Fiction is open source. Read how it works and what happens to your data before you sign in.</Text>
         <Box style={s.actions}>
           <Button size="sm" variant="secondary" href="/about" testID="welcome-about">About and privacy</Button>
+          <Button size="sm" variant="secondary" href="/terms" testID="welcome-terms">Terms</Button>
+          <Button size="sm" variant="secondary" href="/privacy" testID="welcome-privacy">Privacy</Button>
+          <Button size="sm" variant="secondary" href="/cookies" testID="welcome-cookies">Cookies</Button>
           <Button size="sm" variant="secondary" icon="link" href={REPO} testID="welcome-source">Source code</Button>
         </Box>
       </Box>

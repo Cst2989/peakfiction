@@ -7,6 +7,7 @@ import { useAppData } from '../../data/AppData';
 import { useStyles } from '../../engine/useStyles';
 import { Box } from '../../primitives/Box';
 import { Text } from '../../primitives/Text';
+import { LegalLinks } from '../legal/LegalScreen';
 import { styles } from './AboutScreen.styles';
 
 export const REPO_URL = 'https://github.com/Cst2989/peakfiction';
@@ -79,10 +80,12 @@ export function AboutScreen({ topInset }: { topInset?: number }) {
 
         <Topic title="Privacy">
           <Text as="p" style={s.text}>We never see your password: you approve access on your own server. We do not ask for an email address, and there are no ads and no trackers. To see what works, we keep three things about each account that signs in: the days you opened Peak Fiction, which features you have used and on how many days, and the site that sent you here when the link said. We look at these as totals, they are never shared or sold, and no outside service receives them. They are deleted with your account.</Text>
-          <Text as="p" style={s.text}>One cookie keeps you signed in, for up to 60 days. To stop abuse, requests are counted by network address for a few minutes and then forgotten.</Text>
+          <Text as="p" style={s.text}>One cookie keeps you signed in, for up to 60 days, and a second protects the sign-in itself for a few minutes. To stop abuse, requests are counted by network address for a few minutes and then forgotten.</Text>
           <Text as="p" style={s.text}>Cover images load straight from the sites they belong to, so those sites see that your browser asked for them.</Text>
           <Text as="p" style={s.text}>The pick on the 3x3 page is chosen by an AI model from Anthropic. It is sent the nine titles you picked and a shortlist of candidates. It is not sent your handle or anything else about you.</Text>
           <Text as="p" style={s.text}>People you follow come from Bluesky. Peak Fiction has no follows of its own.</Text>
+          <Text as="p" style={s.text}>The full text, with your rights and how to have your data removed:</Text>
+          <LegalLinks />
         </Topic>
 
         <Topic title="Open source">
