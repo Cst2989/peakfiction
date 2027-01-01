@@ -21,6 +21,7 @@ export async function GET(request: Request): Promise<Response> {
     let challenge: string | null = null;
     let nonce: string | null = null;
     let from: string | null = null;
+    let next: string | null = null;
     try {
       const parsed: unknown = state ? JSON.parse(state) : null;
       const field = (name: string): unknown => (typeof parsed === 'object' && parsed !== null && name in parsed ? (parsed as Record<string, unknown>)[name] : null);
@@ -32,6 +33,9 @@ export async function GET(request: Request): Promise<Response> {
       if (typeof n === 'string') nonce = n;
       const f = field('from');
       if (typeof f === 'string') from = f;
+      const x = field('next');
+      // Back to the page that approves an assistant, and nowhere else: never to another site.
+      if (typeof x === 'string' && x.startsWith('/connect?') && x.length <= 4000) next = x;
     } catch {
       appRedirect = null;
     }
@@ -65,7 +69,7 @@ export async function GET(request: Request): Promise<Response> {
     await track('sign_in', 'web', 1, session.did);
     const { token, expiresAt } = await createAppSession(db, session.did);
     const secure = config.publicUrl.startsWith('https://') ? '; Secure' : '';
-    const headers = new Headers({ location: `${config.publicUrl}/` });
+    const headers = new Headers({ location: `${config.publicUrl}${next ?? '/'}` });
     headers.append('set-cookie', `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Expires=${expiresAt.toUTCString()}${secure}`);
     headers.append('set-cookie', `${LOGIN_COOKIE}=; Path=/api/oauth; HttpOnly; SameSite=Lax; Max-Age=0${secure}`);
     return new Response(null, { status: 302, headers });

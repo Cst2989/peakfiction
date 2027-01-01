@@ -9,7 +9,7 @@ const subject = (n: number) => ({ key: `aod:myanimelist:${n}`, media: 'anime' as
 const now = new Date('2026-12-23T10:00:00.000Z');
 
 test('list input: trims, removes repeats, and refuses what cannot be a list', () => {
-  assert.deepEqual(parseListInput({ name: '  Best   of 2026 ', description: ' ', titleIds: [3, 1, 3] }), { name: 'Best of 2026', description: null, hidden: false, titleIds: [3, 1] });
+  assert.deepEqual(parseListInput({ name: '  Best   of 2026 ', description: ' ', titleIds: [3, 1, 3] }), { name: 'Best of 2026', description: null, hidden: false, titleIds: [3, 1], notes: {} });
   for (const bad of [null, {}, { name: '' }, { name: 'x'.repeat(101) }, { name: 'ok', description: 5 }, { name: 'ok', titleIds: ['1'] }, { name: 'ok', titleIds: [0] }, { name: 'ok', titleIds: Array.from({ length: 501 }, (_, i) => i + 1) }, { name: 'ok', description: 'y'.repeat(1001) }]) {
     assert.throws(() => parseListInput(bad), InputError);
   }
@@ -17,8 +17,13 @@ test('list input: trims, removes repeats, and refuses what cannot be a list', ()
 
 test('list input: fields left out keep their current value', () => {
   const current = { name: 'Old', description: 'Why', hidden: true, titleIds: [1, 2] };
-  assert.deepEqual(parseListInput({ name: 'New' }, current), { name: 'New', description: 'Why', hidden: true, titleIds: [1, 2] });
-  assert.deepEqual(parseListInput({ description: null, titleIds: [2] }, current), { name: 'Old', description: null, hidden: true, titleIds: [2] });
+  assert.deepEqual(parseListInput({ name: 'New' }, current), { name: 'New', description: 'Why', hidden: true, titleIds: [1, 2], notes: {} });
+  assert.deepEqual(parseListInput({ description: null, titleIds: [2] }, current), { name: 'Old', description: null, hidden: true, titleIds: [2], notes: {} });
+  // Notes stay with the titles that stay, a new note replaces the old one, and an empty one removes it.
+  const noted = { ...current, notes: { 1: 'first', 2: 'second' } };
+  assert.deepEqual(parseListInput({ titleIds: [2, 3] }, noted).notes, { 2: 'second' });
+  assert.deepEqual(parseListInput({ notes: { 1: ' better ', 2: '', 9: 'not on the list' } }, noted).notes, { 1: 'better' });
+  assert.throws(() => parseListInput({ notes: { 1: 'x'.repeat(301) } }, noted), InputError);
   assert.equal(parseListInput({ hidden: false }, current).hidden, false);
   assert.equal(parseListInput({ name: 'Fresh' }).hidden, false, 'a new list is public unless asked otherwise');
 });

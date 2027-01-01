@@ -238,6 +238,48 @@ export const loginCode = pgTable('login_code', {
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
 });
 
+/**
+ * An assistant app (such as Claude) that registered itself to ask people for access. Anyone may register,
+ * so a row here grants nothing: it only fixes where an approved sign-in may be sent back to.
+ */
+export const agentClient = pgTable('agent_client', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  redirectUris: jsonb('redirect_uris').$type<string[]>().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** One-time code given to an assistant after its owner approved access. Only a hash is stored. */
+export const agentCode = pgTable('agent_code', {
+  codeHash: text('code_hash').primaryKey(),
+  clientId: text('client_id').notNull(),
+  did: text('did').notNull(),
+  redirectUri: text('redirect_uri').notNull(),
+  challenge: text('challenge').notNull(),
+  scope: text('scope').notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+});
+
+/**
+ * What an approved assistant holds: a short-lived access token and a longer-lived one to renew it.
+ * Only hashes are stored. `grantId` ties the pair to one approval, so removing a connection removes both.
+ */
+export const agentToken = pgTable(
+  'agent_token',
+  {
+    tokenHash: text('token_hash').primaryKey(),
+    /** 'spent' is a renewal token that was already used: kept until its date so that a second use can be noticed. */
+    kind: text('kind', { enum: ['access', 'refresh', 'spent'] }).notNull(),
+    grantId: text('grant_id').notNull(),
+    clientId: text('client_id').notNull(),
+    did: text('did').notNull(),
+    scope: text('scope').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('agent_token_did').on(t.did), index('agent_token_grant').on(t.grantId)],
+);
+
 /** Small named values the workers keep between runs, such as how far the network indexer has read. */
 export const workerState = pgTable('worker_state', {
   key: text('key').primaryKey(),

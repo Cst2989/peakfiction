@@ -335,3 +335,54 @@ export async function getSharedEntry(db: Db, did: string, titleId: number): Prom
     entry: viewOf(row.entry),
   };
 }
+
+export type WeekStats = {
+  /** The seven days counted, ending now. */
+  since: string;
+  /** Titles put into the most libraries in those days. `readers` is how many people added it. */
+  mostAdded: RankedTitle[];
+  /** Titles scored in those days by at least `minScores` people, the best average first. */
+  highestRated: RankedTitle[];
+  minScores: number;
+};
+
+/** What people here added and scored in the last seven days. Totals only: nobody is named. Adult titles are left out. */
+export async function weekStats(db: Db, limit = 10, now = new Date()): Promise<WeekStats> {
+  const size = Math.min(Math.max(Math.trunc(limit), 1), 25);
+  const since = new Date(now.getTime() - 7 * 86_400_000);
+  const from = sql`${since.toISOString()}::timestamptz`;
+  const pick = (extra: ReturnType<typeof sql>, order: ReturnType<typeof sql>, having: ReturnType<typeof sql>) => db
+    .select({ titleId: entry.titleId, readers: sql<number>`count(*)::int`, average: sql<number | null>`round(avg(${entry.score})::numeric, 1)::float8` })
+    .from(entry)
+    .innerJoin(title, eq(title.id, entry.titleId))
+    .where(and(eq(title.nsfw, false), extra))
+    .groupBy(entry.titleId)
+    .having(having)
+    .orderBy(order, sql`count(*) desc`, entry.titleId)
+    .limit(size);
+  // With few people a single 10 would top the list, so a title needs two scores once anything has two.
+  const added = await pick(sql`${entry.createdAt} >= ${from}`, sql`count(*) desc`, sql`true`);
+  let minScores = 2;
+  let rated = await pick(sql`${entry.score} is not null and ${entry.updatedAt} >= ${from}`, sql`avg(${entry.score}) desc`, sql`count(*) >= 2`);
+  if (rated.length === 0) {
+    minScores = 1;
+    rated = await pick(sql`${entry.score} is not null and ${entry.updatedAt} >= ${from}`, sql`avg(${entry.score}) desc`, sql`true`);
+  }
+  const ids = [...new Set([...added, ...rated].map((t) => t.titleId))];
+  const rows = ids.length ? await db.select().from(title).where(inArray(title.id, ids)) : [];
+  const names = await nativeNames(db, ids);
+  const byId = new Map(rows.map((t) => [t.id, t]));
+  const shape = (top: typeof added): RankedTitle[] => top.flatMap((t) => {
+    const row = byId.get(t.titleId);
+    return row ? [{ title: summarize(row, names.get(row.id) ?? []), readers: t.readers, average: t.average }] : [];
+  });
+  return { since: since.toISOString(), mostAdded: shape(added), highestRated: shape(rated), minScores };
+}
+
+/** What people here scored one title: how many have it, how many scored it, and the average out of 10. */
+export async function peakScore(db: Db, titleId: number): Promise<{ people: number; ratings: number; average: number | null }> {
+  const [row] = await db
+    .select({ people: sql<number>`count(*)::int`, ratings: sql<number>`count(${entry.score})::int`, average: sql<number | null>`round(avg(${entry.score})::numeric, 2)::float8` })
+    .from(entry).where(eq(entry.titleId, titleId));
+  return row ?? { people: 0, ratings: 0, average: null };
+}

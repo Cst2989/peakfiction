@@ -123,6 +123,40 @@ const THEMES: { value: ThemeChoice; label: string }[] = [
 ];
 
 /** Gets an AI agent set up with Peak Fiction: one prompt to paste that connects it and explains what it can do, and a skill to keep. */
+/** The assistants this person has approved, each with a way to end it. */
+function Connections() {
+  const s = useStyles(styles);
+  const { client } = useAppData();
+  const toast = useToast();
+  const found = useLoad(() => client.agentConnections(), [], 'agent-connections');
+  const [ending, setEnding] = useState<string | null>(null);
+  const end = (id: string, name: string) => {
+    setEnding(id);
+    client.endAgentConnection(id).then(() => { toast(`${name} removed`); found.reload(); }).catch(() => toast('Could not remove it. Try again.')).finally(() => setEnding(null));
+  };
+  if (found.state !== 'done') return found.state === 'error' ? <Text as="p" style={s.error} testID="connections-error">Your connected agents did not load.</Text> : null;
+  return (
+    <Box style={s.manual} testID="connections">
+      <Text as="h3" style={s.strong}>Connected agents</Text>
+      {found.data.length === 0 ? <Text as="p" style={s.small} testID="connections-none">None yet. An agent shows here once you approve it.</Text> : (
+        <Box style={s.records}>
+          {found.data.map((c) => (
+            <Box key={c.id} style={s.record} testID="connection">
+              <Box style={s.addressRow}>
+                <Box style={s.who}>
+                  <Text style={s.address}>{c.name}</Text>
+                  <Text style={s.small}>{`${c.scope.includes('write') ? 'Reads, and edits your lists' : 'Reads only'}. Since ${c.since.slice(0, 10)}.`}</Text>
+                </Box>
+                <Button size="sm" variant="secondary" disabled={ending === c.id} onPress={() => end(c.id, c.name)} testID="connection-remove">Remove</Button>
+              </Box>
+            </Box>
+          ))}
+        </Box>
+      )}
+    </Box>
+  );
+}
+
 function Assistant() {
   const s = useStyles(styles);
   const { client, shareUrl, viewer } = useAppData();
@@ -143,7 +177,7 @@ function Assistant() {
       <Box style={s.card} testID="agent-card">
         <Box style={s.cardText}>
           <Text as="p" style={s.text}>Get Claude or another AI agent set up with Peak Fiction. Then ask it "what should I watch next?" or "what did I score highest this year?".</Text>
-          <Text as="p" style={s.small}>The prompt connects the agent, tells it everything it can do{handle ? `, gives it your handle (${handle})` : ''} and points it to the skill. It can search the catalog, read a library and get recommendations. It cannot change anything.</Text>
+          <Text as="p" style={s.small}>The prompt connects the agent, tells it everything it can do and points it to the skill. It can search and browse the catalog with cover images, read libraries and lists, get recommendations and a 3x3 pick, see what is popular here, and create, change and delete your lists. It cannot touch your library, scores or reviews.</Text>
         </Box>
         {guide.state === 'error' ? (
           <Box style={s.actions}>
@@ -157,13 +191,14 @@ function Assistant() {
           </Box>
         )}
         <Box style={s.manual}>
-          <Text as="p" style={s.small}>Or connect by hand: in the Claude app open Settings, then Connectors, choose "Add custom connector" and paste this address.</Text>
+          <Text as="p" style={s.small}>Or connect by hand: in the Claude app open Settings, then Connectors, choose "Add custom connector", paste this address and press Connect.</Text>
           <Box style={s.addressRow}>
             <Text style={s.address} testID="mcp-address">{address}</Text>
             <Button size="sm" variant="secondary" icon="link" onPress={() => copy(address, 'Address copied')} testID="mcp-copy">Copy address</Button>
           </Box>
-          <Text as="p" style={s.small}>Libraries are public, as everything on AT Protocol is, so this needs no password and anyone can read a library by its handle. Hidden lists are not included.</Text>
+          <Text as="p" style={s.small}>The agent asks you to sign in here and approve it. It then acts as you and only as you, it never sees your password, and you can remove it below at any time. Signing out of your last device removes it too.</Text>
         </Box>
+        {viewer ? <Connections /> : null}
       </Box>
     </Section>
   );

@@ -25,8 +25,11 @@ export type ListDetail = {
   updatedAt: string;
   owner: { did: string; handle: string | null; displayName: string | null; avatarUrl: string | null };
   items: TitleSummary[];
+  /** What the owner wrote beside a title, by title id. Titles without a note are not in it. */
+  notes: Record<number, string>;
 };
-export type ListInput = { name: string; description: string | null; hidden: boolean; titleIds: number[] };
+export type ListInput = { name: string; description: string | null; hidden: boolean; titleIds: number[]; /** A line beside a title, by title id. Left out: the notes there are kept. */ notes?: Record<number, string> };
+export const MAX_NOTE = 300;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -46,7 +49,21 @@ export function parseListInput(body: unknown, current?: ListInput): ListInput {
   if (titleIds.length > MAX_LIST_ITEMS) throw new InputError(`A list holds at most ${MAX_LIST_ITEMS} titles`);
   if (body.hidden !== undefined && typeof body.hidden !== 'boolean') throw new InputError('hidden must be true or false');
   const hidden = typeof body.hidden === 'boolean' ? body.hidden : (current?.hidden ?? false);
-  return { name, description: description === '' ? null : description, hidden, titleIds };
+  // Notes are kept for the titles still on the list; ones sent replace what was there, and an empty one removes it.
+  const notes: Record<number, string> = {};
+  for (const id of titleIds) { const kept = current?.notes?.[id]; if (kept) notes[id] = kept; }
+  if (body.notes !== undefined) {
+    if (!isObject(body.notes)) throw new InputError('notes must be an object of title id to text');
+    for (const [key, value] of Object.entries(body.notes)) {
+      const id = Number(key);
+      if (!titleIds.includes(id)) continue;
+      if (typeof value !== 'string') throw new InputError('A note must be text');
+      const note = value.trim();
+      if ([...note].length > MAX_NOTE) throw new InputError(`A note is longer than ${MAX_NOTE} characters`);
+      if (note === '') delete notes[id]; else notes[id] = note;
+    }
+  }
+  return { name, description: description === '' ? null : description, hidden, titleIds, notes };
 }
 
 /** What a record says about each title, for many titles in two queries. Titles that do not exist are left out. */
@@ -74,7 +91,8 @@ export function buildListRecord(input: ListInput, subjects: ReadonlyMap<number, 
     ...(input.hidden ? { visibility: 'hidden' } : {}),
     items: input.titleIds.flatMap((id) => {
       const subject = subjects.get(id);
-      return subject ? [{ subject }] : [];
+      const note = input.notes?.[id];
+      return subject ? [{ subject, ...(note ? { note } : {}) }] : [];
     }),
     createdAt: createdAt ?? stamp,
     updatedAt: stamp,
@@ -143,7 +161,7 @@ export async function getList(db: Db, did: string, rkey: string, opts: { publicV
   const [row] = await db.select({ list, actor }).from(list).leftJoin(actor, eq(actor.did, list.did)).where(and(eq(list.did, did), eq(list.rkey, rkey)));
   // A hidden list does not exist as far as anyone but its owner is concerned.
   if (!row || (opts.publicView && row.list.hidden)) return null;
-  const items = await db.select({ row: title }).from(listItem).innerJoin(title, eq(title.id, listItem.titleId))
+  const items = await db.select({ row: title, note: listItem.note }).from(listItem).innerJoin(title, eq(title.id, listItem.titleId))
     .where(and(eq(listItem.did, did), eq(listItem.rkey, rkey), opts.publicView ? eq(title.nsfw, false) : undefined))
     .orderBy(asc(listItem.position));
   return {
@@ -155,6 +173,7 @@ export async function getList(db: Db, did: string, rkey: string, opts: { publicV
     updatedAt: row.list.updatedAt.toISOString(),
     owner: { did, handle: row.actor?.handle ?? null, displayName: row.actor?.displayName ?? null, avatarUrl: row.actor?.avatarUrl ?? null },
     items: items.map((i) => summarize(i.row, [])),
+    notes: Object.fromEntries(items.flatMap((i) => (i.note ? [[i.row.id, i.note]] : []))),
   };
 }
 
@@ -190,7 +209,9 @@ export async function updateList(db: Db, session: OAuthSession, rkey: string, ch
   const did = session.did;
   const current = await getList(db, did, rkey);
   if (!current) throw new NotFoundError('No such list');
-  const input = change({ name: current.name, description: current.description, hidden: current.hidden, titleIds: current.items.map((i) => i.id) });
+  const input = change({ name: current.name, description: current.description, hidden: current.hidden, titleIds: current.items.map((i) => i.id), notes: current.notes });
+  // A change that does not speak of notes keeps them, for the titles still on the list.
+  if (input.notes === undefined) input.notes = Object.fromEntries(input.titleIds.flatMap((id) => (current.notes[id] ? [[id, current.notes[id]]] : [])));
   if (input.titleIds.length > MAX_LIST_ITEMS) throw new InputError(`A list holds at most ${MAX_LIST_ITEMS} titles`);
   const record = parseListRecord(buildListRecord(input, await subjectsFor(db, input.titleIds), current.createdAt, now));
   const res = await writing(() => new Agent(session).com.atproto.repo.putRecord({ repo: did, collection: LIST_COLLECTION, rkey, record }));

@@ -52,6 +52,7 @@ export { MoreScreen } from './screens/more/MoreScreen';
 export { AdminScreen } from './screens/admin/AdminScreen';
 export { AboutScreen, REPO_URL } from './screens/about/AboutScreen';
 export { LegalLinks, LegalScreen } from './screens/legal/LegalScreen';
+export { ConnectScreen } from './screens/connect/ConnectScreen';
 export { LEGAL } from './screens/legal/documents';
 export type { LegalKind } from './screens/legal/documents';
 export { WelcomeScreen } from './screens/welcome/WelcomeScreen';

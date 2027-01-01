@@ -117,6 +117,7 @@ const privacy: LegalDocument = {
         'Your account: its AT Protocol identifier, your handle, display name and picture, as they are public on your profile. We never receive your password or your email address.',
         'Your library: a copy of the entries, scores, reviews, lists and yearly goals you save. The originals are records in your own account and are public on the network, like posts on Bluesky.',
         'Your sign-in: a session that lasts up to 60 days, and the keys your own server gave us so that we can save records for you. On the phone app the session is kept in the phone\'s secure storage.',
+        'Assistants you connect: when you let an AI assistant such as Claude act for you, we keep its name, what you allowed and a fingerprint of the key it was given. Not the key itself.',
         'How you use it: the days you opened Peak Fiction, which features you used and on how many days, and the site that sent you here when the link said. We look at these as totals.',
         'Your network address: counted for a few minutes to stop abuse, then forgotten. Our host also keeps ordinary request logs for a short time.',
         'Lists you import from other services are turned into entries in your library.',
@@ -137,6 +138,7 @@ const privacy: LegalDocument = {
         'Netlify hosts the site. Supabase hosts the database, in the European Union. They process data for us and may not use it for anything else.',
         'Anthropic provides the AI model behind the pick on the 3x3 page. It is sent the nine titles you chose and a shortlist of candidates. It is not sent your handle or anything else about you.',
         'Cover images load straight from the catalogs they belong to, so those sites see your network address when a cover loads.',
+        'An AI assistant you connect yourself receives what you allowed: what you and others share on Peak Fiction, and your lists to edit. What that assistant does with it is between you and its maker.',
         'People you follow are read from Bluesky. If you choose to post a review or a list to Bluesky, that post is sent there.',
         'Some of these companies are in the United States. Where data leaves the European Economic Area, it does so under the safeguards the law requires, such as the European Commission\'s standard contractual clauses.',
       ],
@@ -145,6 +147,7 @@ const privacy: LegalDocument = {
       title: 'How long we keep it',
       paragraphs: [
         'A session ends when you sign out, or after 60 days. Abuse counters last a few minutes.',
+        'A connected assistant stops working when you remove it under Account, when you sign out of your last device, or 60 days after it was last used.',
         'Our copy of a record is removed when you delete the record. When your account is deleted from the network, our copy of your library and your usage history are removed with it.',
         'Everything else is kept until you ask us to remove it.',
       ],

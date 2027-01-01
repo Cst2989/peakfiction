@@ -240,6 +240,21 @@ function ListPage({ owner, rkey, topInset }: { owner: string; rkey: string; topI
               {list.items.map((item) => <Poster key={item.id} title={item.title} meta={titleMeta(item)} cover={item.cover} href={titleHref(item.id)} />)}
             </PosterGrid>
           )}
+          {list.items.some((item) => list.notes[String(item.id)]) ? (
+            <Box as="ul" style={s.rows} testID="list-notes">
+              {list.items.flatMap((item) => {
+                const note = list.notes[String(item.id)];
+                return note ? [
+                  <Box as="li" key={item.id} style={s.row}>
+                    <Box style={s.rowText}>
+                      <Text style={s.rowTitle} numberOfLines={2}>{item.title}</Text>
+                      <Text style={s.rowMeta}>{note}</Text>
+                    </Box>
+                  </Box>,
+                ] : [];
+              })}
+            </Box>
+          ) : null}
           {mine && !editing ? <Adding list={list} onSaved={setChanged} /> : null}
         </>
       ) : null}

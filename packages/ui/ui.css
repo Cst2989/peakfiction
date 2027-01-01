@@ -722,6 +722,25 @@ body { display: flex; flex-direction: column; }
 .BrowseScreen_note { font-family: var(--font-sans); font-size: 0.9375rem; line-height: 1.4666666666666666; font-weight: 500; letter-spacing: normal; color: var(--ink-muted); }
 .BrowseScreen_more { flex-direction: row; align-items: center; gap: var(--space-3); }
 
+/* ConnectScreen */
+.ConnectScreen_root { gap: var(--space-5); width: 100%; max-width: var(--measure); }
+.ConnectScreen_head { gap: var(--space-2); }
+.ConnectScreen_title { font-family: var(--font-display); font-size: 1.75rem; line-height: 1.1428571428571428; font-weight: 700; letter-spacing: -0.01em; color: var(--ink); }
+.ConnectScreen_text { font-family: var(--font-sans); font-size: 0.9375rem; line-height: 1.4666666666666666; font-weight: 500; letter-spacing: normal; color: var(--ink-muted); }
+.ConnectScreen_origin { font-family: var(--font-sans); font-size: 0.875rem; line-height: 1.4285714285714286; font-weight: 800; letter-spacing: normal; color: var(--ink); }
+.ConnectScreen_strong { font-family: var(--font-sans); font-size: 0.875rem; line-height: 1.4285714285714286; font-weight: 800; letter-spacing: normal; color: var(--ink); }
+.ConnectScreen_small { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--ink-muted); }
+.ConnectScreen_error { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.3846153846153846; font-weight: 600; letter-spacing: normal; color: var(--danger); }
+.ConnectScreen_card { gap: var(--space-4); padding: var(--space-4); border-radius: var(--radius-md); background-color: var(--surface); border-width: 1px; border-color: var(--line); }
+.ConnectScreen_group { gap: var(--space-2); }
+.ConnectScreen_point { flex-direction: row; align-items: flex-start; gap: var(--space-2); }
+.ConnectScreen_pointText { font-family: var(--font-sans); font-size: 0.9375rem; line-height: 1.4666666666666666; font-weight: 500; letter-spacing: normal; color: var(--ink); flex: 1 1 0%; }
+.ConnectScreen_pointMuted { font-family: var(--font-sans); font-size: 0.9375rem; line-height: 1.4666666666666666; font-weight: 500; letter-spacing: normal; color: var(--ink-muted); flex: 1 1 0%; }
+.ConnectScreen_yes { width: var(--icon-sm); height: var(--icon-sm); flex-shrink: 0; color: var(--summit); }
+.ConnectScreen_no { width: var(--icon-sm); height: var(--icon-sm); flex-shrink: 0; color: var(--ink-muted); }
+.ConnectScreen_actions { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.ConnectScreen_form { gap: var(--space-3); }
+
 /* CrunchyrollScreen */
 .CrunchyrollScreen_back { flex-direction: row; }
 .CrunchyrollScreen_head { gap: var(--space-1); }

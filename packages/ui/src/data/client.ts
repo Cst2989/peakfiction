@@ -6,7 +6,8 @@ import { STATUSES } from '../components/Status/status';
 import type { Status } from '../components/Status/status';
 import { arr, bool, nullable, num, obj, str } from './check';
 import { challenge, pastChallenge, browsePage, showcase, recommendations, gridAnswer, aiUse, feedList, newsItem, pickedTitle } from './types';
-import { crunchyPreview, libraryFacts, titlePeek, usageReport } from './types';
+import { agentConnection, connectRequest, crunchyPreview, libraryFacts, titlePeek, usageReport } from './types';
+import type { AgentConnection, ConnectRequest } from './types';
 import type { CrunchyPreview, LibraryPage, NewsItem, TitlePeek, UsageReport, UsageSpan } from './types';
 import type { Challenge, PastChallenge, BrowsePage, Showcase, Recommendations, GridAnswer, AiUse, FeedList, PickedTitle } from './types';
 import { activity, community, dataSource, entry, libraryItem, listDetail, listSummary, rankedTitle, sharedEntry, titleDetail, titleSummary, viewer } from './types';
@@ -123,6 +124,21 @@ export function createClient({ baseUrl, token }: ClientOptions) {
     /** The text to paste into an AI agent to connect it to Peak Fiction, and where its skill file is. */
     async agentGuide(handle?: string | null): Promise<{ prompt: string; skillUrl: string }> {
       return obj({ prompt: str, skillUrl: str })(await call(`/api/agent${handle ? `?handle=${encodeURIComponent(handle)}` : ''}`));
+    },
+    /** The assistants the signed-in person has approved. */
+    async agentConnections(): Promise<AgentConnection[]> {
+      return obj({ connections: arr(agentConnection) })(await call('/api/connect/connections')).connections;
+    },
+    async endAgentConnection(id: string): Promise<void> {
+      await call(`/api/connect/connections?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+    },
+    /** What an assistant is asking for, for the approval page. `query` is what it sent the browser with. */
+    async connectRequest(query: string): Promise<ConnectRequest> {
+      return connectRequest(await call(`/api/connect/request?${query}`));
+    },
+    /** The person's answer. Returns where the browser goes next: back to the assistant. */
+    async connectAnswer(query: string, allow: boolean): Promise<string> {
+      return obj({ redirect: str })(await call('/api/connect/request', { method: 'POST', body: { query, allow } })).redirect;
     },
     async news(): Promise<NewsItem[]> {
       return obj({ items: arr(newsItem) })(await call('/api/news')).items;

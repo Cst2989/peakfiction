@@ -1,5 +1,5 @@
 // Lists of titles that share something: a tag, or a person or studio who made them.
-import { sql, schema } from '@peakfiction/catalog';
+import { coverSrcLarge, sql, schema } from '@peakfiction/catalog';
 import type { Db } from '@peakfiction/catalog';
 import type { Media } from './lexicon';
 import { summarize } from './titles';
@@ -108,4 +108,85 @@ export async function browseTitles(db: Db, by: BrowseBy, opts: { media: Media; o
     items: rows.slice(0, PAGE).map((r) => summarize(r, [])),
     next: more ? offset + PAGE : null,
   };
+}
+
+export const FIND_SORTS = ['popularity', 'score'] as const;
+export type FindSort = (typeof FIND_SORTS)[number];
+export type FindFilter = {
+  media: Media;
+  /** An anime season: both or neither. */
+  season?: { season: string; year: number } | null;
+  year?: number | null;
+  /** The catalog's own words: finished, ongoing, upcoming for anime; completed, releasing, hiatus, cancelled, upcoming for manga. */
+  status?: string | null;
+  format?: string | null;
+  genre?: string | null;
+  tag?: string | null;
+  studio?: string | null;
+  /** Leave out titles tagged ecchi. Adult titles are always left out. */
+  noEcchi?: boolean;
+  sort?: FindSort;
+  limit?: number;
+  offset?: number;
+};
+export type FoundTitle = { title: TitleSummary; status: string; startDate: string | null; endDate: string | null; season: string | null; /** The average across other sites, out of 10. */ score: number | null; ecchi: boolean; coverLarge: string | null };
+
+/** Among titles this well known, the best scored come first: it keeps a title with three votes off the top. */
+const SCORE_POOL = 1500;
+
+/**
+ * Titles that fit every filter given, the most widely known first, or the best scored among the widely known.
+ * Adult titles are never returned. Each filter narrows; none given lists the best known of the medium.
+ */
+export async function findTitles(db: Db, f: FindFilter): Promise<{ items: FoundTitle[]; next: number | null }> {
+  const limit = Math.min(Math.max(Math.trunc(f.limit ?? 20), 1), 50);
+  const offset = Math.min(Math.max(Math.trunc(f.offset ?? 0), 0), MAX_OFFSET);
+  const has = (term: string) => sql`(select true from title_tag g where g.title_id = t.id and lower(g.tag) = ${term.toLowerCase()} limit 1)`;
+  const wants = [
+    sql`t.media = ${f.media}`, sql`not t.nsfw`, sql`t.removed_at is null`,
+    f.season ? sql`t.year = ${f.season.year} and t.season = ${f.season.season}` : f.year ? sql`t.year = ${f.year}` : null,
+    f.status ? sql`t.status = ${f.status}` : null,
+    f.format ? sql`t.format = ${f.format}` : null,
+    f.genre ? has(f.genre) : null,
+    f.tag ? has(f.tag) : null,
+    f.studio ? sql`(select true from title_credit c where c.title_id = t.id and c.role = 'studio' and lower(c.name) = ${f.studio.toLowerCase()} limit 1)` : null,
+    f.noEcchi ? sql`not exists (select 1 from title_tag g where g.title_id = t.id and lower(g.tag) = 'ecchi')` : null,
+  ].filter((w) => w !== null);
+  const where = sql.join(wants, sql` and `);
+  const score = sql`(select r.score from title_rating r where r.title_id = t.id and r.site = 'combined')`;
+  const query = f.sort === 'score'
+    ? sql`with pool as materialized (select t.id, ${score} as score from title t where ${where} order by t.popularity desc, t.id limit ${SCORE_POOL})
+        select id from pool where score is not null order by score desc, id limit ${limit + 1} offset ${offset}`
+    : sql`select t.id from title t where ${where} order by t.popularity desc, t.id limit ${limit + 1} offset ${offset}`;
+  const found = (await db.execute(query)) as unknown as Array<{ id: number | string }>;
+  const order = found.map((r) => Number(r.id));
+  const ids = order.slice(0, limit);
+  if (ids.length === 0) return { items: [], next: null };
+  const list = sql.join(ids.map((i) => sql`${i}`), sql`, `);
+  const rows = await db.select().from(title).where(sql`${title.id} in (${list})`);
+  const extra = (await db.execute(sql`
+    select t.id, ${score} as score, exists (select 1 from title_tag g where g.title_id = t.id and lower(g.tag) = 'ecchi') as ecchi
+    from title t where t.id in (${list})`)) as unknown as Array<{ id: number | string; score: number | null; ecchi: boolean }>;
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const more = new Map(extra.map((e) => [Number(e.id), e]));
+  return {
+    items: ids.flatMap((id) => {
+      const r = byId.get(id);
+      const e = more.get(id);
+      return r ? [{ title: summarize(r, []), status: r.status, startDate: r.startDate, endDate: r.endDate, season: r.season && r.year ? `${r.season} ${r.year}` : null, score: e?.score === null || e?.score === undefined ? null : Math.round(Number(e.score) * 10) / 10, ecchi: e?.ecchi === true, coverLarge: coverSrcLarge(r.coverUrl) }] : [];
+    }),
+    next: order.length > limit && offset + limit <= MAX_OFFSET ? offset + limit : null,
+  };
+}
+
+/** A large cover link for each of these titles, for callers that hold only summaries. Titles without one are left out. */
+export async function largeCovers(db: Db, ids: number[]): Promise<Map<number, string>> {
+  const out = new Map<number, string>();
+  if (ids.length === 0) return out;
+  const rows = await db.select({ id: title.id, cover: title.coverUrl }).from(title).where(sql`${title.id} in (${sql.join([...new Set(ids)].map((i) => sql`${i}`), sql`, `)})`);
+  for (const r of rows) {
+    const link = coverSrcLarge(r.cover);
+    if (link) out.set(r.id, link);
+  }
+  return out;
 }

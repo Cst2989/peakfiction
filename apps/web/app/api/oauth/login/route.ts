@@ -27,8 +27,11 @@ export function GET(request: Request): Promise<Response> {
     const nonce = appRedirect ? null : randomBytes(18).toString('base64url');
     // Where they came from, when the link that brought them said: one short word, kept only for someone new.
     const from = appRedirect ? 'app' : sourceWord(params.get('from'));
+    // Someone sent here by the page that approves an assistant goes back to it afterwards. Only that page, on this site.
+    const asked = params.get('next');
+    const next = !appRedirect && asked && asked.startsWith('/connect?') && asked.length <= 4000 ? asked : null;
     try {
-      const url = await oauth.authorize(handleName, { state: JSON.stringify({ appRedirect, challenge: appRedirect ? challenge : null, nonce, from }), scope: config.scope });
+      const url = await oauth.authorize(handleName, { state: JSON.stringify({ appRedirect, challenge: appRedirect ? challenge : null, nonce, from, next }), scope: config.scope });
       const headers = new Headers({ location: String(url) });
       if (nonce) headers.set('set-cookie', `${LOGIN_COOKIE}=${nonce}; Path=/api/oauth; HttpOnly; SameSite=Lax; Max-Age=900${config.publicUrl.startsWith('https://') ? '; Secure' : ''}`);
       return new Response(null, { status: 302, headers });

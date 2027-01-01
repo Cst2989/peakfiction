@@ -111,7 +111,7 @@ export const dataSource: Check<DataSource> = obj<DataSource>({ name: str, url: s
 export const importResult: Check<ImportResult> = obj<ImportResult>({ found: num, matched: num, saved: num, failed: num, unmatched: arr(str) });
 
 export type ListSummary = { rkey: string; name: string; description: string | null; /** Shown to nobody but its owner. */ hidden: boolean; count: number; covers: Array<string | null>; updatedAt: string };
-export type ListDetail = { rkey: string; name: string; description: string | null; hidden: boolean; createdAt: string; updatedAt: string; owner: Viewer; items: TitleSummary[] };
+export type ListDetail = { rkey: string; name: string; description: string | null; hidden: boolean; createdAt: string; updatedAt: string; owner: Viewer; items: TitleSummary[]; /** What the owner wrote beside a title, by title id. */ notes: Record<string, string> };
 export type ListPatch = { name?: string; description?: string | null; hidden?: boolean; titleIds?: number[] };
 /** A public list in the feed. */
 export type FeedList = { owner: Viewer; list: ListSummary; following: boolean };
@@ -124,8 +124,10 @@ export type Community = {
 };
 export type SharedEntry = { person: Viewer; title: TitleSummary; entry: Entry };
 
+/** Notes by title id. A server from before notes sends none, which reads as no notes. */
+const textByKey: Check<Record<string, string>> = (v) => (typeof v === 'object' && v !== null && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter((e): e is [string, string] => typeof e[1] === 'string')) : {});
 export const listSummary: Check<ListSummary> = obj<ListSummary>({ rkey: str, name: str, description: nullable(str), hidden: bool, count: num, covers: arr(nullable(str)), updatedAt: str });
-export const listDetail: Check<ListDetail> = obj<ListDetail>({ rkey: str, name: str, description: nullable(str), hidden: bool, createdAt: str, updatedAt: str, owner: viewer, items: arr(titleSummary) });
+export const listDetail: Check<ListDetail> = obj<ListDetail>({ rkey: str, name: str, description: nullable(str), hidden: bool, createdAt: str, updatedAt: str, owner: viewer, items: arr(titleSummary), notes: textByKey });
 export const review: Check<Review> = obj<Review>({ actor: viewer, score: nullable(num), review: str, status: oneOf<Status>(STATUSES), updatedAt: str, titles: num, reviews: num });
 export const community: Check<Community> = obj<Community>({
   people: num, inProgress: num, ratings: num, average: nullable(num), distribution: arr(num), reviewCount: num, reviews: arr(review), faces: arr(viewer), similar: arr(titleSummary),
@@ -216,3 +218,10 @@ export const usageReport: Check<UsageReport> = obj<UsageReport>({
 /** What the hover card says about a title. `english` only when it differs from the main title. */
 export type TitlePeek = { title: string; english: string | null; description: string | null; media: Media; format: string; year: number | null; total: number | null; /** The catalog's word for where its release stands, such as "upcoming". */ status: string; genres: string[]; /** Out of 10, from other sites. */ score: number | null };
 export const titlePeek: Check<TitlePeek> = obj<TitlePeek>({ title: str, english: nullable(str), description: nullable(str), media, format: str, year: nullable(num), total: nullable(num), status: str, genres: arr(str), score: nullable(num) });
+
+/** An assistant, such as Claude, that the person let act for them. */
+export type AgentConnection = { id: string; name: string; scope: string[]; /** When it was approved or last renewed. */ since: string };
+export const agentConnection: Check<AgentConnection> = obj<AgentConnection>({ id: str, name: str, scope: arr(str), since: str });
+/** What the approval page shows about an assistant asking for access. `viewer` is null when nobody is signed in. */
+export type ConnectRequest = { assistant: string; returnsTo: string; /** The request returns to Claude's own site or to this machine. Anything else could be anyone. */ known: boolean; scope: string[]; viewer: { handle: string | null; admin: boolean } | null };
+export const connectRequest: Check<ConnectRequest> = obj<ConnectRequest>({ assistant: str, returnsTo: str, known: bool, scope: arr(str), viewer: nullable(obj({ handle: nullable(str), admin: bool })) });

@@ -8,7 +8,7 @@ export const USAGE_EVENTS = [
   'sign_in', 'entry_save', 'entry_remove', 'review', 'search',
   'grid_pick', 'picks', 'browse', 'feed',
   'list_create', 'list_change', 'list_remove', 'list_add', 'list_suggest',
-  'share', 'import', 'import_saved', 'goal_set', 'agent_call',
+  'share', 'import', 'import_saved', 'goal_set', 'agent_call', 'agent_connect',
 ] as const;
 export type UsageEvent = (typeof USAGE_EVENTS)[number];
 export const isUsageEvent = (v: unknown): v is UsageEvent => typeof v === 'string' && (USAGE_EVENTS as readonly string[]).includes(v);
