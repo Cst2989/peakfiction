@@ -2,8 +2,9 @@ import { ImageResponse } from 'next/og';
 import { colors } from '@peakfiction/tokens';
 import { app } from './server';
 
-// The picture a shared link shows on Bluesky and other sites. It is drawn from
-// words only: cover art belongs to its publishers, so it is never pasted in.
+// The picture a shared link shows on Bluesky and other sites. Lists and reviews are drawn from words.
+// A title's card also shows its cover, the way every site previews a work it links to: fetched from
+// the catalog when the card is drawn, and never stored by us.
 export const CARD_SIZE = { width: 1200, height: 630 };
 const c = colors.dark;
 
@@ -61,6 +62,92 @@ export async function cardImage({ kicker, title, body, score, foot }: Card): Pro
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
           <div style={{ display: 'flex', fontFamily: display, fontSize: 34, color: c.summit }}>Peak Fiction</div>
           {foot ? <div style={{ display: 'flex', fontSize: 28, color: c['ink-muted'] }}>{foot}</div> : null}
+        </div>
+      </div>
+    ),
+    { ...CARD_SIZE, fonts: loaded },
+  );
+}
+
+/** Only the catalogs' own picture hosts are fetched, and never for long: a card must not wait on a slow picture. */
+const COVER_HOSTS = ['cdn.mangabaka.org', 'cdn.myanimelist.net', 'media.kitsu.app', 'media.kitsu.io', 's4.anilist.co', 'cdn.anidb.net', 'cdn.anime-planet.com'];
+const COVER_MAX = 3_000_000;
+
+/** The cover as a picture the drawing library can place: JPEG or PNG, inside the card itself. Null when it cannot be had in time. */
+async function coverData(link: string | null): Promise<string | null> {
+  if (!link) return null;
+  try {
+    // The drawing library cannot read WebP. MangaBaka serves any format by the file ending.
+    const url = new URL(link.replace(/\.webp$/, '.jpg'));
+    if (url.protocol !== 'https:' || !COVER_HOSTS.includes(url.hostname)) return null;
+    const response = await fetch(url, { signal: AbortSignal.timeout(2500), redirect: 'error' });
+    const type = response.headers.get('content-type')?.split(';')[0] ?? '';
+    if (!response.ok || (type !== 'image/jpeg' && type !== 'image/png')) return null;
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (bytes.length === 0 || bytes.length > COVER_MAX) return null;
+    return `data:${type};base64,${bytes.toString('base64')}`;
+  } catch {
+    return null;
+  }
+}
+
+export type TitleCard = {
+  /** Above the name: "Manga · 2020". */
+  kicker: string;
+  title: string;
+  score?: { value: number; word: string };
+  /** Up to three genres, drawn as chips. */
+  genres: string[];
+  /** "147 chapters". */
+  length?: string | null;
+  /** A link to the cover. The card draws without it when it does not load. */
+  cover: string | null;
+};
+
+const COVER = { width: 352, height: 502 };
+
+/** A title's card: its cover on the left, its own colours washed behind, then the name, the score and the genres. */
+export async function titleCardImage({ kicker, title, score, genres, length, cover }: TitleCard): Promise<ImageResponse> {
+  const [loaded, picture] = await Promise.all([loadFonts(), coverData(cover)]);
+  const display = loaded.some((f) => f.name === 'Unbounded') ? 'Unbounded' : 'sans-serif';
+  const text = loaded.some((f) => f.name === 'Manrope') ? 'Manrope' : 'sans-serif';
+  const size = title.length > 44 ? 50 : title.length > 24 ? 62 : 76;
+  return new ImageResponse(
+    (
+      <div style={{ width: '100%', height: '100%', display: 'flex', position: 'relative', backgroundColor: c.bg, color: c.ink, fontFamily: text }}>
+        {/* The cover again, stretched over the whole card and dimmed: each title gets a card in its own colours. */}
+        {picture ? <img src={picture} alt="" width={1200} height={630} style={{ position: 'absolute', top: 0, left: 0, width: 1200, height: 630, objectFit: 'cover', opacity: 0.38 }} /> : null}
+        <div style={{ position: 'absolute', top: 0, left: 0, width: 1200, height: 630, display: 'flex', backgroundImage: `linear-gradient(90deg, ${c.bg}80 0%, ${c.bg}cc 40%, ${c.bg}f2 100%)` }} />
+        <div style={{ position: 'absolute', left: 0, bottom: 0, width: 1200, height: 14, display: 'flex', backgroundColor: c.screentone }} />
+        <div style={{ display: 'flex', width: '100%', height: '100%', padding: 64, paddingBottom: 78, alignItems: 'center' }}>
+          {picture ? (
+            <div style={{ display: 'flex', width: COVER.width, height: COVER.height, marginRight: 56, flexShrink: 0, borderRadius: 20, overflow: 'hidden', border: `2px solid ${c.line}`, boxShadow: '0 24px 60px rgba(0, 0, 0, 0.6)' }}>
+              <img src={picture} alt="" width={COVER.width} height={COVER.height} style={{ width: COVER.width, height: COVER.height, objectFit: 'cover' }} />
+            </div>
+          ) : null}
+          <div style={{ display: 'flex', flexDirection: 'column', flexGrow: 1, flexShrink: 1, height: COVER.height, justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
+              <div style={{ display: 'flex', fontSize: 30, color: c.screentone }}>{clip(kicker, 50)}</div>
+              <div style={{ display: 'flex', marginTop: 14, fontFamily: display, fontSize: size, lineHeight: 1.1, color: c.ink }}>{clip(title, picture ? 64 : 90)}</div>
+              {score ? (
+                <div style={{ display: 'flex', alignItems: 'baseline', marginTop: 26 }}>
+                  <div style={{ display: 'flex', fontFamily: display, fontSize: 92, color: c.screentone }}>{score.value.toFixed(1)}</div>
+                  <div style={{ display: 'flex', fontSize: 34, color: c['ink-muted'], marginLeft: 10 }}>/10</div>
+                  <div style={{ display: 'flex', fontSize: 30, color: c['ink-muted'], marginLeft: 22 }}>{score.word}</div>
+                </div>
+              ) : null}
+              <div style={{ display: 'flex', flexWrap: 'wrap', marginTop: 22 }}>
+                {/* Three at most, so they stay on one line above the name of the site. */}
+                {[...(length ? [length] : []), ...genres].slice(0, 3).map((chip, i) => (
+                  <div key={chip} style={{ display: 'flex', marginRight: 12, marginTop: 8, padding: '8px 20px', borderRadius: 999, fontSize: 26, color: i === 0 && length ? c.bg : c.ink, backgroundColor: i === 0 && length ? c.ink : 'transparent', border: `2px solid ${i === 0 && length ? c.ink : c['ink-muted']}` }}>{chip}</div>
+                ))}
+              </div>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center' }}>
+              <div style={{ display: 'flex', fontFamily: display, fontSize: 32, color: c.summit }}>Peak Fiction</div>
+              <div style={{ display: 'flex', fontSize: 26, color: c['ink-muted'], marginLeft: 18 }}>Track it, score it, review it</div>
+            </div>
+          </div>
         </div>
       </div>
     ),

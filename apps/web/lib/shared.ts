@@ -61,6 +61,8 @@ export function titleCard(title: TitleDetail) {
     description: about ? (about.length > 200 ? `${about.slice(0, 197).replace(/\s+\S*$/, '')}…` : about) : fallback,
     body: about ? about.slice(0, 260) : undefined,
     score: rated ? { value: Math.round(rated * 10) / 10, word: 'rated elsewhere' } : undefined,
+    length,
+    genres: title.genres.slice(0, 3).map((g) => g.charAt(0).toUpperCase() + g.slice(1)),
     foot: [length, title.genres.slice(0, 3).map((g) => g.charAt(0).toUpperCase() + g.slice(1)).join(', ')].filter(Boolean).join(' · ') || kind,
   };
 }
