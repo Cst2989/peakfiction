@@ -111,8 +111,8 @@ export function WelcomeScreen({ topInset, error, showcase }: WelcomeProps) {
       </Box>
       <Box as="section" style={s.hero}>
         <Box style={s.lead}>
-          <Text as="h1" style={s.title}>Track your anime and manga. The list stays yours.</Text>
-          <Text as="p" style={s.body}>Keep your place in everything you watch and read, score it, review it, and find what to start next. Your library is saved in your own Bluesky account, not in ours. Free, with no ads, and nothing about you sold or shared.</Text>
+          <Text as="h1" style={s.title}>Track your anime and manga. You own the data.</Text>
+          <Text as="p" style={s.body}>Keep in one place everything you watch and read, score it, review it, and find what to start next. Your library is saved in your own Bluesky account, not in ours. Free, with no ads, and nothing about you sold or shared.</Text>
           <Box style={s.card} testID="welcome-sign-in">
             <Text as="h2" style={s.cardTitle}>Sign in with Bluesky</Text>
             <SignInForm error={error} />
@@ -134,7 +134,7 @@ export function WelcomeScreen({ topInset, error, showcase }: WelcomeProps) {
       <Box style={s.parts}>
         <Part
           testID="part-track"
-          title="Keep your place in one tap"
+          title="Keep track of your progress with one tap"
           body="Your home page lists everything you are in the middle of. Finish an episode or a chapter, tap once, and you are done. Try the buttons here: they work."
           points={['Every tap is saved to your own Bluesky account, not to our database.', 'Scores out of 10 and reviews are saved the same way.', 'If you leave, or if we shut down, your library stays with you and other apps can read it.']}
           cta="Start tracking free"
@@ -145,7 +145,7 @@ export function WelcomeScreen({ topInset, error, showcase }: WelcomeProps) {
         <Part
           flip
           testID="part-grid"
-          title="Nine favourites in, one pick out"
+          title="Nine favourites in, one recommendation out"
           body="Not sure what to start? Build a 3x3 of titles you love and get a single recommendation back, with the reason it fits you."
           points={['Mark the pick as seen, save it for later, or ask for another.', 'It never suggests something that is already in your library.', 'Works for anime and for manga.']}
           cta="Build your 3x3"
@@ -156,7 +156,7 @@ export function WelcomeScreen({ topInset, error, showcase }: WelcomeProps) {
         <Part
           testID="part-feed"
           title="See what your people are watching"
-          body="Your feed shows what the people you follow are watching and reading right now, with their scores and their reviews."
+          body="Your feed shows what the people you follow from Bluesky are watching and reading right now, with their scores and their reviews."
           points={['It uses the follows you already have on Bluesky. There is no second list to build.', 'Add anything you see to your own list in one tap.', 'Share your own reviews and lists back to Bluesky when you want to.']}
           cta="See your feed"
           onStart={toSignIn}
