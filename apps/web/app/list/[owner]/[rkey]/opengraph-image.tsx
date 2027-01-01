@@ -1,4 +1,4 @@
-import { CARD_SIZE, cardImage } from '../../../../lib/card';
+import { CARD_SIZE, cardImage, listCardImage } from '../../../../lib/card';
 import { nameOf, sharedList } from '../../../../lib/shared';
 
 export const size = CARD_SIZE;
@@ -9,10 +9,11 @@ export default async function Image({ params }: { params: Promise<{ owner: strin
   const { owner, rkey } = await params;
   const list = await sharedList(owner, rkey).catch(() => null);
   if (!list) return cardImage({ kicker: 'Track anime and manga', title: 'Peak Fiction' });
-  return cardImage({
+  // The covers of the first five, in the list's order; a list with none draws as words.
+  return listCardImage({
     kicker: `A list by ${nameOf(list.owner)}`,
     title: list.name,
-    body: list.description ?? list.items.slice(0, 8).map((i) => i.title).join(' · '),
-    foot: `${list.items.length} ${list.items.length === 1 ? 'title' : 'titles'}`,
+    count: `${list.items.length} ${list.items.length === 1 ? 'title' : 'titles'}`,
+    covers: list.items.slice(0, 5).map((i) => i.cover),
   });
 }

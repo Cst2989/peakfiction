@@ -230,7 +230,7 @@ export async function candidatesFor(db: Db, taste: Taste, counts: TagCounts, fil
     with found as (${sql.join(parts, sql` union all `)}),
     ids as (select id, bool_or(related) as related from found group by id)
     select t.id, t.title_main as name, t.popularity, ids.related,
-      (select r.score from title_rating r where r.title_id = t.id and r.site = 'combined') as outside,
+      (select r.score from title_rating r where r.title_id = t.id and r.site = 'combined' and t.status <> 'upcoming') as outside,
       (select coalesce(json_agg(distinct lower(g.tag)), '[]'::json) from title_tag g where g.title_id = t.id) as tags
     from ids join title t on t.id = ids.id where t.removed_at is null`)) as unknown as Array<{ id: number | string; name: string; popularity: number; related: boolean; outside: number | null; tags: string[] }>;
   return rows.map((r) => ({ id: Number(r.id), name: r.name, popularity: r.popularity, related: r.related, outside: r.outside, tags: r.tags }));
@@ -271,7 +271,7 @@ export async function mustSeeOrder(db: Db, filter: PickFilter, did: string | nul
   // Nothing the person has, and nothing from a series they already know.
   const mine = did ? sql`and not exists (select 1 from entry e where e.did = ${did} and e.title_id = t.id) ${notRelated(did, sql`t.id`)}` : sql``;
   const status = filter.finished ? sql`and t.status in ('finished', 'completed')` : sql`and t.status in ('finished', 'ongoing', 'completed', 'releasing', 'hiatus')`;
-  const rating = sql`(select r.score from title_rating r where r.title_id = t.id and r.site = 'combined') as outside`;
+  const rating = sql`(select r.score from title_rating r where r.title_id = t.id and r.site = 'combined' and t.status <> 'upcoming') as outside`;
   // With a genre, its ready-ordered list is read; without, titles themselves in order.
   const rows = (await db.execute(filter.genre
     ? sql`select t.id, t.title_main as name, t.popularity, ${rating}
@@ -391,21 +391,32 @@ export class GridError extends Error {}
  * The nine must be anime or manga as asked, and watched, read or under way.
  * `seen` are picks already shown for this grid, so asking again gives another.
  */
-export async function recommendFromGrid(db: Db, did: string, media: Media, titleIds: number[], counts: TagCounts, opts: { seen?: number[]; rerank?: Reranker } = {}): Promise<GridAnswer> {
+export async function recommendFromGrid(db: Db, did: string, media: Media, titleIds: number[], counts: TagCounts, opts: { seen?: number[]; rerank?: Reranker; /** Take any nine titles, not only ones in the person's library. */ anyNine?: boolean } = {}): Promise<GridAnswer> {
   const ids = [...new Set(titleIds)];
   if (ids.length !== GRID_SIZE) throw new GridError(`Pick ${GRID_SIZE} different titles.`);
-  const rows = (await db.execute(sql`
-    select e.title_id as id, t.media, e.status from entry e join title t on t.id = e.title_id
-    where e.did = ${did} and e.title_id in (${listOf(ids)})`)) as unknown as Array<{ id: number | string; media: Media; status: Status }>;
-  if (rows.length !== GRID_SIZE || rows.some((r) => r.media !== media || (r.status !== 'completed' && r.status !== 'inProgress'))) {
-    throw new GridError(`All nine must be ${media} you have finished or are on now.`);
+  let nine: Liked[];
+  if (opts.anyNine) {
+    // Any nine titles of the catalog: an assistant asking for an account that has no library yet.
+    const rows = (await db.execute(sql`
+      select t.id, t.title_main as name, t.media,
+        (select coalesce(json_agg(distinct lower(g.tag)), '[]'::json) from title_tag g where g.title_id = t.id) as tags
+      from title t where t.id in (${listOf(ids)}) and not t.nsfw`)) as unknown as Array<{ id: number | string; name: string; media: Media; tags: string[] }>;
+    if (rows.length !== GRID_SIZE || rows.some((r) => r.media !== media)) throw new GridError(`All nine must be ${media} titles from the catalog. Check each id with search_titles.`);
+    nine = rows.map((r) => ({ id: Number(r.id), name: r.name, status: 'completed' as Status, score: null, tags: r.tags, weight: 1 }));
+  } else {
+    const rows = (await db.execute(sql`
+      select e.title_id as id, t.media, e.status from entry e join title t on t.id = e.title_id
+      where e.did = ${did} and e.title_id in (${listOf(ids)})`)) as unknown as Array<{ id: number | string; media: Media; status: Status }>;
+    if (rows.length !== GRID_SIZE || rows.some((r) => r.media !== media || (r.status !== 'completed' && r.status !== 'inProgress'))) {
+      throw new GridError(`All nine must be ${media} you have finished or are on now.`);
+    }
+    // Each of the nine counts the same: the person chose them, whatever score they gave.
+    nine = (await likedOf(db, did, ids)).map((l) => ({ ...l, weight: 1 }));
   }
-  // Each of the nine counts the same: the person chose them, whatever score they gave.
-  const nine = (await likedOf(db, did, ids)).map((l) => ({ ...l, weight: 1 }));
   const taste = tasteOf(nine, counts);
   const seen = new Set(opts.seen ?? []);
   // Something new: nothing from the series of the nine, and no sequels or spin-offs of them.
-  const ranked = rank(taste, await candidatesFor(db, taste, counts, { media }, did), counts, media, { avoid: nine.map((n) => n.name), newOnly: true }).filter((r) => !seen.has(r.candidate.id));
+  const ranked = rank(taste, await candidatesFor(db, taste, counts, { media }, did), counts, media, { avoid: nine.map((n) => n.name), newOnly: true }).filter((r) => !ids.includes(r.candidate.id)).filter((r) => !seen.has(r.candidate.id));
   const shortlist = ranked.slice(0, 30);
   if (shortlist.length === 0) return { pick: null, model: 'peak' };
   let chosen = shortlist[0];

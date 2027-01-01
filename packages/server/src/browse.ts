@@ -155,7 +155,7 @@ export async function findTitles(db: Db, f: FindFilter): Promise<{ items: FoundT
   const where = sql.join(wants, sql` and `);
   const score = sql`(select r.score from title_rating r where r.title_id = t.id and r.site = 'combined')`;
   const query = f.sort === 'score'
-    ? sql`with pool as materialized (select t.id, ${score} as score from title t where ${where} order by t.popularity desc, t.id limit ${SCORE_POOL})
+    ? sql`with pool as materialized (select t.id, ${score} as score from title t where ${where} and t.status <> 'upcoming' order by t.popularity desc, t.id limit ${SCORE_POOL})
         select id from pool where score is not null order by score desc, id limit ${limit + 1} offset ${offset}`
     : sql`select t.id from title t where ${where} order by t.popularity desc, t.id limit ${limit + 1} offset ${offset}`;
   const found = (await db.execute(query)) as unknown as Array<{ id: number | string }>;
@@ -173,7 +173,7 @@ export async function findTitles(db: Db, f: FindFilter): Promise<{ items: FoundT
     items: ids.flatMap((id) => {
       const r = byId.get(id);
       const e = more.get(id);
-      return r ? [{ title: summarize(r, []), status: r.status, startDate: r.startDate, endDate: r.endDate, season: r.season && r.year ? `${r.season} ${r.year}` : null, score: e?.score === null || e?.score === undefined ? null : Math.round(Number(e.score) * 10) / 10, ecchi: e?.ecchi === true, coverLarge: coverSrcLarge(r.coverUrl) }] : [];
+      return r ? [{ title: summarize(r, []), status: r.status, startDate: r.startDate, endDate: r.endDate, season: r.season && r.year ? `${r.season} ${r.year}` : null, score: r.status === 'upcoming' || e?.score === null || e?.score === undefined ? null : Math.round(Number(e.score) * 10) / 10, ecchi: e?.ecchi === true, coverLarge: coverSrcLarge(r.coverUrl) }] : [];
     }),
     next: order.length > limit && offset + limit <= MAX_OFFSET ? offset + limit : null,
   };

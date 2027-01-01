@@ -1,14 +1,17 @@
 import { deleteList, findPerson, getList, parseListInput, updateList } from '@peakfiction/server';
-import { HttpError, bodyOf, cached, db, forget, handle, json, repoSession, requireReader, requireViewer, refOf, track } from '../../../../../lib/server';
+import { HttpError, bodyOf, cached, db, forget, handle, json, repoSession, requireViewer, refOf, track, viewerDid } from '../../../../../lib/server';
 
 export const dynamic = 'force-dynamic';
 
 type Ctx = { params: Promise<{ owner: string; rkey: string }> };
 
-/** GET → { list, mine }: a list anyone signed in can open. Adult titles are left out for everyone but its owner. */
+/**
+ * GET → { list, mine }: a public list opens for anyone with its link, signed in or not, so it can be shared in a post.
+ * A hidden list exists only for its owner. Adult titles are left out for everyone but the owner.
+ */
 export function GET(request: Request, { params }: Ctx): Promise<Response> {
   return handle(async () => {
-    const reader = await requireReader(request);
+    const reader = await viewerDid(request);
     const { owner, rkey } = await params;
     const { ref, key } = refOf(owner);
     const person = await cached(`who:${key}`, 60, () => findPerson(db(), ref));

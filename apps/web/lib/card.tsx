@@ -154,3 +154,49 @@ export async function titleCardImage({ kicker, title, score, genres, length, cov
     { ...CARD_SIZE, fonts: loaded },
   );
 }
+
+export type ListCard = {
+  /** "A list by Dan". */
+  kicker: string;
+  title: string;
+  /** "10 titles". */
+  count: string;
+  /** Links to the covers of the first titles on the list, in order. */
+  covers: Array<string | null>;
+};
+
+const STRIP = { width: 196, height: 280, gap: 23 };
+
+/** A list's card: its name, then the covers of its first five titles side by side, numbered in the list's order. */
+export async function listCardImage({ kicker, title, count, covers }: ListCard): Promise<ImageResponse> {
+  const [loaded, pictures] = await Promise.all([loadFonts(), Promise.all(covers.slice(0, 5).map(coverData))]);
+  const shown = pictures.filter((p): p is string => p !== null);
+  const display = loaded.some((f) => f.name === 'Unbounded') ? 'Unbounded' : 'sans-serif';
+  const text = loaded.some((f) => f.name === 'Manrope') ? 'Manrope' : 'sans-serif';
+  const size = shown.length === 0 ? 76 : title.length > 34 ? 46 : 58;
+  return new ImageResponse(
+    (
+      <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', position: 'relative', padding: 64, paddingBottom: 78, backgroundColor: c.bg, color: c.ink, fontFamily: text }}>
+        <div style={{ position: 'absolute', left: 0, bottom: 0, width: 1200, height: 14, display: 'flex', backgroundColor: c.screentone }} />
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ display: 'flex', fontSize: 28, color: c.screentone }}>{clip(`${kicker}, ${count}`, 60)}</div>
+            <div style={{ display: 'flex', fontFamily: display, fontSize: 28, color: c.summit }}>Peak Fiction</div>
+          </div>
+          <div style={{ display: 'flex', marginTop: 14, fontFamily: display, fontSize: size, lineHeight: 1.12, color: c.ink }}>{clip(title, shown.length === 0 ? 90 : 56)}</div>
+        </div>
+        {shown.length > 0 ? (
+          <div style={{ display: 'flex' }}>
+            {shown.map((picture, i) => (
+              <div key={i} style={{ display: 'flex', position: 'relative', width: STRIP.width, height: STRIP.height, marginRight: i === shown.length - 1 ? 0 : STRIP.gap, borderRadius: 14, overflow: 'hidden', border: `2px solid ${c.line}` }}>
+                <img src={picture} alt="" width={STRIP.width} height={STRIP.height} style={{ width: STRIP.width, height: STRIP.height, objectFit: 'cover' }} />
+                <div style={{ position: 'absolute', left: 0, top: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', width: 44, height: 44, borderBottomRightRadius: 14, backgroundColor: c.screentone, color: c.bg, fontFamily: display, fontSize: 22 }}>{String(i + 1)}</div>
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    ),
+    { ...CARD_SIZE, fonts: loaded },
+  );
+}

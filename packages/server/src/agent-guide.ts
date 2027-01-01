@@ -33,7 +33,8 @@ const rules = (site: string): string => `- You act as me and only as me. The too
 - A work that exists as both an anime and a manga has a separate id for each.
 - \`cover\` is a link to a full-size cover image kept on another site. A few do not load: check before you build something around one.
 - Adult (18+) titles are never returned, except ones I already put on a list of my own. \`ecchi\` marks the ones tagged ecchi, and \`exclude_ecchi\` leaves them out.
-- The catalog has start and end dates and the season, but no date for the next episode and no links to episodes. Do not make them up.
+- Manga has start and end dates. Anime has only its season and year. There is no date for the next episode and no links to episodes. Do not make them up.
+- A title that is not out yet has no score. Do not give it one.
 - Numbers from \`get_stats\` are totals: nobody is named. Peak Fiction is small, so say how many people a number is out of.
 - Other people's libraries and public lists can be read by their handle, as anyone signed in can on the site. Hidden lists are only returned to their owner.
 - At most ${MCP_PER_MINUTE} requests a minute and ${MCP_BATCH_MAX} messages in one batch. If a tool says to try again, wait a moment.`;
@@ -132,7 +133,7 @@ ${toolLines()}
 
 **"What is popular on Peak Fiction?"** \`get_stats\`: this week's most added and best scored, and the all-time lists.
 
-**"Something like my favourites."** Pick nine finished or in-progress titles from their library, all anime or all manga, and call \`suggest_from_3x3\`. Pass earlier answers in \`seen\` for another.
+**"Something like my favourites."** Pick nine titles, all anime or all manga, from their library or any nine they name, and call \`suggest_from_3x3\`. Pass earlier answers in \`seen\` for another.
 
 **A post or a picture.** Every title comes with a \`cover\` link. Use \`exclude_ecchi\` when the post is for a general audience.
 

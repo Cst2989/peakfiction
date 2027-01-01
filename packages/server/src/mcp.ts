@@ -146,6 +146,8 @@ export const TOOLS: Tool[] = [
       return {
         ...short(t, siteUrl), cover: t.coverLarge ?? t.cover, link: `${siteUrl}${t.path}`, englishTitle: t.englishTitle, otherTitles: t.otherTitles.slice(0, 8), status: t.status,
         startDate: found?.startDate ?? null, endDate: found?.endDate ?? null, season: found?.season ?? null,
+        ...(t.media === 'anime' && !found?.startDate ? { datesNote: 'The catalog has no exact dates for anime, only the season and year. Do not guess a day.' } : {}),
+        ...(t.status === 'upcoming' ? { ratingsNote: 'Not out yet, so it has no ratings.' } : {}),
         description: t.description, genres: t.genres, tags: t.tags.slice(0, 20), adult: false, ecchi: [...t.genres, ...t.tags].some((g) => g.toLowerCase() === 'ecchi'),
         credits: t.credits.slice(0, 8), ratings: t.ratings, peakFiction: { people: here.people, scores: here.ratings, average: here.average },
         related: t.related.slice(0, 15).map((r) => ({ id: r.title.id, title: r.title.title, media: r.title.media, relation: r.relation })),
@@ -334,7 +336,7 @@ export const TOOLS: Tool[] = [
   {
     name: 'suggest_from_3x3',
     title: 'One pick from nine favourites',
-    description: `Give nine titles and get one suggestion with the reason for it. The nine must all be anime or all be manga, and be in the library of the person who connected you as finished or in progress. Pass earlier suggestions in "seen" to get a different one. There is no page for a 3x3 to link to: the link returned is the suggested title's page.`,
+    description: `Give nine titles and get one suggestion with the reason for it. The nine can be any titles of the catalog, all anime or all manga; they need not be in anyone's library. Pass earlier suggestions in "seen" to get a different one. There is no page for a 3x3 to link to: the link returned is the suggested title's page.`,
     inputSchema: { type: 'object', properties: { media: { type: 'string', enum: ['anime', 'manga'], description: 'Default anime.' }, titles: { type: 'array', items: { type: 'integer' }, description: 'Nine different title ids.' }, seen: { type: 'array', items: { type: 'integer' }, description: 'Ids already suggested for these nine.' } }, required: ['titles'] },
     async run(deps, args) {
       if (!deps.gridPick) throw new ToolError('The 3x3 is not available here.');

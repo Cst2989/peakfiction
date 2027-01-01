@@ -20,7 +20,6 @@ import { Box } from '../../primitives/Box';
 import { useNavigate } from '../../primitives/LinkProvider';
 import { Pressable } from '../../primitives/Pressable';
 import { Text } from '../../primitives/Text';
-import { signedInOnly } from '../welcome/WelcomeScreen';
 import { styles } from './ListScreen.styles';
 
 /** The owner's tools: rename, describe, hide, reorder, take titles off, delete. */
@@ -200,7 +199,7 @@ function Adding({ list, onSaved }: { list: ListDetail; onSaved: (list: ListDetai
 /** A list of titles someone put together. Anyone can open it; its owner can change it. */
 function ListPage({ owner, rkey, topInset }: { owner: string; rkey: string; topInset?: number }) {
   const s = useStyles(styles);
-  const { client, viewer, libraryVersion } = useAppData();
+  const { client, viewer, signedOut, libraryVersion } = useAppData();
   const loaded = useLoad(() => client.list(owner, rkey), [owner, rkey, viewer?.did ?? null, libraryVersion], `list:${owner.toLowerCase()}:${rkey}:${viewer?.did ?? ''}`);
   const [changed, setChanged] = useState<ListDetail | null>(null);
   const [editing, setEditing] = useState(false);
@@ -209,7 +208,7 @@ function ListPage({ owner, rkey, topInset }: { owner: string; rkey: string; topI
   const ownerName = list ? list.owner.displayName ?? list.owner.handle ?? 'Someone' : '';
   return (
     <Page testID="screen-list" topInset={topInset}>
-      <BackButton to="/my-fiction" />
+      {signedOut ? null : <BackButton to="/my-fiction" />}
       {loaded.state === 'loading' ? <Skeleton kind="rows" count={6} cover="sm" label="Loading this list" testID="list-loading" /> : null}
       {loaded.state === 'error' ? (
         <>
@@ -221,9 +220,14 @@ function ListPage({ owner, rkey, topInset }: { owner: string; rkey: string; topI
         <>
           <Box style={s.head}>
             <Text as="h1" style={s.name} testID="list-name">{list.name}</Text>
-            <Pressable style={s.by} href={profileHref(list.owner)} label={`${ownerName}, profile`}>
+            {signedOut ? (
+              // Profiles are for members: a visitor sees the name without a link that would lead to the welcome page.
               <Text style={s.byText}>{'A list by '}<Text style={s.byName}>{ownerName}</Text></Text>
-            </Pressable>
+            ) : (
+              <Pressable style={s.by} href={profileHref(list.owner)} label={`${ownerName}, profile`}>
+                <Text style={s.byText}>{'A list by '}<Text style={s.byName}>{ownerName}</Text></Text>
+              </Pressable>
+            )}
             {list.description ? <Text as="p" style={s.description} testID="list-description">{list.description}</Text> : null}
             <Text style={s.summary} testID="list-count">{`${list.hidden ? 'Hidden, only you can see it · ' : ''}${list.items.length} ${list.items.length === 1 ? 'title' : 'titles'}`}</Text>
           </Box>
@@ -256,11 +260,21 @@ function ListPage({ owner, rkey, topInset }: { owner: string; rkey: string; topI
             </Box>
           ) : null}
           {mine && !editing ? <Adding list={list} onSaved={setChanged} /> : null}
+          {signedOut ? (
+            <Section title="Make a list of your own">
+              <Box style={s.addBody}>
+                <Text as="p" style={s.note}>Peak Fiction keeps track of the anime and manga you watch and read. Sign in with your Bluesky account to score these, and to put your own list together.</Text>
+                <Box style={s.actions}>
+                  <Button href="/" testID="list-join">Sign in to Peak Fiction</Button>
+                </Box>
+              </Box>
+            </Section>
+          ) : null}
         </>
       ) : null}
     </Page>
   );
 }
 
-/** Only for someone signed in: everyone else gets the welcome page. */
-export const ListScreen = signedInOnly(ListPage);
+/** Open to anyone with the link: a public list is made to be shared. A hidden one shows as not found. */
+export const ListScreen = ListPage;

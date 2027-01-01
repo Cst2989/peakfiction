@@ -52,7 +52,7 @@ export async function POST(request: Request): Promise<Response> {
       const ai = aiSettings(process.env);
       const turn = ai.apiKey ? await takeAiTurn(db(), did, ai.limit) : { allowed: false, used: 0 };
       const rerank = ai.apiKey && turn.allowed ? claudeReranker({ apiKey: ai.apiKey, model: ai.model }) : undefined;
-      const answer = await recommendFromGrid(db(), did, media, titleIds, await tagCounts(), { seen, rerank });
+      const answer = await recommendFromGrid(db(), did, media, titleIds, await tagCounts(), { seen, rerank, anyNine: true });
       await track('grid_pick', `${seen.length > 0 ? 'another pick' : 'first pick'}, ${rerank ? 'ai model' : 'own ranking'}`, 1, did);
       return answer;
     },

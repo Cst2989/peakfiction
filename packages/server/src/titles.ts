@@ -233,7 +233,9 @@ export async function getTitleDetail(db: Db, id: number): Promise<TitleDetail | 
   }>;
   const source = parts?.source;
   if (!parts || !source) return null;
-  const { names, credits, ratings } = parts;
+  const { names, credits } = parts;
+  // Nothing that has not come out yet has a real rating: the sources carry placeholder scores for those.
+  const ratings = row.status === 'upcoming' ? [] : parts.ratings;
   const externalIds = parts.external_ids;
   const tags = parts.genres.map((tag) => ({ tag }));
   const summary = summarize(row, names);
