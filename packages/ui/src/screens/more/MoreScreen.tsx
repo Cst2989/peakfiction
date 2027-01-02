@@ -196,7 +196,7 @@ function Assistant() {
             <Text style={s.address} testID="mcp-address">{address}</Text>
             <Button size="sm" variant="secondary" icon="link" onPress={() => copy(address, 'Address copied')} testID="mcp-copy">Copy address</Button>
           </Box>
-          <Text as="p" style={s.small}>The agent asks you to sign in here and approve it. It then acts as you and only as you, it never sees your password, and you can remove it below at any time. Signing out of your last device removes it too.</Text>
+          <Text as="p" style={s.small}>The agent asks you to sign in here and approve it. It then acts as you and only as you, it never sees your password, and you can remove it below at any time. It stays connected when you sign out of this site, until you remove it or a year passes without it being used.</Text>
         </Box>
         {viewer ? <Connections /> : null}
       </Box>

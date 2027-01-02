@@ -1,5 +1,5 @@
-import { endAgentConnection, listAgentConnections } from '@peakfiction/server';
-import { HttpError, db, handle, json, requireViewer } from '../../../../lib/server';
+import { endAgentConnection, hasAgentConnection, hasAppSession, listAgentConnections } from '@peakfiction/server';
+import { HttpError, app, db, handle, json, requireViewer } from '../../../../lib/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,6 +14,8 @@ export function DELETE(request: Request): Promise<Response> {
     const did = await requireViewer(request);
     const id = new URL(request.url).searchParams.get('id') ?? '';
     if (!/^[A-Za-z0-9_-]{8,40}$/.test(id) || !(await endAgentConnection(db(), did, id))) throw new HttpError(404, 'No such connection');
+    // The last assistant gone and nobody signed in: the keys to their account are given up, as at sign-out.
+    if (!(await hasAgentConnection(db(), did)) && !(await hasAppSession(db(), did))) await app().oauth.revoke(did).catch((error: unknown) => console.error('could not give up atproto tokens', error));
     return json({ ok: true });
   });
 }

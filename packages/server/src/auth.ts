@@ -4,7 +4,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { NodeOAuthClient } from '@atproto/oauth-client-node';
 import type { NodeSavedSession, NodeSavedState } from '@atproto/oauth-client-node';
-import { eq, lt, sql, schema } from '@peakfiction/catalog';
+import { and, eq, lt, sql, schema } from '@peakfiction/catalog';
 import type { Db } from '@peakfiction/catalog';
 import { lookup } from 'node:dns/promises';
 import { isLoopback } from './config';
@@ -101,6 +101,12 @@ export async function endAppSession(db: Db, token: string): Promise<{ did: strin
   if (!row) return { did: null, last: false };
   const [left] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.appSession).where(eq(schema.appSession.did, row.did));
   return { did: row.did, last: (left?.n ?? 0) === 0 };
+}
+
+/** Whether this person is signed in on any browser or phone. */
+export async function hasAppSession(db: Db, did: string): Promise<boolean> {
+  const [row] = await db.select({ hash: schema.appSession.tokenHash }).from(schema.appSession).where(and(eq(schema.appSession.did, did), sql`${schema.appSession.expiresAt} > now()`)).limit(1);
+  return row !== undefined;
 }
 
 const challengeOf = (verifier: string): string => createHash('sha256').update(verifier).digest('base64url');

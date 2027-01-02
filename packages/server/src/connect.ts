@@ -13,8 +13,13 @@ export const AGENT_SCOPES = ['read', 'write'] as const;
 export type AgentScope = (typeof AGENT_SCOPES)[number];
 /** An access token lasts this long; the assistant renews it quietly. */
 export const AGENT_ACCESS_SECONDS = 3600;
-/** Unused for this long, a connection ends and the person must approve again. */
-export const AGENT_REFRESH_DAYS = 60;
+/** Unused for this long, a connection ends and the person must approve again. Every use starts the count again. */
+export const AGENT_REFRESH_DAYS = 365;
+/**
+ * An assistant that did not get our answer to a renewal (a dropped connection, a slow reply) sends the same
+ * renewal again. For this long after the first, that is taken for a retry and answered, not for a stolen copy.
+ */
+const RETRY_SECONDS = 120;
 const CODE_SECONDS = 300;
 const MAX_REDIRECTS = 8;
 /** Marks a token as an assistant's, so it can never be mistaken for a site session. */
@@ -174,6 +179,13 @@ export async function exchangeAgentToken(db: Db, form: URLSearchParams): Promise
       // A renewal token works once. One that comes back a second time was copied by someone: the real assistant
       // and the copy cannot be told apart, so the whole connection ends and the person approves again.
       if (!row || row.kind !== 'refresh' || row.expiresAt.getTime() < Date.now() || row.clientId !== clientId) {
+        // The same renewal again within moments, from the same assistant, with the connection still alive: a retry.
+        // It gets a pair of its own, and the pair the first answer carried stays good, whichever one arrived.
+        const retry = row && row.kind === 'spent' && row.clientId === clientId && Date.now() - row.createdAt.getTime() < RETRY_SECONDS * 1000;
+        if (retry) {
+          const [alive] = await tx.select({ hash: agentToken.tokenHash }).from(agentToken).where(and(eq(agentToken.grantId, row.grantId), eq(agentToken.kind, 'refresh'))).limit(1);
+          if (alive) return issue(tx, { grantId: row.grantId, clientId: row.clientId, did: row.did, scope: row.scope });
+        }
         if (row) await tx.delete(agentToken).where(eq(agentToken.grantId, row.grantId));
         return null;
       }
@@ -219,7 +231,13 @@ export async function endAgentConnection(db: Db, did: string, grantId: string): 
   });
 }
 
-/** Ends every connection a person has: when they sign out of their last device, are kept out, or their account is gone. */
+/** Whether any assistant can still act for this person. */
+export async function hasAgentConnection(db: Db, did: string): Promise<boolean> {
+  const [row] = await db.select({ hash: agentToken.tokenHash }).from(agentToken).where(and(eq(agentToken.did, did), eq(agentToken.kind, 'refresh'), sql`${agentToken.expiresAt} > now()`)).limit(1);
+  return row !== undefined;
+}
+
+/** Ends every connection a person has: when they are kept out, or their account is gone. */
 export async function endAllAgentConnections(db: Db, did: string): Promise<void> {
   await db.delete(agentToken).where(eq(agentToken.did, did));
   await db.delete(agentCode).where(eq(agentCode.did, did));

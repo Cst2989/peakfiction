@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { startRange } from './search';
 import { groupHits, normalizeName } from './search-group';
 import type { Hit } from './search-group';
 
@@ -31,4 +32,16 @@ test('an anime and a manga that share a name become one group, anime first, with
 test('same name in the same medium stays separate, and very short names never join', () => {
   assert.equal(groupHits([hit(1, 'anime', 'Kanon', ['Kanon']), hit(2, 'anime', 'Kanon', ['Kanon'])]).length, 2);
   assert.equal(groupHits([hit(1, 'anime', 'K', ['K']), hit(2, 'manga', 'K', ['K'])]).length, 2);
+});
+
+test('the quick search walks the names from a letter or digit to the next one', () => {
+  assert.deepEqual(startRange('Naruto'), { from: 'naruto', to: 'narutp', like: 'naruto%' });
+  assert.deepEqual(startRange('one p'), { from: 'one p', to: 'one q', like: 'one p%' });
+  // Punctuation and a final z or 9 have no safe "next", so the stretch is cut back and the exact check does the rest.
+  assert.deepEqual(startRange('Re:'), { from: 're', to: 'rf', like: 're:%' });
+  assert.deepEqual(startRange('jaz'), { from: 'ja', to: 'jb', like: 'jaz%' });
+  assert.deepEqual(startRange('50%'), { from: '50', to: '51', like: '50\\%%' });
+  // Other scripts, and text with nothing to walk from, use the wider search.
+  assert.equal(startRange('進撃'), null);
+  assert.equal(startRange('zzz'), null);
 });

@@ -147,7 +147,7 @@ const privacy: LegalDocument = {
       title: 'How long we keep it',
       paragraphs: [
         'A session ends when you sign out, or after 60 days. Abuse counters last a few minutes.',
-        'A connected assistant stops working when you remove it under Account, when you sign out of your last device, or 60 days after it was last used.',
+        'A connected assistant stops working when you remove it under Account, or a year after it was last used. Signing out of the site does not remove it. While one is connected we keep the keys your server gave us, so that it can save your lists.',
         'Our copy of a record is removed when you delete the record. When your account is deleted from the network, our copy of your library and your usage history are removed with it.',
         'Everything else is kept until you ask us to remove it.',
       ],
