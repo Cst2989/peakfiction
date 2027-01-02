@@ -280,6 +280,8 @@ function YourData() {
         <Box style={s.cardText}>
           <Text as="p" style={s.text}>Peak Fiction runs on AT Protocol, the open network behind Bluesky. Your account there lives on a server you chose, and apps like this one read and write records in it with your permission.</Text>
           <Text as="p" style={s.small}>When you add a title, score it or make a list, the record is written to your account first. We keep a copy so pages load fast. Delete an entry here and it is deleted from your account too. If Peak Fiction went away, your library would still be there for any other app to read.</Text>
+          <Text as="p" style={s.small}>Who can see it: everything you add, score or review is public, like a Bluesky post. It is not a post, though, so it never shows in your Bluesky feed or on your Bluesky profile unless you share it yourself.</Text>
+          <Text as="p" style={s.small}>How much fits: an entry is a few lines of text, so a library of thousands of titles is tiny. There is no limit you would reach by tracking what you watch and read.</Text>
         </Box>
         <Box as="ul" style={s.records}>
           {RECORDS.map((r) => (

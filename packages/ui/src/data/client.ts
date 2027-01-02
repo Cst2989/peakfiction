@@ -30,14 +30,14 @@ export type ClientOptions = {
 export type Client = ReturnType<typeof createClient>;
 
 export function createClient({ baseUrl, token }: ClientOptions) {
-  async function call(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<unknown> {
+  async function call(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal; /** Finish sending even if the page is closed meanwhile. */ keepalive?: boolean } = {}): Promise<unknown> {
     const headers: Record<string, string> = {};
     const bearer = token?.();
     if (bearer) headers.authorization = `Bearer ${bearer}`;
     if (init.body !== undefined) headers['content-type'] = 'application/json';
     let res: Response;
     try {
-      res = await fetch(`${baseUrl}${path}`, { method: init.method ?? 'GET', headers, body: init.body === undefined ? undefined : JSON.stringify(init.body), signal: init.signal, credentials: 'same-origin' });
+      res = await fetch(`${baseUrl}${path}`, { method: init.method ?? 'GET', headers, body: init.body === undefined ? undefined : JSON.stringify(init.body), signal: init.signal, credentials: 'same-origin', ...(init.keepalive ? { keepalive: true } : {}) });
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') throw error;
       throw new ApiError(0, 'Could not reach Peak Fiction. Check your connection.');
@@ -98,10 +98,10 @@ export function createClient({ baseUrl, token }: ClientOptions) {
       return obj({ title: titleDetail, entry: nullable(entry) })(await call(`/api/titles/${id}`));
     },
     async saveEntry(id: number, input: EntryInput): Promise<Entry> {
-      return obj({ entry })(await call(`/api/titles/${id}/entry`, { method: 'PUT', body: input })).entry;
+      return obj({ entry })(await call(`/api/titles/${id}/entry`, { method: 'PUT', body: input, keepalive: true })).entry;
     },
     async removeEntry(id: number): Promise<void> {
-      await call(`/api/titles/${id}/entry`, { method: 'DELETE' });
+      await call(`/api/titles/${id}/entry`, { method: 'DELETE', keepalive: true });
     },
     /** One page of someone's public library, by handle or account id, with who they are and their lists. */
     async person(ref: string, opts: { status?: Status | null; offset?: number } = {}): Promise<LibraryPage & { person: Viewer; lists: ListSummary[] }> {

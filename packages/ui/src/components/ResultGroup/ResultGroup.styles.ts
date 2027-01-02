@@ -17,7 +17,8 @@ export const styles = defineStyles('ResultGroup', {
 
 export const entryStyles = defineStyles('ResultEntry', {
   slots: {
-    root: { flexDirection: 'row', alignItems: 'center', gap: t.space[3] },
+    root: { gap: t.space[2] },
+    row: { flexDirection: 'row', alignItems: 'center', gap: t.space[3] },
     text: { flex: 1 },
     kind: { textStyle: 'heading-sm', color: t.color.ink },
     meta: { textStyle: 'body-sm', color: t.color.inkMuted },

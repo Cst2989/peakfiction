@@ -1,6 +1,6 @@
 'use client';
 import { BackButton } from '../../components/BackButton/BackButton';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button/Button';
 import { Choice, ChoiceGroup } from '../../components/Choice/Choice';
 import { CoverArt } from '../../components/CoverArt/CoverArt';
@@ -13,6 +13,7 @@ import { ReviewItem } from '../../components/ReviewItem/ReviewItem';
 import { Section } from '../../components/Section/Section';
 import { ShareBar, SharePanel } from '../../components/ShareBar/ShareBar';
 import { Tag, TagGroup } from '../../components/Tag/Tag';
+import { useToast } from '../../components/Toast/Toast';
 import { Avatar } from '../../components/Avatar/Avatar';
 import { scoreWord } from '../../components/Score/Score';
 import { StatusDot } from '../../components/Status/StatusChip';
@@ -43,52 +44,120 @@ const same = (a: Draft, b: Draft) => a.status === b.status && a.progress === b.p
 function Editor({ title, initial }: { title: TitleDetail; initial: Entry | null }) {
   const s = useStyles(styles);
   const { client, viewer, libraryChanged } = useAppData();
+  const toast = useToast();
   const [saved, setSaved] = useState<Entry | null>(initial);
   const [draft, setDraft] = useState<Draft>(draftOf(initial));
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  // There is no Save button: every change shows at once and is written to the account behind it.
+  const [state, setState] = useState<{ kind: 'idle' | 'saving' | 'saved' } | { kind: 'error'; text: string }>({ kind: 'idle' });
+  // The newest draft and the last copy the account holds, readable by a save that started earlier.
+  const latest = useRef(draft);
+  const held = useRef(saved);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const running = useRef(false);
+  const again = useRef(false);
+  const alive = useRef(true);
   const unit = title.media === 'anime' ? 'Episode' : 'Chapter';
   const dirty = !same(draft, draftOf(saved));
-  const set = (patch: Partial<Draft>) => {
-    setMessage(null);
-    setDraft((d) => {
-      const next = { ...d, ...patch };
-      // Marking it completed means you reached the end.
-      if (patch.status === 'completed' && title.total !== null) next.progress = title.totalFinal ? title.total : Math.max(d.progress, title.total);
-      // The first step forward means you have started.
-      if (patch.progress !== undefined && patch.progress > 0 && (d.status === null || d.status === 'planned')) next.status = 'inProgress';
-      // Reaching the end finishes it, but only when the title itself has ended.
-      if (patch.progress !== undefined && title.total !== null && title.totalFinal && patch.progress >= title.total) next.status = 'completed';
-      return next;
-    });
-  };
-  const run = async (work: () => Promise<void>) => {
-    setBusy(true);
-    setMessage(null);
+
+  // One save at a time, always of the newest draft. A change made while one is on its way is sent after it.
+  const flush = async (): Promise<void> => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    if (running.current) {
+      again.current = true;
+      return;
+    }
+    const sent = latest.current;
+    if (!sent.status || same(sent, draftOf(held.current))) return;
+    running.current = true;
+    if (alive.current) setState({ kind: 'saving' });
+    const first = held.current === null;
     try {
-      await work();
+      const entry = await client.saveEntry(title.id, { status: sent.status, progress: sent.progress, score: sent.score, review: sent.review.trim() || null });
+      held.current = entry;
       libraryChanged();
+      if (alive.current) {
+        setSaved(entry);
+        setState({ kind: 'saved' });
+        if (first) toast('Added to My Fiction');
+      }
     } catch (error) {
-      setMessage({ kind: 'error', text: error instanceof ApiError ? error.message : 'That did not save. Try again.' });
+      again.current = false;
+      // Back to what the account really holds. Words typed into the review are kept: losing them would be worse than a retry.
+      const back = { ...draftOf(held.current), review: latest.current.review };
+      latest.current = back;
+      if (alive.current) {
+        setDraft(back);
+        setState({ kind: 'error', text: error instanceof ApiError ? error.message : 'That did not save, so it was put back.' });
+      }
     } finally {
-      setBusy(false);
+      running.current = false;
+      if (again.current) {
+        again.current = false;
+        void flush();
+      }
     }
   };
-  const save = () =>
-    run(async () => {
-      if (!draft.status) return;
-      const entry = await client.saveEntry(title.id, { status: draft.status, progress: draft.progress, score: draft.score, review: draft.review.trim() || null });
-      setSaved(entry);
-      setDraft(draftOf(entry));
-      setMessage({ kind: 'ok', text: saved ? 'Saved' : 'Added to My Fiction' });
-    });
-  const remove = () =>
-    run(async () => {
-      await client.removeEntry(title.id);
-      setSaved(null);
-      setDraft(draftOf(null));
-      setMessage({ kind: 'ok', text: 'Removed from My Fiction' });
-    });
+  const flushRef = useRef(flush);
+  flushRef.current = flush;
+  // Leaving the page, or closing the tab, sends anything still waiting.
+  useEffect(() => {
+    alive.current = true;
+    const send = () => {
+      if (timer.current) void flushRef.current();
+    };
+    const web = typeof window !== 'undefined' && typeof window.addEventListener === 'function';
+    if (web) window.addEventListener('pagehide', send);
+    return () => {
+      if (web) window.removeEventListener('pagehide', send);
+      alive.current = false;
+      send();
+    };
+  }, []);
+
+  const set = (patch: Partial<Draft>) => {
+    const was = latest.current;
+    const next = { ...was, ...patch };
+    // Marking it completed means you reached the end.
+    if (patch.status === 'completed' && title.total !== null) next.progress = title.totalFinal ? title.total : Math.max(was.progress, title.total);
+    // The first step forward means you have started.
+    if (patch.progress !== undefined && patch.progress > 0 && (was.status === null || was.status === 'planned')) next.status = 'inProgress';
+    // Reaching the end finishes it, but only when the title itself has ended.
+    if (patch.progress !== undefined && title.total !== null && title.totalFinal && patch.progress >= title.total) next.status = 'completed';
+    latest.current = next;
+    setDraft(next);
+    if (!next.status) return;
+    // A tap is sent at once, and taps made while it is on its way go together in the next save. Typing waits for a pause.
+    if (patch.review === undefined) void flush();
+    else {
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(() => void flushRef.current(), 900);
+    }
+  };
+  const remove = () => {
+    const before = { entry: held.current, draft: latest.current };
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    held.current = null;
+    latest.current = draftOf(null);
+    setSaved(null);
+    setDraft(latest.current);
+    setState({ kind: 'idle' });
+    client.removeEntry(title.id).then(
+      () => {
+        libraryChanged();
+        toast('Removed from My Fiction');
+      },
+      (error: unknown) => {
+        held.current = before.entry;
+        latest.current = before.draft;
+        if (!alive.current) return;
+        setSaved(before.entry);
+        setDraft(before.draft);
+        setState({ kind: 'error', text: error instanceof ApiError ? error.message : 'That was not removed, so it was put back.' });
+      },
+    );
+  };
 
   return (
     <Box style={s.main} testID="entry-editor">
@@ -123,16 +192,22 @@ function Editor({ title, initial }: { title: TitleDetail; initial: Entry | null 
       <Box style={s.group}>
         <Text as="h2" style={s.groupLabel}>Review</Text>
         <Field multiline value={draft.review} onChangeText={(review) => set({ review })} label="Your review" placeholder="What did you think? Optional." maxLength={5000} testID="review-input" />
-        <Text style={s.hint}>Public. Saved to your own account along with the rest of this entry.</Text>
+        <Text style={s.hint}>Public. Other people here can read it.</Text>
       </Box>
 
-      <Box style={s.actions}>
-        <Button onPress={save} disabled={busy || !draft.status || (saved !== null && !dirty)} testID="save-entry">
-          {saved ? 'Save changes' : 'Add to My Fiction'}
-        </Button>
-        {saved ? <Button variant="ghost" onPress={remove} disabled={busy} testID="remove-entry">Remove</Button> : null}
-        {message ? <Text style={message.kind === 'ok' ? s.saved : s.error} live={message.kind === 'ok' ? 'polite' : 'assertive'} testID="entry-message">{message.text}</Text> : null}
-        {!message && !draft.status ? <Text style={s.saved}>Pick a status to add it.</Text> : null}
+      <Box style={s.group}>
+        <Box style={s.actions}>
+          {state.kind === 'error' ? <Text style={s.error} live="assertive" testID="entry-message">{state.text}</Text> : null}
+          {state.kind === 'error' && dirty && draft.status ? <Button size="sm" variant="secondary" onPress={() => void flush()} testID="retry-entry">Try again</Button> : null}
+          {state.kind !== 'error' ? (
+            <Text style={s.saved} live="polite" testID="entry-message">
+              {!draft.status ? 'Pick a status to add it to My Fiction.' : state.kind === 'saving' || dirty ? 'Saving…' : 'Saved to your account.'}
+            </Text>
+          ) : null}
+          {saved ? <Button size="sm" variant="ghost" onPress={remove} testID="remove-entry">Remove</Button> : null}
+        </Box>
+        <Text style={s.hint} testID="entry-where">Changes save as you make them, to your own Bluesky account, not to ours. Your library is public, but nothing is posted to your Bluesky feed.</Text>
+        <Box style={s.actions}><Button size="sm" variant="ghost" href="/more" testID="entry-where-more">Where this is stored</Button></Box>
       </Box>
       {saved && viewer && !dirty && (saved.score !== null || saved.review) ? (
         <Box style={s.group} testID="share-entry">
